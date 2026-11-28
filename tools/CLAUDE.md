@@ -64,7 +64,6 @@ The docstring is what `--help` prints as the description. Keep it usable.
 
 - CLI boilerplate: `common/cli.py`
 - Game path discovery / version detection: `common/paths.py`
-- crimson-rs C ABI library path and status codes (for ctypes callers): `common/crimson_abi.py`
 - Anything reused by more than one script: add to `common/`, don't copy-paste.
 
 ### 6. `crimson_rs` is the only allowed binary-format dependency

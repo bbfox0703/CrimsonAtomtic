@@ -8,18 +8,12 @@ Workflow:
 
 1. Extract the missioninfo body + header and the English paloc file(s)
    from a live Crimson Desert install via PyO3 `crimson_rs.extract_file`.
-   Since 2.06 the row names live in the header, so it is loaded with
-   the body.
-2. Load them through the c_abi bridges via ctypes, because the Python
-   bindings expose no missioninfo parser. The library comes from
-   `--dll`, else `$CRIMSON_RS_DLL`, else
-   `vendor/crimson-rs/target/release/` (built by scripts/build_rust.ps1).
-3. Walk every entry via `crimson_missioninfo_get_entry`. Keep rows
-   whose `internal_name` starts with `Challenge_`. Filter out U+FFFD
-   rows (the issue-#1 mojibake bug — none of those are real challenges
-   anyway).
-4. For each challenge, hash-hop via `lookup_display_name(lo32=0x101)`
-   to get the English title.
+   The row names live in the header, so the two are parsed together.
+2. Parse them with `crimson_rs.parse_missioninfo_from_bytes`, which takes
+   the 2.06 body + header pair and refuses an older table.
+3. Keep rows whose `internal_name` starts with one of the prefixes.
+4. Look each row's `paloc_key` (the mission-title key) up in the English
+   paloc files for the title.
 5. If `--save` is provided, parse the save and walk every
    `MissionStateData` block: for each challenge key found, record its
    `_state` value (and whether `_completedTime` is present — important
@@ -47,27 +41,17 @@ The user's screenshots confirmed both `Mission_MiniGame_*` and
 prefix filter is `Challenge_,Mission_MiniGame_` — override with
 `--prefix` if needed.
 
-Versions tested: 1.06, 2.06.
+Versions tested: 2.06.
 """
 
 from __future__ import annotations
 
 import argparse
-import ctypes
 import difflib
 import json
 import re
 import sys
 from collections import Counter
-from ctypes import (
-    POINTER,
-    byref,
-    c_char_p,
-    c_int,
-    c_size_t,
-    c_uint32,
-    c_void_p,
-)
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -234,16 +218,7 @@ def clean_title(title: str | None) -> str | None:
 
 # Make tools/ importable when run as a plain script.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from common import crimson_abi  # noqa: E402
 from common.cli import require_args  # noqa: E402
-from common.crimson_abi import (  # noqa: E402
-    BODY_PARSE,
-    BUFFER_TOO_SMALL,
-    NOT_FOUND,
-    OK,
-    OUT_OF_RANGE,
-    status_name,
-)
 from common.gamedata_layout import (  # noqa: E402
     GAMEDATA_GROUP,
     paloc_files,
@@ -255,94 +230,6 @@ MISSIONINFO_TABLE = "missioninfo"
 PALOC_GROUP = "0020"
 
 DEFAULT_PREFIXES = "Challenge_,Mission_MiniGame_"
-
-
-# ── c_abi bindings (ctypes) ──────────────────────────────────────────────────
-
-
-class MissionInfoAbi:
-    """The missioninfo and paloc bridges of one loaded C ABI library."""
-
-    def __init__(self, dll: ctypes.CDLL) -> None:
-        def bind(name: str, argtypes: list[Any], restype: Any) -> Any:
-            fn = getattr(dll, name)
-            fn.argtypes = argtypes
-            fn.restype = restype
-            return fn
-
-        self.mi_load_bytes = bind(
-            "crimson_missioninfo_load_from_bytes",
-            [c_char_p, c_size_t, POINTER(c_void_p)], c_int)
-        self.mi_load_bytes_with_header = bind(
-            "crimson_missioninfo_load_from_bytes_with_header",
-            [c_char_p, c_size_t, c_char_p, c_size_t, POINTER(c_void_p)], c_int)
-        self.mi_free = bind("crimson_missioninfo_free", [c_void_p], None)
-        self.mi_count = bind(
-            "crimson_missioninfo_entry_count", [c_void_p, POINTER(c_uint32)], c_int)
-        self.mi_get_entry = bind(
-            "crimson_missioninfo_get_entry",
-            [c_void_p, c_uint32, POINTER(c_uint32), c_char_p, c_size_t,
-             POINTER(c_size_t)], c_int)
-        self.mi_lookup_dn = bind(
-            "crimson_missioninfo_lookup_display_name",
-            [c_void_p, c_void_p, c_uint32, c_uint32, c_char_p, c_size_t,
-             POINTER(c_size_t)], c_int)
-        self.pl_load_bytes = bind(
-            "crimson_paloc_load_from_bytes",
-            [c_char_p, c_size_t, POINTER(c_void_p)], c_int)
-        self.pl_free = bind("crimson_paloc_free", [c_void_p], None)
-
-    def load_missioninfo(self, body: bytes, header: bytes) -> tuple[int, c_void_p]:
-        """Load a missioninfo table, returning `(status, handle)`.
-
-        From 2.06 the row names live in the header, so the header-aware
-        loader goes first. It refuses a pre-2.06 header with `BODY_PARSE`;
-        the body-only loader is what such an install needs, and on a 2.06
-        body it refuses too, so the fallback never yields a table without
-        its names.
-        """
-        handle = c_void_p()
-        rc = self.mi_load_bytes_with_header(
-            body, len(body), header, len(header), byref(handle))
-        if rc == BODY_PARSE:
-            rc = self.mi_load_bytes(body, len(body), byref(handle))
-        return rc, handle
-
-
-def _two_call(call: Any) -> tuple[int, bytes]:
-    """Standard two-call buffer dance for any (buf, buf_len, *required) getter."""
-    required = c_size_t(0)
-    rc = call(None, 0, byref(required))
-    if rc in (NOT_FOUND, OUT_OF_RANGE):
-        return rc, b""
-    if rc not in (OK, BUFFER_TOO_SMALL):
-        return rc, b""
-    if required.value <= 1:
-        return OK, b""
-    buf = ctypes.create_string_buffer(required.value)
-    rc2 = call(buf, required.value, byref(required))
-    if rc2 != OK:
-        return rc2, b""
-    return OK, bytes(buf.raw[: required.value - 1])  # strip NUL
-
-
-def get_entry(abi: MissionInfoAbi, handle: c_void_p, idx: int) -> tuple[int, int, bytes]:
-    """Returns (rc, key, name_bytes). key undefined when rc != OK."""
-    out_key = c_uint32(0)
-    required = c_size_t(0)
-    rc = abi.mi_get_entry(handle, idx, byref(out_key), None, 0, byref(required))
-    if rc == OUT_OF_RANGE:
-        return rc, 0, b""
-    if rc not in (OK, BUFFER_TOO_SMALL):
-        return rc, 0, b""
-    if required.value <= 1:
-        return OK, int(out_key.value), b""
-    buf = ctypes.create_string_buffer(required.value)
-    rc2 = abi.mi_get_entry(
-        handle, idx, byref(out_key), buf, required.value, byref(required))
-    if rc2 != OK:
-        return rc2, 0, b""
-    return OK, int(out_key.value), bytes(buf.raw[: required.value - 1])
 
 
 # ── Category derivation ──────────────────────────────────────────────────────
@@ -459,10 +346,6 @@ def build_parser() -> argparse.ArgumentParser:
                         "table region from the page into a .txt file). "
                         "Enriches each row with IGN category / subcategory / "
                         "goal / reward when the challenge title matches.")
-    p.add_argument("--dll", type=Path, default=None,
-                   help="crimson-rs C ABI library to load. Default: $"
-                        f"{crimson_abi.DLL_ENV_VAR}, else "
-                        "vendor/crimson-rs/target/release/ under the repo root.")
     p.add_argument("--summary", action="store_true",
                    help="print a category breakdown + save-state histogram to stderr after dumping.")
     return p
@@ -481,14 +364,6 @@ def main() -> int:
         import crimson_rs  # type: ignore[import-not-found, unused-ignore]  # noqa: F401
     except ImportError as e:
         print(f"crimson_rs not importable: {e}", file=sys.stderr)
-        return 1
-
-    try:
-        abi = MissionInfoAbi(crimson_abi.load_dll(args.dll))
-    except (OSError, AttributeError) as e:
-        # AttributeError: a library without the c_abi feature, e.g. a PyO3
-        # build left in target/release, lacks the bridge symbols.
-        print(f"cannot load the crimson-rs C ABI: {e}", file=sys.stderr)
         return 1
 
     if args.save is not None and not args.save.is_file():
@@ -528,39 +403,34 @@ def main() -> int:
         return 1
     paloc_dir, paloc_names = located
 
-    rc, h_mi = abi.load_missioninfo(missioninfo, missioninfo_header)
-    if rc != OK:
-        print(f"missioninfo load failed: {status_name(rc)}", file=sys.stderr)
-        return 1
-    h_pls: list[c_void_p] = []
     try:
-        # crimson_paloc_load_from_bytes takes one blob, so a split language
-        # becomes one handle per namespace file; the display-name lookup
-        # tries them in turn. Namespaces don't overlap, so at most one answers.
-        for paloc_name in paloc_names:
-            blob = crimson_rs.extract_file(
-                str(game_dir), PALOC_GROUP, paloc_dir, paloc_name)
-            handle = c_void_p()
-            rc = abi.pl_load_bytes(blob, len(blob), byref(handle))
-            if rc != OK:
-                print(f"paloc load failed for {paloc_name}: {status_name(rc)}",
-                      file=sys.stderr)
-                return 1
-            h_pls.append(handle)
-        return _dump(args, abi, h_mi, h_pls)
-    finally:
-        abi.mi_free(h_mi)
-        for handle in h_pls:
-            abi.pl_free(handle)
+        missions = crimson_rs.parse_missioninfo_from_bytes(
+            missioninfo, missioninfo_header)
+    except ValueError as e:
+        print(f"missioninfo parse failed: {e}", file=sys.stderr)
+        return 1
+
+    # A split language is one file per namespace. Namespaces do not overlap,
+    # so the order the files are merged in does not matter.
+    titles: dict[str, str] = {}
+    for paloc_name in paloc_names:
+        blob = crimson_rs.extract_file(str(game_dir), PALOC_GROUP, paloc_dir, paloc_name)
+        try:
+            entries = crimson_rs.parse_paloc_bytes(blob)
+        except ValueError as e:
+            print(f"paloc parse failed for {paloc_name}: {e}", file=sys.stderr)
+            return 1
+        for entry in entries:
+            titles.setdefault(entry["string_key"], entry["string_value"])
+    return _dump(args, missions, titles)
 
 
 def _dump(
     args: argparse.Namespace,
-    abi: MissionInfoAbi,
-    h_mi: c_void_p,
-    h_pls: list[c_void_p],
+    missions: list[dict[str, Any]],
+    titles: dict[str, str],
 ) -> int:
-    """Join the loaded tables with the optional save / IGN inputs and emit."""
+    """Join the parsed tables with the optional save / IGN inputs and emit."""
     # Walk save (optional)
     save_states: dict[int, dict] = {}
     if args.save is not None:
@@ -585,56 +455,25 @@ def _dump(
     prefixes = tuple(p.strip() for p in args.prefix.split(",") if p.strip())
     print(f"enumerating missioninfo entries with prefixes: {prefixes}", file=sys.stderr)
 
-    n = c_uint32(0)
-    rc = abi.mi_count(h_mi, byref(n))
-    if rc != OK:
-        print(f"missioninfo entry count failed: {status_name(rc)}", file=sys.stderr)
-        return 1
-    total = int(n.value)
-    print(f"  total missioninfo rows: {total:,}", file=sys.stderr)
-    if total == 0:
+    print(f"  total missioninfo rows: {len(missions):,}", file=sys.stderr)
+    if not missions:
         print("missioninfo loaded with no rows; refusing to write an empty catalog",
               file=sys.stderr)
         return 1
 
     rows: list[dict] = []
     seen_keys: set[int] = set()
-    mojibake_skipped = 0
     not_matched_prefix = 0
-    for idx in range(total):
-        rc, key, raw = get_entry(abi, h_mi, idx)
-        if rc != OK or not raw:
-            continue
-        # Skip the issue-#1 mojibake rows so they don't pollute the catalog.
-        if b"\xef\xbf\xbd" in raw:
-            mojibake_skipped += 1
-            continue
-        try:
-            name = raw.decode("utf-8")
-        except UnicodeDecodeError:
-            mojibake_skipped += 1
-            continue
+    for mission in missions:
+        key, name = mission["key"], mission["name"]
         if not name.startswith(prefixes):
             not_matched_prefix += 1
             continue
-        # Dedupe by key (mostly a defensive measure — see issue #1's
-        # finding that the bridge can return duplicate keys for some
-        # mojibake rows; well-formed rows shouldn't dupe but we guard
-        # anyway).
         if key in seen_keys:
             continue
         seen_keys.add(key)
 
-        # Hash-hop to localized title. First paloc handle that answers wins.
-        lo32 = 0x101  # individual challenge / mission title
-        title_raw = None
-        for h_pl in h_pls:
-            rc_dn, dn_bytes = _two_call(
-                lambda buf, blen, req, h=h_pl:
-                    abi.mi_lookup_dn(h_mi, h, key, lo32, buf, blen, req))
-            if rc_dn == OK and dn_bytes:
-                title_raw = dn_bytes.decode("utf-8", errors="replace")
-                break
+        title_raw = titles.get(str(mission["paloc_key"])) or None
         title = clean_title(title_raw)
 
         category_path, tier = split_internal_name(name)
@@ -667,7 +506,6 @@ def _dump(
         rows.append(row)
 
     print(f"  matched: {len(rows):,} challenge rows", file=sys.stderr)
-    print(f"  skipped mojibake rows: {mojibake_skipped:,}", file=sys.stderr)
     print(f"  skipped non-matching prefix: {not_matched_prefix:,}", file=sys.stderr)
 
     # Emit

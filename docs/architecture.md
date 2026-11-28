@@ -26,7 +26,6 @@
 |   PAZ/PAMT/PAPGT/PALOC archives, paver version stamp       |
 +------------------------------------------------------------+
             ^ PyO3 (maturin, `python` feature)
-            | + ctypes on the C ABI build for bridges PyO3 lacks
 +-----------+----------+                  +-----------------+
 | Python tooling       |                  | Game install    |
 |   tools/             |                  | (read-only)     |
@@ -130,9 +129,7 @@ with Tests referencing all four.
   conventions in [tools/CLAUDE.md](../tools/CLAUDE.md).
 - Calls into `crimson-rs` through the PyO3 module (`import crimson_rs`),
   installed into `.venv\` by `scripts/setup_python_env.ps1` (`maturin develop
-  --release`). A tool that needs a bridge PyO3 does not expose loads the C
-  ABI build through ctypes; `tools/common/crimson_abi.py` resolves it to the
-  same `target/release` DLL the C# side uses.
+  --release`).
 - Never re-implements format parsing.
 
 ## Platform layer

@@ -2318,10 +2318,19 @@ internal static partial class NativeMethods
 
     // ── PAZ extraction ──────────────────────────────────────────────────────
 
-    [LibraryImport(LibraryName, EntryPoint = "crimson_paz_extract_file",
+    // One parsed PAMT. The handle keeps the bytes of its last size query, so
+    // the two-call pattern decompresses a file once, and it is thread-safe.
+    [LibraryImport(LibraryName, EntryPoint = "crimson_paz_open",
                    StringMarshalling = StringMarshalling.Utf8)]
-    public static unsafe partial int PazExtractFile(
-        string pamtPath,
+    public static partial int PazOpen(string pamtPath, out IntPtr outHandle);
+
+    [LibraryImport(LibraryName, EntryPoint = "crimson_paz_close")]
+    public static partial void PazClose(IntPtr handle);
+
+    [LibraryImport(LibraryName, EntryPoint = "crimson_paz_handle_extract_file",
+                   StringMarshalling = StringMarshalling.Utf8)]
+    public static unsafe partial int PazHandleExtractFile(
+        CrimsonPazHandle handle,
         string directory,
         string fileName,
         byte* outBuf, nuint outBufLen,
@@ -2340,13 +2349,12 @@ internal static partial class NativeMethods
         out uint outCount);
 
     // List every file in a PAMT directory as a flat 272-byte repr(C)
-    // record stream. Powers the world-map basemap discovery pipeline —
-    // pair with PazExtractFile to pull each discovered file. Same
-    // two-call buffer-dance shape as ListAllItems / ListFieldPositions.
-    [LibraryImport(LibraryName, EntryPoint = "crimson_paz_list_dir",
+    // record stream. Same two-call buffer-dance shape as ListAllItems /
+    // ListFieldPositions.
+    [LibraryImport(LibraryName, EntryPoint = "crimson_paz_handle_list_dir",
                    StringMarshalling = StringMarshalling.Utf8)]
-    public static unsafe partial int PazListDir(
-        string pamtPath,
+    public static unsafe partial int PazHandleListDir(
+        CrimsonPazHandle handle,
         string directory,
         PazFileEntry* outEntries,
         nuint capacityEntries,

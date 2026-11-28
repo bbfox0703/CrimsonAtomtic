@@ -28,6 +28,28 @@ read from the top.
 
 -----
 
+## 2026-11-29 (no release) — Code audit: the three crimson-rs 414430d features put to use
+
+- **What changes:**
+  - **Absent scalars get their type from the schema** (`DecodedFieldRow.ScalarTag`, the block JSON's
+    `scalar_tag`). The type-name guess in `ScalarFieldEditing` is gone (B2-24). Compared over every
+    live save before removal: 9.4 million absent fields where the guess and the schema agree, none
+    where they conflict, and 41 types the guess did not know (`TStackCount`, `ItemNo`,
+    `InventoryKey`, `int`, …). Absent fields of those types can now be set in the field editor;
+    `Transform` stays uneditable (`bytes`).
+  - **Game data loads about five times faster:** 2.4–2.6 s → 0.42–0.53 s for the full bootstrap
+    (Release build, four runs each). `NativePazExtractor` keeps the last four manifests open through
+    `crimson_paz_open` instead of reading and parsing the PAMT for every file, twice (B1-14). A
+    manifest is reopened when its size or write time changes; a handle evicted while another thread
+    uses it is released only after that use.
+  - **`dump_challenges.py` goes through PyO3** (`parse_missioninfo_from_bytes`): the ctypes layer and
+    `tools/common/crimson_abi.py` are deleted (B6-25). Output over the live install and save is
+    byte-identical to before. It reads 2.06 tables only; the pre-2.06 fallback went with ctypes.
+- **Tests:** 482 C# (the cases of the removed guess are gone, new ones pin the schema tag and the handle cache) + 51 Python green; AOT
+  publish clean.
+
+-----
+
 ## 2026-11-28 (no release) — crimson-rs vendored at 414430d
 
 - **What changes:** nothing in the editor yet. crimson-rs PR #130 is vendored (`vendor/crimson-rs.ref`

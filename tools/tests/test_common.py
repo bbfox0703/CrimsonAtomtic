@@ -2,83 +2,14 @@
 
 from __future__ import annotations
 
-import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from conftest import TOOLS_DIR
 
-from common import crimson_abi, gamedata_layout, paths
-
-# ── crimson_abi ──────────────────────────────────────────────────────────────
-
-
-def test_repo_root_is_the_parent_of_tools() -> None:
-    assert TOOLS_DIR.parent == crimson_abi.REPO_ROOT
-    assert (crimson_abi.REPO_ROOT / "tools" / "common" / "crimson_abi.py").is_file()
-
-
-def test_default_dll_path_is_the_vendored_release_build() -> None:
-    expected = (
-        crimson_abi.REPO_ROOT / "vendor" / "crimson-rs" / "target" / "release"
-        / "crimson_rs.dll"
-    )
-    assert crimson_abi.default_dll_path("win32") == expected
-
-
-@pytest.mark.parametrize(
-    ("platform", "name"),
-    [("win32", "crimson_rs.dll"), ("linux", "libcrimson_rs.so"),
-     ("darwin", "libcrimson_rs.dylib")],
-)
-def test_library_file_name_follows_cargo(platform: str, name: str) -> None:
-    assert crimson_abi.library_file_name(platform) == name
-
-
-def test_dll_path_honours_the_env_override(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.delenv(crimson_abi.DLL_ENV_VAR, raising=False)
-    assert crimson_abi.dll_path() == crimson_abi.default_dll_path()
-    custom = tmp_path / "custom.dll"
-    monkeypatch.setenv(crimson_abi.DLL_ENV_VAR, str(custom))
-    assert crimson_abi.dll_path() == custom
-
-
-def test_load_dll_names_the_missing_file(tmp_path: Path) -> None:
-    with pytest.raises(FileNotFoundError, match="absent.dll"):
-        crimson_abi.load_dll(tmp_path / "absent.dll")
-
-
-def test_status_codes_match_the_vendored_c_abi() -> None:
-    source = crimson_abi.CRIMSON_RS_DIR / "src" / "c_abi" / "mod.rs"
-    if not source.is_file():
-        pytest.skip("vendor/crimson-rs is not cloned")
-    upstream = {
-        name: int(value)
-        for name, value in re.findall(
-            r"pub const ([A-Z_]+): i32 = (-?\d+);", source.read_text(encoding="utf-8")
-        )
-    }
-    mirrored = {
-        name: value
-        for name, value in vars(crimson_abi).items()
-        if name.isupper() and isinstance(value, int)
-    }
-    assert mirrored, "no status constants found in crimson_abi"
-    for name, value in mirrored.items():
-        assert upstream.get(name) == value, (
-            f"{name}: ours {value}, upstream {upstream.get(name)}"
-        )
-
-
-def test_status_name_reads_known_and_unknown_codes() -> None:
-    assert crimson_abi.status_name(crimson_abi.BODY_PARSE) == "BODY_PARSE (-9)"
-    assert crimson_abi.status_name(-12345) == "-12345"
-
+from common import gamedata_layout, paths
 
 # ── paths ────────────────────────────────────────────────────────────────────
 

@@ -60,7 +60,6 @@ Library modules imported by the scripts; not run directly.
 | `cli.py` | CLI helpers shared by every tool (`require_args`: usage + exit 2 on no args) |
 | `paths.py` | Game install discovery and save-file location helpers |
 | `gamedata_layout.py` | Resolve where an install keeps its gamedata tables and paloc files (pre- and post-2.01 layouts) |
-| `crimson_abi.py` | Where the crimson-rs C ABI library lives, and the status codes it returns, for tools that load it through ctypes |
 
 ### `tests/`
 

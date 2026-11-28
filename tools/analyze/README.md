@@ -8,7 +8,7 @@ a time) and `diff/` (exactly two inputs).
 | `dump_save_fields.py`           | Flatten a `.save` into one-row-per-field JSONL — feeds duckdb/pandas RE on unknown Key types  |
 | `dump_catalogs.py`              | Dump iteminfo + PALOC (per language) out of an install as JSONL — the JOIN tables for the above |
 | `extract_keycases.py`           | Real-case pack per Key TypeName — denormalized rows with siblings + catalog resolves baked in. Hand-off to the crimson_rs RE session |
-| `dump_challenges.py`            | Every `Challenge_*` row from missioninfo (body + `.staticinfoheader`), with the completion state from `--save` if given. Loads the C ABI DLL through ctypes, since PyO3 has no missioninfo parser |
+| `dump_challenges.py`            | Every `Challenge_*` row from missioninfo (body + `.staticinfoheader`), with the completion state from `--save` if given. |
 
 `dump_catalogs.py` writes into its `--out` folder and `extract_keycases.py`
 to its `--out` file; `dump_save_fields.py` and `dump_challenges.py` write

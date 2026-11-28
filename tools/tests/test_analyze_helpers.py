@@ -9,8 +9,6 @@ from types import ModuleType
 import pytest
 from conftest import load_tool
 
-from common import crimson_abi
-
 
 @pytest.fixture(scope="module")
 def catalogs() -> ModuleType:
@@ -122,13 +120,30 @@ def test_split_typed_value(save_fields: ModuleType, raw: object, expected: tuple
     assert save_fields._split_typed_value("u32", raw) == expected
 
 
-def test_mission_info_abi_binds_against_the_built_library(
-    challenges: ModuleType,
+def test_dump_challenges_joins_titles_by_paloc_key(
+    challenges: ModuleType, tmp_path: Path
 ) -> None:
-    path = crimson_abi.dll_path()
-    if not path.is_file():
-        pytest.skip(f"no C ABI build at {path}")
-    abi = challenges.MissionInfoAbi(crimson_abi.load_dll(path))
-    rc, handle = abi.load_missioninfo(b"", b"")
-    assert rc == crimson_abi.OK
-    abi.mi_free(handle)
+    out = tmp_path / "challenges.jsonl"
+    args = challenges.build_parser().parse_args(["--out", str(out)])
+    missions = [
+        {"key": 7, "name": "Challenge_Abyss_I", "paloc_key": 42},
+        {"key": 8, "name": "Challenge_Untitled", "paloc_key": 43},
+        {"key": 9, "name": "Quest_Other", "paloc_key": 44},
+        {"key": 7, "name": "Challenge_Repeated_Key", "paloc_key": 42},
+    ]
+    assert challenges._dump(args, missions, {"42": "{StaticInfo:X#Into the Abyss}"}) == 0
+
+    rows = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
+    assert [(r["key"], r["title"], r["tier"]) for r in rows] == [
+        (7, "Into the Abyss", "I"),
+        (8, None, None),
+    ]
+
+
+def test_dump_challenges_refuses_an_empty_table(
+    challenges: ModuleType, tmp_path: Path
+) -> None:
+    out = tmp_path / "challenges.jsonl"
+    args = challenges.build_parser().parse_args(["--out", str(out)])
+    assert challenges._dump(args, [], {}) == 1
+    assert not out.exists()

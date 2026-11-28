@@ -65,6 +65,12 @@ public sealed record BlockDetails(
 ///   <item><c>Kind == "object_list"</c> → <c>Elements</c> set (possibly empty).</item>
 ///   <item>Other kinds → both null.</item>
 /// </list>
+/// <para>
+/// <c>ScalarTag</c> is the schema's scalar type (<c>"u32"</c>, <c>"f32x3"</c>,
+/// …) on every fixed-size scalar, absent ones included, and null on every
+/// other kind. An absent field's <c>Value</c> has no <c>&lt;tag&gt;</c>, so
+/// this is where its type comes from.
+/// </para>
 /// </remarks>
 public sealed record DecodedFieldRow(
     int FieldIndex,
@@ -80,7 +86,8 @@ public sealed record DecodedFieldRow(
     long End,
     string Note,
     BlockDetails? Child,
-    IReadOnlyList<BlockDetails>? Elements)
+    IReadOnlyList<BlockDetails>? Elements,
+    string? ScalarTag = null)
 {
     /// <summary>True when this field has nested data the UI can drill into.</summary>
     public bool HasNested => Child is not null || (Elements is { Count: > 0 });

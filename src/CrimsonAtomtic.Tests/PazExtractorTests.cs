@@ -4,7 +4,7 @@ using Xunit;
 namespace CrimsonAtomtic.Tests;
 
 /// <summary>
-/// Tests for the C# binding over <c>crimson_paz_extract_file</c>.
+/// Tests for the C# binding over the <c>crimson_paz_open</c> handles.
 /// The "happy path" requires a real Crimson Desert install (same
 /// pattern as the save-loader live tests); error paths run on any
 /// machine.
@@ -190,6 +190,79 @@ public sealed class PazExtractorTests
                 "anything",
                 "anything"));
         Assert.Equal(-3, ex.ErrorCode); // IO
+    }
+
+    [Fact]
+    public void ExtractFile_ManyThreadsOverMoreGroupsThanStayOpen_AllReadTheSameBytes()
+    {
+        if (!File.Exists("crimson_rs.dll")) return;
+        var root = FindEnglishPamt() is { } p ? Path.GetDirectoryName(Path.GetDirectoryName(p)) : null;
+        if (root is null) return;
+        // One language per group: more groups than the extractor keeps open,
+        // so manifests are evicted while other threads still use them.
+        string[] codes = ["kor", "eng", "jpn", "rus", "tur", "spa-es", "spa-mx", "fre"];
+        var files = new List<(string Pamt, string Dir, string Name)>();
+        using var probe = new NativePazExtractor();
+        for (var i = 0; i < codes.Length; i++)
+        {
+            var pamt = Path.Combine(root, (19 + i).ToString("D4", System.Globalization.CultureInfo.InvariantCulture), "0.pamt");
+            if (File.Exists(pamt) && GameDataLayout.ResolvePalocFiles(probe, pamt, codes[i]) is { } located)
+            {
+                var smallest = probe.ListDir(pamt, located.Directory).OrderBy(e => e.UncompressedSize).First();
+                files.Add((pamt, located.Directory, smallest.Name));
+            }
+        }
+        Assert.True(files.Count > 4);
+        var expected = files.Select(f => probe.ExtractFile(f.Pamt, f.Dir, f.Name)).ToArray();
+
+        using var extractor = new NativePazExtractor();
+        Parallel.For(0, 200, new ParallelOptions { MaxDegreeOfParallelism = 8 }, n =>
+        {
+            var i = n % files.Count;
+            Assert.Equal(expected[i], extractor.ExtractFile(files[i].Pamt, files[i].Dir, files[i].Name));
+        });
+    }
+
+    [Fact]
+    public void ExtractFile_AfterTheManifestChanges_ReadsTheNewOne()
+    {
+        if (!File.Exists("crimson_rs.dll")) return;
+        var english = FindEnglishPamt();
+        if (english is null) return;
+        var root = Path.GetDirectoryName(Path.GetDirectoryName(english))!;
+        var other = Path.Combine(root, "0021", "0.pamt");
+        if (!File.Exists(other)) return;
+
+        var dir = Path.Combine(Path.GetTempPath(), "crimson-pamt-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var pamt = Path.Combine(dir, "0.pamt");
+            File.Copy(english, pamt);
+            using var extractor = new NativePazExtractor();
+            Assert.NotNull(GameDataLayout.ResolvePalocFiles(extractor, pamt, "eng"));
+            Assert.Null(GameDataLayout.ResolvePalocFiles(extractor, pamt, "jpn"));
+
+            File.Copy(other, pamt, overwrite: true);
+            // File.Copy keeps the source time, and the two manifests are the
+            // same size; a patch writes a new time.
+            File.SetLastWriteTimeUtc(pamt, File.GetLastWriteTimeUtc(english).AddMinutes(1));
+
+            Assert.Null(GameDataLayout.ResolvePalocFiles(extractor, pamt, "eng"));
+            Assert.NotNull(GameDataLayout.ResolvePalocFiles(extractor, pamt, "jpn"));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ExtractFile_AfterDispose_Throws()
+    {
+        var extractor = new NativePazExtractor();
+        extractor.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => extractor.ExtractFile("x", "y", "z"));
     }
 
     [Fact]

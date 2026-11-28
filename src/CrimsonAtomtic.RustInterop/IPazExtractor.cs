@@ -70,11 +70,5 @@ public interface IPazExtractor
     /// <c>BODY_PARSE (-9)</c> for malformed PAMT;
     /// <c>INVALID_PATH (-2)</c> for bad UTF-8 in either path.
     /// </exception>
-    /// <remarks>
-    /// Each call re-parses the PAMT (no caching). For 0012's ~750 KB
-    /// PAMT that's a few ms — cheap but not free. Callers walking
-    /// many directories from the same PAMT may want to add their own
-    /// outer cache.
-    /// </remarks>
     IReadOnlyList<PazFileEntry> ListDir(string pamtPath, string directory);
 }

@@ -17,12 +17,6 @@ namespace CrimsonAtomtic.RustInterop;
 /// fixed name buffer holds a NUL-terminated UTF-8 filename; access it
 /// as a managed string via the <see cref="Name"/> property.
 /// </para>
-///
-/// <para>
-/// Note: each <see cref="IPazExtractor.ListDir"/> call re-parses the
-/// PAMT (no caching). Callers walking many directories from the same
-/// PAMT may want to add their own outer cache.
-/// </para>
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Size = 272)]
 public readonly struct PazFileEntry
