@@ -65,7 +65,7 @@ Block [1](code-audit-2026-11-28-block1-interop.md) /
 | B1-11 | `ItemRecord.ToPathSteps` 在 `PathLen > 2` 時默默補零 | risk | 確認 | P4 | 已修 | `5127921` | path_len 上限仍為 2；改為超出時丟例外。 |
 | B1-12 | 從 ABI 讀出的列舉值沒有驗證就直接轉型 | risk | 確認 | P4 | 已修 | `5127921` | 列舉值沒有新增；仍需驗證範圍。 |
 | B1-13 | 綁定了 2.01 以後語意已錯的 3-byte dye mask ABI | risk | 確認 | P5 | 已修 | `559a80b` | 3-byte mask 保留做相容；_mask_full / _dye_slot_bits 等新函式尚未綁定。 移除 3-byte 包裝。 |
-| B1-14 | PAZ 每抽取一個檔案都做兩次完整的 PAMT 解析與解密解壓 | risk | 確認 | P6 | 待上游 | `8577638` | PAZ 仍每次重新解析 PAMT；沒有 allocate-and-free API。 需 crimson-rs 提供 PAMT 快取或一次解析多檔的 API。 |
+| B1-14 | PAZ 每抽取一個檔案都做兩次完整的 PAMT 解析與解密解壓 | risk | 確認 | P6 | 已修 | `8577638` `5ef6204` | PAZ 仍每次重新解析 PAMT；沒有 allocate-and-free API。 需 crimson-rs 提供 PAMT 快取或一次解析多檔的 API。 crimson_paz_open handle 快取（4 個、依檔案戳記失效、借用期間不釋放）；bootstrap 2.5s → 0.45s。 |
 | B1-15 | `LoadBlockDetails` 持有 `_cacheLock` 期間做 1–2 秒的 FFI 與 JSON 反序列化 | risk | 確認 | P6 | 已修 | `8577638` | 純 C# 問題。 |
 | B1-16 | `HasStructuralEdit` 與 deferred 狀態不同步 | risk | 確認 | P3 | 已修 | `951ac21` | 新增 −26/−27 部分失敗路徑。 |
 | B1-17 | `RunDeferred` 對 abort 或 commit 失敗的處理不完整 | risk | 確認 | P3 | 已修 | `951ac21` | commit 失敗時 version 現在往前移；take() 之後的 PANIC 不變。 |
@@ -104,7 +104,7 @@ Block [1](code-audit-2026-11-28-block1-interop.md) /
 | B2-21 | Rule 6：沒有任何日誌實作（Pre-scan #1 確認） | rule violation | 確認 | P10 | 已修 | `4cbcef7` | 沒有任何日誌實作。 FileAppLog（8 MB × 4 輪替），記錄啟動、存檔、備份、遊戲資料載入失敗與未處理例外。 |
 | B2-22 | Rule 7：沒有集中的 magic-string 檔（Pre-scan #4，Block 2 範圍確認） | rule violation | 確認 | P9 | 已修 | `1836867` `4cbcef7` | 與 B1-18、B3-16、B4-26、B5-18、B6-24 合併。 VM 自組 Windows 存檔路徑併入 P10（B2-23）。 P9 集中字串；P10 的 IPlatformPaths.FallbackSaveRoot 收掉 VM 自組的存檔路徑。 |
 | B2-23 | Rule 4：平台相關的路徑知識與具體實作洩漏到 ViewModel / composition root 之外 | rule violation | 確認 | P10 | 已修 | `4cbcef7` | VM 自己組 Windows 存檔路徑、直接呼叫 SteamLibraryProbe。 IPlatformPaths.FallbackSaveRoot / LooksLikeGameInstall；VM 不再直接呼叫 SteamLibraryProbe。 |
-| B2-24 | Rule 12：absent 欄位的型別是由消費端用 schema TypeName 猜出來的 | rule violation | 部分 | P5 | 待上游 | `559a80b` | TypeName 別名表與 *Key→u32 猜測確實是 Rule 12 workaround；i32/u32 風險不成立，實際代價是未知 typedef 無法編輯。需上游為 absent scalar 提供 type_tag。 需 crimson-rs 回報 absent scalar 的 type_tag。 |
+| B2-24 | Rule 12：absent 欄位的型別是由消費端用 schema TypeName 猜出來的 | rule violation | 部分 | P5 | 已修 | `559a80b` `5ef6204` | TypeName 別名表與 *Key→u32 猜測確實是 Rule 12 workaround；i32/u32 風險不成立，實際代價是未知 typedef 無法編輯。需上游為 absent scalar 提供 type_tag。 需 crimson-rs 回報 absent scalar 的 type_tag。 改讀上游 scalar_tag，移除 TypeName 猜測；live 存檔比對 940 萬欄無衝突，新增 41 種型別可編輯。 |
 | B2-25 | UI 字串寫死英文，沒有放進三語系資源 | rule violation | 確認 | P8 | 已修 | `6a8c473` | 多處寫死英文。 |
 | B2-26 | `MainWindow.axaml.cs`（1,997 行）中有應該放在 ViewModel / Service 的邏輯 | cleanup | 確認 | P14 | 待修 |  | 約 20 個複製貼上的工具啟動器；Add Dye 邏輯在 View。 |
 | B2-27 | 過時或錯誤的註解與文件 | cleanup | 確認 | P12 | 已修 | `ff24f9a` `79c7d80` | 多處過時註解；孤立 summary 已在 P0 由註解檢查修掉一部分。 P0 修掉孤立 summary 2 處。 任意深度可編輯、legacy 備份永不 prune、mutex 名稱說明、UiLanguage 偵測來源；Fields 密集排列寫入 BlockDetails 文件並以 live-save 測試釘住。 |
@@ -233,7 +233,7 @@ Block [1](code-audit-2026-11-28-block1-interop.md) /
 | B6-22 | Rule 9（跨平台）：`extract_save.py` 建 parser 時就呼叫 `save_root()`，非 Windows 上 `--help` 也會 crash | rule violation | 確認 | P11 | 已修 | `354681e` | 已重現：LOCALAPPDATA 未設時 --help 崩潰。 help 文字用 SAVE_ROOT_DISPLAY，不在建 parser 時呼叫 save_root()。 |
 | B6-23 | Rule 10：同一張圖的衍生格式與複本被 commit | rule violation | 確認 | P11 | 已修 | `354681e` | 需決定：重複圖檔保留一份。 使用者決定：只留一份。 刪除 img/Logo.jpg、img/MainIcon.ico（與 Assets 同 blob）；img/README.md + data-policy 例外。 |
 | B6-24 | Rule 7：路徑與常數散落各處，沒有集中定義 | rule violation | 確認 | P9 | 已修 | `1836867` `354681e` | DLL 路徑重複七處；與 magic-strings 批次合併。 MSBuild 已統一；PowerShell 腳本與 Python 工具的路徑在 P11。 P9 MSBuild；P11 scripts/paths.ps1 與 tools/common/crimson_abi.py。 |
-| B6-25 | tools 規則 6：在 Python 裡做 byte 層級解析，並繞過 PyO3 直接用 ctypes 呼叫 C ABI | rule violation | 確認 | P11 | 待修 |  | 需上游提供 missioninfo PyO3 binding。 需請上游提供 missioninfo PyO3 binding。 |
+| B6-25 | tools 規則 6：在 Python 裡做 byte 層級解析，並繞過 PyO3 直接用 ctypes 呼叫 C ABI | rule violation | 確認 | P11 | 已修 | `5ef6204` | 需上游提供 missioninfo PyO3 binding。 需請上游提供 missioninfo PyO3 binding。 dump_challenges 改用 parse_missioninfo_from_bytes；ctypes 與 crimson_abi.py 刪除，輸出逐位元組相同。 |
 | B6-26 | `docs/architecture.md` 與現況大幅脫節（Pre-scan #2 確認並補充） | cleanup | 確認 | P12 | 已修 | `79c7d80` | architecture.md 大幅脫節。 architecture.md 依現況重寫。 |
 | B6-27 | `README.md` / `scripts/README.md` / root `CLAUDE.md` 的建置說明與實際不符 | cleanup | 確認 | P12 | 已修 | `79c7d80` | README / scripts/README 建置說明不符。 README / scripts/README 建置步驟；root CLAUDE.md Rule 8 更正。 |
 | B6-28 | `tools/` 各 README 的清單與實際檔案不一致 | cleanup | 確認 | P12 | 已修 | `79c7d80` | tools README 清單不符。 tools 各 README 清單與檔案一致。 |
