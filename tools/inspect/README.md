@@ -32,7 +32,7 @@ From the project root, with the Python venv set up
 (`.\scripts\setup_python_env.ps1`):
 
 ```pwsh
-.\.venv\Scripts\python.exe tools\inspect\inspect_save_body.py --help
+uv run python tools\inspect\inspect_save_body.py --help
 ```
 
 All scripts print full usage when run with no args (per

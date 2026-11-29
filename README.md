@@ -177,7 +177,7 @@ element + knowledge set behind our Mount Unlock feature).
 
 Needs PowerShell 7.2+ (`pwsh`), the .NET SDK pinned in `global.json`
 (10.0.404 exactly, no roll-forward), the Rust toolchain with the MSVC build
-tools, and Python 3.12+ for the tools. Windows x64 is the only build target.
+tools, and [uv](https://docs.astral.sh/uv/) for the tools (it provides Python 3.12). Windows x64 is the only build target.
 
 ```powershell
 # 1. Clone crimson-rs into vendor\ (github.com/bbfox0703/crimson-rs, main);
@@ -217,7 +217,7 @@ dotnet run --project src/CrimsonAtomtic.Tests/CrimsonAtomtic.Tests.csproj -c Deb
 ```
 
 `dotnet test` does not work: the .NET 10 SDK dropped the VSTest bridge. The
-Python tools' tests run with `python -m pytest tools/tests`.
+Python tools' tests run with `uv run pytest`.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) builds the Rust
 core at the commit in `vendor/crimson-rs.ref` and runs both test suites on
@@ -226,8 +226,8 @@ every pull request and every push to `dev` / `main`.
 ## Running a tool
 
 ```powershell
-# After setup, with the venv active:
-python tools\extract\extract_save.py --help
+# After setup:
+uv run python tools\extract\extract_save.py --help
 ```
 
 Every script in `tools/` prints full usage when run with no arguments. See

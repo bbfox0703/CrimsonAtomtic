@@ -59,6 +59,25 @@ editor needs a new C ABI or an RE answer from the game data:
    `.\scripts\setup_python_env.ps1`. CI builds crimson-rs from GitHub `main`,
    so a release must not ship against an unmerged local change.
 
+## Python
+
+There is no system Python on the dev PC: `uv` manages every environment
+(Python 3.12). The repo root is the uv project (`pyproject.toml`, `uv.lock`,
+`.python-version`).
+
+- Run a script with `uv run python <script.py>`; a package needed once goes in
+  with `uv run --with <pkg> python <script.py>`. Never call `python`,
+  `python3` or `pip` directly.
+- Dependencies change through `uv add` (`uv add --dev` for a dev tool) and land
+  in `uv.lock`, which is committed. Add one only when a script imports it.
+- `crimson_rs` is built into `.venv` by `scripts/setup_python_env.ps1`, not
+  listed as a dependency. `uv run` leaves it alone; a plain `uv sync` removes
+  it, so sync with `uv sync --inexact`, or re-run the script.
+- A plain `uv run maturin develop` overwrites the C ABI DLL; the script builds
+  in a target directory of its own ([status.md](status.md) has the story).
+- Lua: none is installed on the system (5.4 was removed). Scripts for Cheat
+  Engine run in its own Lua; a separate interpreter must be 5.3.
+
 ## Running tests
 
 `dotnet test` does not work: the .NET 10 SDK dropped the VSTest bridge. Run
@@ -154,7 +173,7 @@ Then call `LoadSaveCommand.Execute(copy)`, run the internal flow (for example
   This project's textures (world map SDF chunks, colormaps) routinely exceed
   the limit.
 - **Multi-line edits**: anchored replacements across files go in a Python
-  script in the session scratchpad, run with `.venv\Scripts\python.exe -I`,
+  script in the session scratchpad, run with `uv run python -I`,
   using a helper that asserts each anchor occurs once and keeps the file's
   CRLF/LF. Large inline Bash heredocs holding C#/XAML failed several times
   with "unexpected EOF". `sed -i` is fine for one-line ASCII changes.

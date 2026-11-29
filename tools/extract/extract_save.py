@@ -25,7 +25,7 @@ import json
 import sys
 from pathlib import Path
 
-# Make tools/ importable when run as a plain script (without `pip install -e`).
+# Make tools/ importable when run as a plain script (tools/ is not installed).
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from common.cli import require_args  # noqa: E402

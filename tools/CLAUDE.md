@@ -83,7 +83,7 @@ The `_proto_` prefix marks scratch code that **will be deleted**, not maintained
 
 - File: `<verb>_<target>.py` — `extract_save.py`, `dump_challenges.py`, `inspect_save_body.py`.
 - Folder: by verb category — `extract/`, `diff/`, `inspect/`, `analyze/`.
-- No `_test_*.py` / `_trace*.py` / `diag_*.py` clutter at top level. Real tests go in `tests/` (run `pytest tools/tests` with the repo venv); throwaway scripts go in `inspect/_proto_*.py` and get deleted.
+- No `_test_*.py` / `_trace*.py` / `diag_*.py` clutter at top level. Real tests go in `tests/` (run `uv run pytest`); throwaway scripts go in `inspect/_proto_*.py` and get deleted.
 
 ## Adding a new tool
 
@@ -105,7 +105,7 @@ From the project root:
 .\scripts\setup_python_env.ps1
 
 # Then any tool:
-python tools\extract\extract_save.py --save <path to save.save> --out data\_saves\
+uv run python tools\extract\extract_save.py --save <path to save.save> --out data\_saves\
 ```
 
-The setup script creates `.venv\`, installs `crimson_rs` from `vendor/crimson-rs` via `maturin develop`, and is idempotent.
+The setup script creates `.venv\` with uv, builds `crimson_rs` from `vendor/crimson-rs` into it, and is idempotent. Never call `python` or `pip` directly: [docs/dev-workflow.md](../docs/dev-workflow.md#python).

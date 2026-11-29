@@ -35,7 +35,7 @@ Versions tested: 1.06.
 Example — build a real-case pack for MissionKey + QuestKey + QuestGaugeKey,
 which the other session can iterate over without re-running crimson_rs:
 
-    python tools/analyze/extract_keycases.py \\
+    uv run python tools/analyze/extract_keycases.py \\
         --save     "%LOCALAPPDATA%/Pearl Abyss/CD/save/<userid>/slot0/save.save" \\
         --catalogs out/analyze/2026-05-14_catalogs/ \\
         --type     MissionKey --type QuestKey --type QuestGaugeKey \\

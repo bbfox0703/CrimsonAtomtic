@@ -35,7 +35,7 @@ Versions tested: 1.06.
 Example — dump every key field across two save snapshots into one file,
 ready for duckdb:
 
-    python tools/analyze/dump_save_fields.py \\
+    uv run python tools/analyze/dump_save_fields.py \\
         --save "C:/path/to/slot0/save.save" \\
         --save "X:/backups/1.06/2026-04-29/slot0/save.save" \\
         --include-array-elements \\

@@ -137,7 +137,7 @@ with Tests referencing all four.
   analysis when the game patches. Inventory in [tools/README.md](../tools/README.md);
   conventions in [tools/CLAUDE.md](../tools/CLAUDE.md).
 - Calls into `crimson-rs` through the PyO3 module (`import crimson_rs`),
-  installed into `.venv\` by `scripts/setup_python_env.ps1` (`maturin develop
+  installed into uv's `.venv\` by `scripts/setup_python_env.ps1` (`maturin develop
   --release`).
 - Never re-implements format parsing.
 

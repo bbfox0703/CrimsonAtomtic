@@ -33,7 +33,7 @@ queries don't need any cast. Object lists and locators are recursed into;
 Recipe (single save → duckdb correlation):
 
 ```powershell
-python tools\analyze\dump_save_fields.py `
+uv run python tools\analyze\dump_save_fields.py `
     --save "$env:LOCALAPPDATA\Pearl Abyss\CD\save\<userid>\slot0\save.save" `
     --include-array-elements `
     --out out\analyze\<date>_save_fields\slot0.jsonl
@@ -68,10 +68,10 @@ Recipe — full RE workflow (save + catalog dumps + cross-resolve):
 
 ```powershell
 $out = "out/analyze/$(Get-Date -Format yyyy-MM-dd)"
-python tools\analyze\dump_save_fields.py `
+uv run python tools\analyze\dump_save_fields.py `
     --save "$env:LOCALAPPDATA\Pearl Abyss\CD\save\<userid>\slot0\save.save" `
     --out  "$out\save_fields\slot0.jsonl"
-python tools\analyze\dump_catalogs.py --out "$out\catalogs"
+uv run python tools\analyze\dump_catalogs.py --out "$out\catalogs"
 ```
 
 Then ask each catalog whether it recognises every distinct Key value in
@@ -122,17 +122,17 @@ still sees the block has more structure underneath.
 
 ```powershell
 # Quest-family focused
-python tools\analyze\extract_keycases.py `
+uv run python tools\analyze\extract_keycases.py `
     --save     "$env:LOCALAPPDATA\Pearl Abyss\CD\save\<userid>\slot0\save.save" `
     --catalogs "out\analyze\<date>_catalogs" `
     --type     MissionKey --type QuestKey --type QuestGaugeKey --type KnowledgeKey `
     --out      "out\analyze\<date>_keycases\quest_family.jsonl"
 
 # Full hand-off bundle: every *Key TypeName + the unresolved worklist
-python tools\analyze\extract_keycases.py `
+uv run python tools\analyze\extract_keycases.py `
     --save "..." --catalogs "..." `
     --out  "out\analyze\handoff\keycases_full.jsonl"
-python tools\analyze\extract_keycases.py `
+uv run python tools\analyze\extract_keycases.py `
     --save "..." --catalogs "..." --unresolved-only `
     --out  "out\analyze\handoff\keycases_unresolved.jsonl"
 ```

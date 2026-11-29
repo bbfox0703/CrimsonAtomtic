@@ -1,0 +1,38 @@
+[project]
+name = "crimson-atomtic-tools"
+version = "0.1.0"
+description = "Game-data tooling for the CrimsonAtomtic save editor"
+requires-python = ">=3.12"
+dependencies = []
+
+# Exact versions, so two machines build the extension and run the tools with
+# the same ones. Bump deliberately, one at a time, and re-run the tools' tests.
+[dependency-groups]
+dev = [
+    "maturin==1.13.3",
+    "pytest==9.0.3",
+    "ruff==0.15.12",
+]
+
+# The tools are run as plain scripts, not installed: they reach tools/common/
+# through a sys.path bootstrap.
+#
+# crimson_rs is not listed. scripts/setup_python_env.ps1 builds it from
+# vendor/crimson-rs into .venv with a target directory of its own; as a path
+# dependency, uv would build it into the one the C ABI DLL is built in.
+# `uv run` leaves it alone, but a plain `uv sync` removes what is not listed:
+# use `uv sync --inexact`.
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# Keep it strict for new code; loosen only with a written reason.
+select = ["E", "F", "I", "B", "UP", "SIM", "PL"]
+ignore = ["PLR0913"]  # function-too-many-args — common in CLI entry points
+
+[tool.pytest.ini_options]
+testpaths = ["tools/tests"]

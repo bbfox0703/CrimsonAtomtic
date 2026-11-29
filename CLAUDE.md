@@ -40,7 +40,7 @@ auto-detection. Cross-platform goal: Windows (must), Linux, macOS.
 
 - **App / UI**: Avalonia UI 12 on .NET 10, published as Native AOT trimmed binary
 - **Native core**: Rust — [`vendor/crimson-rs`](vendor/crimson-rs/) with PyO3 (for tools) **and** C ABI (for the AOT app)
-- **Tooling**: Python 3.12+ under [`tools/`](tools/) — extraction, diff, inspect, analyze
+- **Tooling**: Python 3.12 (always through `uv run`, never a bare `python` / `pip`: [docs/dev-workflow.md](docs/dev-workflow.md#python)) under [`tools/`](tools/) — extraction, diff, inspect, analyze
 - **Tests**: xUnit 3 (C#), pytest (Python), `cargo test` (Rust)
 
 ## Mandatory rules

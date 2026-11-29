@@ -608,11 +608,11 @@ Pop-Location
 
 # 2. Python toolchain + crimson_rs as Python module
 .\scripts\setup_python_env.ps1
-.\.venv\Scripts\python.exe .\tools\extract\extract_save.py --out .\out\save-extract\
+uv run python .\tools\extract\extract_save.py --out .\out\save-extract\
 # NOTE: pass --body explicitly. Per CLAUDE.md rule 9 every tool prints usage
 # and exits 2 when called with no args, so the bare form can never go green —
 # it does NOT fall back to the --body default.
-.\.venv\Scripts\python.exe .\tools\inspect\inspect_save_body.py --body .\out\save-extract\slot0.bin
+uv run python .\tools\inspect\inspect_save_body.py --body .\out\save-extract\slot0.bin
 
 # 3. C# end-to-end
 .\scripts\build_rust.ps1          # builds vendor/crimson-rs --features c_abi

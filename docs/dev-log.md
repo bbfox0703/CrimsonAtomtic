@@ -28,6 +28,26 @@ read from the top.
 
 -----
 
+## 2026-11-29 (no release) — Python moves to uv
+
+- **What changes (for maintainers):** the system Python on the dev PC is gone and the old `.venv` with
+  it. The repo root is now a uv project: `pyproject.toml` (moved from `tools/`), `uv.lock` and
+  `.python-version` (3.12). Scripts run with `uv run python …`, the tests with `uv run pytest`. Rules:
+  [dev-workflow.md](dev-workflow.md#python).
+- **How:** `scripts/setup_python_env.ps1` syncs with `uv sync --locked --inexact` and builds
+  `crimson_rs` with `maturin develop --uv`, still into `vendor/crimson-rs/target/py`; it replaces a
+  `.venv` whose interpreter does not start. `scripts/python-constraints.txt` is gone: the same exact
+  versions are in the `dev` group. CI's tools job uses `setup-uv` and `uv run --locked`.
+- **Why `crimson_rs` is not a dependency:** uv would build it into the target directory the C ABI DLL
+  comes from, and CI has no vendor clone in that job.
+- **Found on the way:** of the packages the old global Python had, nothing under `tools/` imports any
+  but `crimson_rs`; `maturin` is the only other one needed. The old `.venv` also held
+  beautifulsoup4 and lxml, which nothing imports. Nothing here uses Lua.
+- **Tests:** 51 Python green, in the repo and in a clean clone without the vendor; the C ABI DLL is
+  byte-identical after the build; `extract_save.py` and `inspect_save_body.py` read a live save.
+
+-----
+
 ## 2026-11-29 (no release) — The async editors clicked through in the app, and what that showed
 
 - **What changes:**

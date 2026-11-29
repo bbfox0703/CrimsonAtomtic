@@ -10,7 +10,6 @@ See [CLAUDE.md](CLAUDE.md) for conventions every script must follow.
 tools/
 ├── CLAUDE.md           # conventions (read this first)
 ├── README.md           # you are here
-├── pyproject.toml      # project metadata, requires Python 3.12+
 ├── common/             # shared library modules (no CLI)
 ├── extract/            # pull data out of game files into structured form
 ├── diff/               # compare two installs / two versions (empty)
@@ -76,8 +75,8 @@ From the project root, after the one-time Python env setup
 (`.\scripts\setup_python_env.ps1`):
 
 ```powershell
-python tools\extract\extract_save.py --help
-python -m pytest tools/tests
+uv run python tools\extract\extract_save.py --help
+uv run pytest
 ```
 
 If a tool prints its help and exits 2 when you pass no args, it's compliant

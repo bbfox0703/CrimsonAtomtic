@@ -10,8 +10,7 @@ root [README.md](../README.md#first-time-setup) for its modes and targets.
 | `build_rust.ps1` | `cargo build --locked --release --features c_abi` in `vendor\crimson-rs` (no parameters). One build makes `crimson_rs.dll` (dev / tests) and `crimson_rs.lib` (linked into the AOT exe), and writes the vendor commit to `target\release\.crimson-rs-sha`; the C# build warns when that differs from `vendor\crimson-rs.ref`. Windows only. |
 | `build_ui.ps1` | Restore and build the C# solution (`-Configuration Debug` default, or `Release`); `-Test` runs the tests, `-Run` starts the app, `-NoRestore` skips the restore. Does not build Rust. |
 | `package_aot.ps1` | Native AOT publish to `dist\win-x64\`: builds Rust unless `-SkipRustBuild`, publishes with `-BuildNumber` as the version's fourth part (default: `build_number.txt`), strips `.pdb` files, then fails if `crimson_rs.dll` is in the output, if the exe imports it, or if dumpbin cannot be found (on PATH, else through vswhere). Zipping is left to the caller. |
-| `setup_python_env.ps1` | Create `.venv\` (Python 3.12+), install maturin, pytest and ruff at the versions in `python-constraints.txt`, and run `maturin develop --release` in `vendor\crimson-rs` with `CARGO_TARGET_DIR` set to `target\py`, so the PyO3 build never overwrites the C ABI DLL. `-Force` recreates the venv. |
-| `python-constraints.txt` | Exact versions of the Python dev tools (`pip install -c`). |
+| `setup_python_env.ps1` | Create or update `.venv\` with uv from `pyproject.toml` and `uv.lock` (maturin, pytest, ruff), and run `maturin develop --release` in `vendor\crimson-rs` with `CARGO_TARGET_DIR` set to `target\py`, so the PyO3 build never overwrites the C ABI DLL. `-Force` recreates the venv; a broken one is recreated anyway. |
 | `checkout_crimson_rs.ps1` | **CI only.** Fetches the one commit in `vendor\crimson-rs.ref` into `vendor\crimson-rs` and checks HEAD matches. Locally, use `vendor\update_vendors.ps1`. |
 
 Related, outside this folder:
@@ -39,7 +38,7 @@ All scripts:
 # 2. Build the Rust core and the C# solution
 .\build.ps1
 
-# 3. For the Python tools: venv + the PyO3 module (independent of step 2)
+# 3. For the Python tools: the uv environment + the PyO3 module (independent of step 2)
 .\scripts\setup_python_env.ps1
 ```
 
@@ -50,7 +49,7 @@ nor the Python module follows the vendor clone on its own.
 
 ```powershell
 dotnet run --project src/CrimsonAtomtic.Tests/CrimsonAtomtic.Tests.csproj -c Debug
-python -m pytest tools/tests
+uv run pytest
 ```
 
 `dotnet test` does not work: the .NET 10 SDK dropped the VSTest bridge.

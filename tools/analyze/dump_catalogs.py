@@ -33,7 +33,7 @@ Versions tested: 1.06, 2.06.
 Example — dump English PALOC + iteminfo, then ask duckdb which Keys in the
 save resolve to a known item name:
 
-    python tools/analyze/dump_catalogs.py \\
+    uv run python tools/analyze/dump_catalogs.py \\
         --game-dir "D:/SteamLibrary/steamapps/common/Crimson Desert" \\
         --out out/analyze/2026-05-14_catalogs/
 
