@@ -193,9 +193,9 @@ public sealed partial class SocketEditorViewModel : ObservableObject
             // showing 754 is what made the old readout misleading.
             if (Sockets.Count == total)
             {
-                return $"{total} slot(s).";
+                return UiText.Format("SocketCountAll", "{0:N0} slot(s).", total);
             }
-            return $"{Sockets.Count} of {total} slot(s) shown.";
+            return UiText.Format("SocketCountShown", "{0:N0} of {1:N0} slot(s) shown.", Sockets.Count, total);
         }
     }
 
@@ -409,7 +409,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
                 _allApplySetTargets.Add(new GemSetTargetItem(
                     r.BlockIndex, r.InventoryListFieldIdx, r.BagIndex,
                     r.ItemListFieldIdx, r.ItemIndex,
-                    DisplayName: $"{r.BagLabel} · {r.ItemName} ({r.MaxSocketCount} slot{(r.MaxSocketCount == 1 ? "" : "s")})",
+                    DisplayName: UiText.Format("SocketTargetName", "{0} · {1} ({2} slots)", r.BagLabel, r.ItemName, r.MaxSocketCount),
                     MaxSocketCount: r.MaxSocketCount));
             }
         }
@@ -575,7 +575,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
         StatusMessage = UiText.Format("SocketApplySetRolledBack",
             "Apply Set: {0} — nothing written: {1} (code {2}).",
             set.Label,
-            row is null ? error is null ? string.Empty : ErrorText.Of(error) : $"socket {row.SocketIndex}: {row.LastError}",
+            row is null ? error is null ? string.Empty : ErrorText.Of(error) : UiText.Format("SocketNamed", "socket {0}: {1}", row.SocketIndex, row.LastError ?? string.Empty),
             error?.ErrorCode ?? 0);
 
     private bool CanApplyGemSet =>

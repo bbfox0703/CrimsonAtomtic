@@ -612,7 +612,7 @@ public sealed partial class MainWindowViewModel(
 
     public string MaskBytesText => CurrentBlock?.MaskBytesHex ?? "";
     public string TrailingPadText =>
-        string.IsNullOrEmpty(CurrentBlock?.TrailingPadHex) ? "(none)" : CurrentBlock.TrailingPadHex;
+        string.IsNullOrEmpty(CurrentBlock?.TrailingPadHex) ? UiText.Get("ValueNone", "(none)") : CurrentBlock.TrailingPadHex;
     public string UndecodedRangesText
     {
         get
@@ -620,7 +620,7 @@ public sealed partial class MainWindowViewModel(
             var ranges = CurrentBlock?.UndecodedRanges;
             if (ranges is null || ranges.Count == 0)
             {
-                return "(none)";
+                return UiText.Get("ValueNone", "(none)");
             }
             return string.Join(", ", ranges.Select(r => $"[{r[0]:N0}..{r[1]:N0})"));
         }
@@ -628,7 +628,7 @@ public sealed partial class MainWindowViewModel(
 
     public string FieldsFilterCountText =>
         !IsShowingFields || _allFields.Count == 0 ? string.Empty
-        : $"{VisibleFields.Count:N0} of {_allFields.Count:N0}";
+        : UiText.Format("CountOf", "{0:N0} of {1:N0}", VisibleFields.Count, _allFields.Count);
 
     public string ElementsCountText
     {
@@ -640,10 +640,9 @@ public sealed partial class MainWindowViewModel(
             }
             var total = _allElements.Count;
             var visible = VisibleElements.Count;
-            var word = total == 1 ? "element" : "elements";
             return string.IsNullOrEmpty(ElementsFilter)
-                ? $"{total:N0} {word}"
-                : $"{visible:N0} of {total:N0} {word}";
+                ? UiText.Format("ElementCount", "{0:N0} element(s)", total)
+                : UiText.Format("ElementCountFiltered", "{0:N0} of {1:N0} element(s)", visible, total);
         }
     }
 

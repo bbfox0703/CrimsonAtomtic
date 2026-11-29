@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.Input;
 using CrimsonAtomtic.RustInterop;
 using CrimsonAtomtic.SaveModel;
+using CrimsonAtomtic.Ui.Services;
 
 namespace CrimsonAtomtic.Ui.ViewModels;
 
@@ -350,7 +351,7 @@ public sealed partial class MainWindowViewModel
             if (_allBlocks.Count == 0) return string.Empty;
             return string.IsNullOrEmpty(BlocksFilter)
                 ? $"{_allBlocks.Count:N0}"
-                : $"{VisibleBlocks.Count:N0} of {_allBlocks.Count:N0}";
+                : UiText.Format("CountOf", "{0:N0} of {1:N0}", VisibleBlocks.Count, _allBlocks.Count);
         }
     }
 

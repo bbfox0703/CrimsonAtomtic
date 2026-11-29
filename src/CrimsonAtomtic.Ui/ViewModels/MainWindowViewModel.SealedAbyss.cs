@@ -91,7 +91,7 @@ public sealed partial class MainWindowViewModel
                 return UiText.Find("MarkChallengeCompleteTip") ?? string.Empty;
             }
             var prefix = UiText.Find("MarkChallengeSkipReasonPrefix") ?? "Disabled:";
-            return $"{prefix} {skipReason ?? "(unknown reason)"}";
+            return $"{prefix} {skipReason ?? UiText.Get("UnknownReason", "(unknown reason)")}";
         }
     }
 

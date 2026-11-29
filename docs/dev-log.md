@@ -28,6 +28,28 @@ read from the top.
 
 -----
 
+## 2026-11-29 (no release) — The async editors clicked through in the app, and what that showed
+
+- **What changes:**
+  - **The UI no longer stops during a write.** The move off the UI thread in the entry below was not
+    enough: the main window asks the native handle for its version once a second, and that call
+    waited for the write, up to 932 ms. It now skips the question while a write runs: 1–2 ms.
+  - The Sockets, Rename Mercenary and Character References windows showed the menu text's access
+    key in their title ("編輯物品插槽(_S)…"); they have titles of their own.
+  - Short counts and words still in English (socket counts, "(empty)", "Applied: …", "Slot 0") follow
+    the UI language.
+  - CLAUDE.md rule 1 names the three UI languages; tools/CLAUDE.md shows tools that exist.
+- **How it was checked:** the AOT build driven through Windows UI Automation on a copy of slot102,
+  with the UI thread's answer time to `WM_NULL` sampled every 5 ms: socket clear, fill with a DLC gem,
+  Apply Set, an edit refused while another ran, dye apply / add / remove / first dye, buyback remove,
+  rename, an absent field set, Save. Reading the written file back shows each of the edits made in
+  the last run; the real saves were not touched.
+- **Not verified:** nothing of this was loaded in the game. Apply Set and the gem fill were checked
+  on screen, not in the written file.
+- **Tests:** 585 C# green; AOT publish clean.
+
+-----
+
 ## 2026-11-29 (no release) — Code audit: structure, editor-flow tests, and what those tests found
 
 - **What changes for the player:**

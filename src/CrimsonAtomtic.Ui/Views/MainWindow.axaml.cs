@@ -37,7 +37,9 @@ public sealed partial class MainWindow : Window
         _dirtyPoll = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _dirtyPoll.Tick += (_, _) =>
         {
-            if (DataContext is MainWindowViewModel pollVm)
+            // A write under way holds the native handle: asking it anything
+            // would stop this thread until the write is done.
+            if (!WriteGate.IsBusy && DataContext is MainWindowViewModel pollVm)
             {
                 pollVm.RefreshDirty();
                 pollVm.RefreshViewIfChangedElsewhere();

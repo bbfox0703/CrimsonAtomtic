@@ -211,7 +211,7 @@ internal sealed class SealedAbyssService(
                         // exactly which challenges were skipped + why.
                         skipDetails.Add(((uint)kU64,
                             localization.MissionInfoStringKey((uint)kU64),
-                            skipReason ?? "(unknown reason)"));
+                            skipReason ?? UiText.Get("UnknownReason", "(unknown reason)")));
                         continue;
                     }
                     candidates.Add(ctx);

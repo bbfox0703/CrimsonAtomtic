@@ -21,12 +21,12 @@ from common.cli import require_args
 
 def main():
     p = argparse.ArgumentParser(
-        prog="extract_iteminfo.py",
-        description="Extract iteminfo.pabgb from a Crimson Desert install "
-                    "and emit one JSON record per item.",
+        prog="extract_save.py",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    p.add_argument("--game-dir", required=True, help="path to a Crimson Desert install")
-    p.add_argument("--out", required=True, help="output directory")
+    p.add_argument("--save", type=Path, help="path to a save.save file")
+    p.add_argument("--out", type=Path, required=True, help="output directory")
     require_args(p)  # prints help + sys.exit(2) when no args are given
     args = p.parse_args()
     ...
@@ -40,11 +40,10 @@ Without `require_args`, argparse exits silently with a one-line error when a req
 ### 2. Docstring header on every script
 
 ```python
-"""extract_iteminfo.py — pull iteminfo.pabgb and emit JSONL.
+"""extract_save.py — decrypt + decompress a Crimson Desert .save file.
 
-Input:  --game-dir <CrimsonDesert install root>
-Output: <out>/items.jsonl (one item record per line)
-Versions tested: 1.05, 1.06.
+Reads a single save file and writes <out>/<slot>.json (metadata) and
+<out>/<slot>.bin (the decompressed body).
 """
 ```
 
@@ -78,11 +77,11 @@ The `_proto_` prefix marks scratch code that **will be deleted**, not maintained
 ### 7. No data committed under `tools/`
 
 - Outputs go to `../data/<version>/` (gitignored) or `../out/` (gitignored).
-- If a tool needs a fixture, it goes under `tests/fixtures/` with a `README.md` explaining what it is.
+- Test data is built in the test or in `tests/conftest.py`. A fixture file, if one is ever needed, goes under `tests/fixtures/` (none yet) with a `README.md` explaining what it is.
 
 ## Naming convention
 
-- File: `<verb>_<target>.py` — `extract_iteminfo.py`, `diff_paloc.py`, `inspect_save.py`.
+- File: `<verb>_<target>.py` — `extract_save.py`, `dump_challenges.py`, `inspect_save_body.py`.
 - Folder: by verb category — `extract/`, `diff/`, `inspect/`, `analyze/`.
 - No `_test_*.py` / `_trace*.py` / `diag_*.py` clutter at top level. Real tests go in `tests/` (run `pytest tools/tests` with the repo venv); throwaway scripts go in `inspect/_proto_*.py` and get deleted.
 
@@ -106,7 +105,7 @@ From the project root:
 .\scripts\setup_python_env.ps1
 
 # Then any tool:
-python tools\extract\extract_iteminfo.py --game-dir "D:\SteamLibrary\steamapps\common\Crimson Desert" --out data\1.06\
+python tools\extract\extract_save.py --save <path to save.save> --out data\_saves\
 ```
 
 The setup script creates `.venv\`, installs `crimson_rs` from `vendor/crimson-rs` via `maturin develop`, and is idempotent.

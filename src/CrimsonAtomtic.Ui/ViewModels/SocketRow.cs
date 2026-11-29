@@ -288,7 +288,7 @@ public sealed partial class SocketRow : ObservableObject
     public string DisplayGemName =>
         IsFilled
             ? (AppliedGemName ?? CurrentGemName)
-            : "(empty)";
+            : UiText.Get("SocketEmpty", "(empty)");
 
     /// <summary>Display string for the gem-key column — blank when empty.</summary>
     public string DisplayGemKeyText =>

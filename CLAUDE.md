@@ -45,7 +45,7 @@ auto-detection. Cross-platform goal: Windows (must), Linux, macOS.
 
 ## Mandatory rules
 
-1. **Language**: code, comments, UI strings in English. In-game item names use game-data language (see [docs/ui-design.md](docs/ui-design.md)).
+1. **Language**: code and comments in English. UI strings live in `Resources/Strings/` in en / ja / zh-TW, every key in all three. In-game item names use game-data language (see [docs/ui-design.md](docs/ui-design.md)).
 2. **Single instance**: UI uses a Mutex.
 3. **Async everywhere**: all I/O, IPC, alerts are async.
 4. **Platform abstraction**: any OS-specific call (P/Invoke, registry, OS commands) goes through an interface in the `Core` project. `Core` itself contains no platform-specific code.

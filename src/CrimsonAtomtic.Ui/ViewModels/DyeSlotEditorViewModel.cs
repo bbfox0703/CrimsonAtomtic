@@ -638,7 +638,7 @@ public sealed partial class DyeSlotRow : ObservableObject
         SlotIndex = slotIndex;
         SlotNo = slotNo;
         // An absent _dyeSlotNo reads as dye slot 0.
-        SlotLabel = $"Slot {(slotNo >= 0 ? slotNo : 0)}";
+        SlotLabel = UiText.Format("DyeSlotPickerSlotLabel", "Slot {0}", slotNo >= 0 ? slotNo : 0);
         MaterialLayers = materialLayers;
         _r = r; _g = g; _b = b; _a = a; _grime = grime;
         _origR = r; _origG = g; _origB = b; _origA = a; _origGrime = grime;
@@ -847,7 +847,7 @@ public sealed partial class DyeSlotRow : ObservableObject
         // flipped, so the user's change list reads "Edited dye on
         // Robe slot 1 (R,G,B,Material)" not 4 separate lines.
         _parent.LogSlotApplied(this, appliedLabels);
-        LastError = $"Applied: {string.Join(", ", appliedLabels)}.";
+        LastError = UiText.Format("DyeApplied", "Applied: {0}.", string.Join(", ", appliedLabels));
     }
 
     /// <summary>
