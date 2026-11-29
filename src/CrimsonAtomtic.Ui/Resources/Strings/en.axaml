@@ -730,7 +730,7 @@
   <sys:String x:Key="JournalMarkOne">Marked challenge {0} ({1}) complete (Pattern B v1)</sys:String>
   <sys:String x:Key="MarkDoneExisting">Marked {0} ({1}) complete via Pattern B v1 — FAR tracker idx {2} flipped (X_2 sub-mission already existed).</sys:String>
   <sys:String x:Key="MarkDoneNew">Marked {0} ({1}) complete via Pattern B v1 — FAR tracker idx {2} flipped, X_2 sub-mission entry created at idx {3}.</sys:String>
-  <sys:String x:Key="MarkFailedGeneric">Mark failed: {0}. Save state may be partial — reload without writing to revert.</sys:String>
+  <sys:String x:Key="MarkFailedGeneric">Mark failed: {0}. Nothing was changed.</sys:String>
   <sys:String x:Key="BulkMarkProgress">Applying Pattern B v1: {0} / {1}…</sys:String>
   <sys:String x:Key="BulkMarkProgressKey">Applying Pattern B v1: {0} / {1} — challenge 0x{2}</sys:String>
   <sys:String x:Key="JournalBulkMark">Bulk-completed {0} Sealed Abyss Artifact challenge(s) (Pattern B v1)</sys:String>

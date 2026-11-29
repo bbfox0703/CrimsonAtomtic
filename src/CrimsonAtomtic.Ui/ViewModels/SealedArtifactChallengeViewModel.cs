@@ -21,7 +21,7 @@ public sealed partial class SealedArtifactChallengeViewModel : ObservableObject
 {
     private readonly MainWindowViewModel _main;
     private List<SealedArtifactRow> _allRows = [];
-    private MainWindowViewModel.BulkSaPreview _preview;
+    private SealedAbyssService.BulkSaPreview _preview;
 
     /// <summary>Wired by the window code-behind to a yes/no confirm dialog.</summary>
     public Func<string, string, Task<bool>>? ConfirmRequested { get; set; }
@@ -322,14 +322,14 @@ public sealed partial class SealedArtifactChallengeViewModel : ObservableObject
 /// <summary>One eligible Sealed Abyss challenge + its per-row tick state.</summary>
 public sealed partial class SealedArtifactRow : ObservableObject
 {
-    internal SealedArtifactRow(MainWindowViewModel.CurrentChallengeContext context, string displayName)
+    internal SealedArtifactRow(SealedAbyssService.CurrentChallengeContext context, string displayName)
     {
         Context = context;
         DisplayName = displayName;
         _isChecked = true;
     }
 
-    internal MainWindowViewModel.CurrentChallengeContext Context { get; }
+    internal SealedAbyssService.CurrentChallengeContext Context { get; }
     public string DisplayName { get; }
 
     public uint CatalogKey => Context.CatalogKey;

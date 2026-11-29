@@ -8,12 +8,8 @@ using Xunit;
 namespace CrimsonAtomtic.Tests;
 
 /// <summary>
-/// End-to-end mechanics test for the dragon mount-unlock at the loader level
-/// (mirrors <c>MainWindowViewModel.InsertDragonElementAsync</c> +
-/// <c>FillDragonHpAsync</c>, minus the VM glue): build
-/// <see cref="MountCatalog.DragonElementTemplateHex"/> into a real save with
-/// <see cref="ISaveLoader.ListInsertElementTemplate"/>, renumber it, clear
-/// main, fill HP, then write + reload and confirm HMAC + the dragon decodes
+/// End-to-end test of the dragon mount-unlock (<see cref="DragonService"/>):
+/// insert the dragon into a real save, fill its HP, then write + reload and confirm HMAC + the dragon decodes
 /// completely under that save's schema with the captured values.
 ///
 /// <para>Runs once per schema among the live saves: the element has to fit
@@ -76,25 +72,25 @@ public sealed class MountUnlockMechanicsTests(ITestOutputHelper output)
             }
             tested = true;
 
-            // Same steps as the VM: append the template, fresh _mercenaryNo,
-            // clear _isMainMercenary, fill _currentHp.
-            var insertAt = elements.Count;
             var newMercNo = elements
                 .Select(e => Field(e, "_mercenaryNo"))
                 .Where(f => f is { Present: true })
                 .Select(f => ParseLeadingUInt64(f!.Value))
                 .DefaultIfEmpty(0UL)
                 .Max() + 1;
-            var dropped = loader.ListInsertElementTemplate(blockIndex, ReadOnlySpan<PathStep>.Empty,
-                listField, insertAt, Convert.FromHexString(MountCatalog.DragonElementTemplateHex));
-            var built = Elements(loader.LoadBlockDetails(path, blockIndex))[insertAt];
-            var dragonPath = new[] { new PathStep((uint)listField, (uint)insertAt) };
-            loader.SetScalarField(blockIndex, dragonPath, Field(built, "_mercenaryNo")!.FieldIndex,
-                BitConverter.GetBytes(newMercNo));
-            loader.SetScalarField(blockIndex, dragonPath, Field(built, "_isMainMercenary")!.FieldIndex,
-                new byte[] { 0 });
-            loader.SetScalarField(blockIndex, dragonPath, Field(built, "_currentHp")!.FieldIndex,
-                BitConverter.GetBytes(MountCatalog.DragonFullHp));
+            var insertAt = elements.Count;
+            var service = new DragonService(loader, path, summary.Blocks);
+            var dropped = service.Insert(service.Load()!.Value);
+            var inserted = service.Load()!.Value;
+            if (inserted.DragonIndex < 0)
+            {
+                return [$"{name}: the inserted dragon is not found again"];
+            }
+            if (service.FillHp(inserted) is not true
+                || service.FillHp(service.Load()!.Value) is not false)
+            {
+                return [$"{name}: the dragon's HP cannot be filled, or is filled twice"];
+            }
 
             // Full encode → HMAC → reload.
             loader.WriteToFile(outPath);

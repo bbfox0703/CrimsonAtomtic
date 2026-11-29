@@ -733,7 +733,7 @@
   <sys:String x:Key="JournalMarkOne">チャレンジ {0}（{1}）を完了としてマーク（Pattern B v1）</sys:String>
   <sys:String x:Key="MarkDoneExisting">{0}（{1}）を Pattern B v1 で完了としてマーク — FAR トラッカー idx {2} を反転（X_2 サブミッションは既存）。</sys:String>
   <sys:String x:Key="MarkDoneNew">{0}（{1}）を Pattern B v1 で完了としてマーク — FAR トラッカー idx {2} を反転、X_2 サブミッション項目を idx {3} に作成。</sys:String>
-  <sys:String x:Key="MarkFailedGeneric">マーク失敗：{0}。セーブ状態は部分的かもしれません — 書き込まずに再読み込みすると元に戻せます。</sys:String>
+  <sys:String x:Key="MarkFailedGeneric">マーク失敗: {0}。変更は行われていません。</sys:String>
   <sys:String x:Key="BulkMarkProgress">Pattern B v1 を適用中：{0} / {1}…</sys:String>
   <sys:String x:Key="BulkMarkProgressKey">Pattern B v1 を適用中：{0} / {1} — チャレンジ 0x{2}</sys:String>
   <sys:String x:Key="JournalBulkMark">封印アビス遺物チャレンジ {0} 件を一括完了（Pattern B v1）</sys:String>

@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
 using CrimsonAtomtic.RustInterop;
-using CrimsonAtomtic.SaveModel;
 using CrimsonAtomtic.Ui.Services;
 
 namespace CrimsonAtomtic.Ui.ViewModels;
@@ -31,26 +30,6 @@ public sealed partial class MainWindowViewModel
         "Knowledge_LevelGimmickIcon_AbyssGate",
         "Knowledge_LevelGimmickIcon_HyperSpace",
     ];
-
-    /// <summary>
-    /// Class name of the top-level block carrying the player's
-    /// knowledge / discovery list. One per save.
-    /// </summary>
-    private const string KnowledgeSaveDataClass = SaveSchemaNames.KnowledgeSaveData;
-
-    /// <summary>
-    /// Object-list field on <see cref="KnowledgeSaveDataClass"/> that
-    /// holds the player's known-knowledge entries. Each element is a
-    /// <c>KnowledgeElementSaveData</c> with scalar fields
-    /// <c>_key</c> (u32), <c>_level</c> (u8),
-    /// <c>_learnedFieldTime</c> (u64) and <c>_isNewMark</c> (bool).
-    /// </summary>
-    private const string KnowledgeListFieldName = SaveSchemaNames.List;
-
-    /// <summary>Scalar field names on a <c>KnowledgeElementSaveData</c> element.</summary>
-    private const string KnowledgeElemKeyField = SaveSchemaNames.Key;
-    private const string KnowledgeElemLearnedTimeField = SaveSchemaNames.LearnedFieldTime;
-    private const string KnowledgeElemIsNewMarkField = SaveSchemaNames.IsNewMark;
 
     /// <summary>
     /// Tools menu: bulk-append every missing abyss-gate knowledge key
@@ -105,7 +84,8 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        var ctx = ResolveKnowledgeList(blocks, out var resolveError);
+        var service = new KnowledgeService(loader, _loadedPath, blocks);
+        var ctx = service.Resolve(out var resolveError);
         if (ctx is null)
         {
             BulkOpStatus = resolveError;
@@ -157,7 +137,7 @@ public sealed partial class MainWindowViewModel
             + "for crossing, use Tools → Edit Abyss Gates… for per-gate "
             + "state changes.\n\n"
             + "Reversible by reloading the save without writing.",
-            preview.ToAdd.Count, KnowledgeSaveDataClass, preview.Harvested,
+            preview.ToAdd.Count, KnowledgeService.KnowledgeSaveDataClass, preview.Harvested,
             AbyssGateKnowledgePrefixes.Length, preview.AlreadyHave);
         var ok = await ask(UiText.Get("AbyssConfirmTitle", "Unlock all abyss gates (map discovery)?"), msg);
         if (!ok)
@@ -170,7 +150,7 @@ public sealed partial class MainWindowViewModel
         var baselineCount = ctx.BaselineCount;
         BulkOpStatus = UiText.Format("KnowledgeInjecting", "Injecting {0} knowledge key(s)…", keysToAdd.Count);
         var (applied, firstError, firstFailedKey) =
-            await ApplyKnowledgeInjectAsync(ctx, keysToAdd);
+            await AppendKnowledgeAsync(service, ctx, keysToAdd);
 
         RefreshSelectedBlockSilently();
 
@@ -180,11 +160,11 @@ public sealed partial class MainWindowViewModel
             Journal.Log(UiText.Get("JournalCatAbyssGates", "Abyss gates"),
                 UiText.Format("JournalAbyssAdded",
                     "Bulk-added {0} abyss-gate knowledge key(s) to {1}._list (map discovery)",
-                    applied, KnowledgeSaveDataClass));
+                    applied, KnowledgeService.KnowledgeSaveDataClass));
             OnPropertyChanged(nameof(WindowTitle));
             BulkOpStatus = UiText.Format("AbyssDone",
                 "Done: added {0} abyss-gate knowledge key(s) ({1} total in {2}._list).",
-                applied, baselineCount + applied, KnowledgeSaveDataClass);
+                applied, baselineCount + applied, KnowledgeService.KnowledgeSaveDataClass);
         }
         else
         {
@@ -211,236 +191,11 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    /// <summary>
-    /// Resolved handles for appending into <c>KnowledgeSaveData._list</c>:
-    /// the owning block, the list field index, the current element count
-    /// (= append index), the per-element scalar field indices, and the
-    /// set of <c>_key</c> values already present. Shared by the abyss-gate
-    /// bulk-unlock and the mount-unlock dragon flow so neither duplicates
-    /// the schema-drift guards.
-    /// </summary>
-    private sealed record KnowledgeListContext(
-        int BlockIndex,
-        int ListFieldIndex,
-        int BaselineCount,
-        int KeyFieldIndex,
-        int LearnedTimeFieldIndex,
-        int IsNewMarkFieldIndex,
-        HashSet<uint> ExistingKeys);
-
-    /// <summary>
-    /// Locate <c>KnowledgeSaveData._list</c> (an <c>object_list</c>), read
-    /// its per-element field indices off element 0, and collect the
-    /// <c>_key</c> values already present. Returns <c>null</c> and sets
-    /// <paramref name="error"/> on any not-found / schema-drift / empty-list
-    /// condition (the same guards the abyss flow shipped with). Requires a
-    /// loaded save.
-    /// </summary>
-    private KnowledgeListContext? ResolveKnowledgeList(
-        IReadOnlyList<BlockSummary> blocks, out string? error)
-    {
-        error = null;
-        if (_loadedPath is null)
-        {
-            error = UiText.Get("DialogNoSaveLoaded", "No save loaded.");
-            return null;
-        }
-        var blockSummary = FindFirstBlockByClassName(blocks, KnowledgeSaveDataClass);
-        if (blockSummary is null)
-        {
-            error = UiText.Format("KnowledgeErrNoBlock",
-                "Nothing to do — no {0} block in this save.", KnowledgeSaveDataClass);
-            return null;
-        }
-        BlockDetails details;
-        try
-        {
-            details = loader.LoadBlockDetails(_loadedPath, blockSummary.Index);
-        }
-        catch (CrimsonSaveException ex)
-        {
-            error = UiText.Format("KnowledgeErrReadFail", "Could not read {0}: {1}",
-                KnowledgeSaveDataClass, ex.Message);
-            return null;
-        }
-        var listField = FindFieldByName(details, KnowledgeListFieldName);
-        if (listField is null)
-        {
-            error = UiText.Format("KnowledgeErrNoField",
-                "Schema drift: {0} has no {1} field. Bridge needs a new schema baseline.",
-                KnowledgeSaveDataClass, KnowledgeListFieldName);
-            return null;
-        }
-        // Reject the legacy dynamic_array shape — would mean a fresh
-        // schema we haven't designed for. The append path is built
-        // for object_list elements only.
-        if (!string.Equals(listField.Kind, "object_list", StringComparison.Ordinal)
-            || listField.Elements is not { } existingElements)
-        {
-            error = UiText.Format("KnowledgeErrBadKind",
-                "Schema drift: {0}.{1} is '{2}', expected object_list. Bridge needs an update.",
-                KnowledgeSaveDataClass, KnowledgeListFieldName, listField.Kind);
-            return null;
-        }
-        if (existingElements.Count == 0)
-        {
-            error = UiText.Format("KnowledgeErrEmptyList",
-                "Refusing to bulk-append into an empty {0}._list "
-                + "(need at least one template element to clone). "
-                + "Discover any knowledge in-game first.", KnowledgeSaveDataClass);
-            return null;
-        }
-
-        // Discover the per-element field indices from the first existing
-        // element — schema is uniform within a list.
-        int keyFieldIdx = -1, learnedTimeFieldIdx = -1, isNewMarkFieldIdx = -1;
-        foreach (var f in existingElements[0].Fields)
-        {
-            if (string.Equals(f.Name, KnowledgeElemKeyField, StringComparison.Ordinal))
-                keyFieldIdx = f.FieldIndex;
-            else if (string.Equals(f.Name, KnowledgeElemLearnedTimeField, StringComparison.Ordinal))
-                learnedTimeFieldIdx = f.FieldIndex;
-            else if (string.Equals(f.Name, KnowledgeElemIsNewMarkField, StringComparison.Ordinal))
-                isNewMarkFieldIdx = f.FieldIndex;
-        }
-        if (keyFieldIdx < 0)
-        {
-            error = UiText.Format("KnowledgeErrNoKeyField",
-                "Schema drift: KnowledgeElementSaveData has no '{0}' field. Bridge needs an update.",
-                KnowledgeElemKeyField);
-            return null;
-        }
-
-        var existingSet = new HashSet<uint>(existingElements.Count);
-        foreach (var elem in existingElements)
-        {
-            foreach (var f in elem.Fields)
-            {
-                if (!string.Equals(f.Name, KnowledgeElemKeyField, StringComparison.Ordinal))
-                    continue;
-                if (SaveFieldValues.TryParseUInt(f.Value, out var k) && k <= uint.MaxValue)
-                {
-                    existingSet.Add((uint)k);
-                }
-                break;
-            }
-        }
-
-        return new KnowledgeListContext(
-            blockSummary.Index, listField.FieldIndex, existingElements.Count,
-            keyFieldIdx, learnedTimeFieldIdx, isNewMarkFieldIdx, existingSet);
-    }
-
-    /// <summary>
-    /// Append <paramref name="keysToAdd"/> into <c>KnowledgeSaveData._list</c>
-    /// via a deferred clone+patch batch: clone element 0 to the tail, then
-    /// patch <c>_key</c> (+ zero <c>_learnedFieldTime</c> / clear
-    /// <c>_isNewMark</c> when present). Returns the count applied and the
-    /// first error (with its key) on partial failure. Caller is expected to
-    /// pass keys NOT already present (use <see cref="KnowledgeListContext"/>
-    /// <c>.ExistingKeys</c> to filter). Runs on a background thread.
-    /// </summary>
-    private async Task<(int Applied, CrimsonSaveException? FirstError, uint? FirstFailedKey)>
-        ApplyKnowledgeInjectAsync(KnowledgeListContext ctx, List<uint> keysToAdd)
+    private static async Task<(int Applied, CrimsonSaveException? Error, uint? FailedKey)> AppendKnowledgeAsync(
+        KnowledgeService service, KnowledgeService.KnowledgeList list, List<uint> keys)
     {
         using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
-        var blockIdx = ctx.BlockIndex;
-        var listFieldIdx = ctx.ListFieldIndex;
-        var baselineCount = ctx.BaselineCount;
-        var keyFieldIdx = ctx.KeyFieldIndex;
-        var learnedTimeFieldIdx = ctx.LearnedTimeFieldIndex;
-        var isNewMarkFieldIdx = ctx.IsNewMarkFieldIndex;
-        var applied = 0;
-        CrimsonSaveException? firstError = null;
-        uint? firstFailedKey = null;
-
-        await Task.Run(() =>
-        {
-            // One batch for the whole inject. A key that fails throws, which
-            // rolls the batch back (a clone whose _key patch failed would
-            // otherwise commit as a duplicate of element 0); the keys before
-            // it are then injected again in a second batch.
-            var first = InjectKnowledge(ctx, keysToAdd);
-            if (first.Error is { } err && first.KeyFailed && first.Done > 0)
-            {
-                var again = InjectKnowledge(ctx, keysToAdd.Take(first.Done).ToList());
-                applied = again.Error is null ? first.Done : 0;
-                firstError = again.Error ?? err;
-                firstFailedKey = again.Error is null ? first.FailedKey : again.FailedKey;
-            }
-            else
-            {
-                applied = first.Error is null ? first.Done : (first.KeyFailed ? first.Done : 0);
-                firstError = first.Error;
-                firstFailedKey = first.FailedKey;
-            }
-        });
-
-        return (applied, firstError, firstFailedKey);
-    }
-
-    /// <summary>
-    /// Append one knowledge element per key to the save's knowledge list
-    /// inside one deferred batch: clone element 0, then set <c>_key</c>,
-    /// <c>_learnedFieldTime</c> = 0 and <c>_isNewMark</c> = false, promoting
-    /// a field the template has absent. The first key that fails throws,
-    /// so the batch rolls back and nothing stays; <c>Done</c> counts the
-    /// keys before it and <c>KeyFailed</c> is true. A failed commit leaves
-    /// nothing, with <c>KeyFailed</c> false.
-    /// </summary>
-    private (int Done, CrimsonSaveException? Error, uint? FailedKey, bool KeyFailed) InjectKnowledge(
-        KnowledgeListContext ctx, List<uint> keys)
-    {
-        var done = 0;
-        uint? current = null;
-        try
-        {
-            loader.RunDeferred(() =>
-            {
-                for (var i = 0; i < keys.Count; i++)
-                {
-                    current = keys[i];
-                    var newIdx = ctx.BaselineCount + i;
-                    loader.ListCloneElement(ctx.BlockIndex, ReadOnlySpan<PathStep>.Empty, ctx.ListFieldIndex,
-                        sourceIndex: 0, destinationIndex: newIdx);
-                    var newPath = new[] { new PathStep((uint)ctx.ListFieldIndex, (uint)newIdx) };
-                    WriteKnowledgeField(ctx.BlockIndex, newPath, ctx.KeyFieldIndex, BitConverter.GetBytes(keys[i]));
-                    if (ctx.LearnedTimeFieldIndex >= 0)
-                    {
-                        WriteKnowledgeField(ctx.BlockIndex, newPath, ctx.LearnedTimeFieldIndex,
-                            BitConverter.GetBytes((ulong)0));
-                    }
-                    if (ctx.IsNewMarkFieldIndex >= 0)
-                    {
-                        WriteKnowledgeField(ctx.BlockIndex, newPath, ctx.IsNewMarkFieldIndex, [0]);
-                    }
-                    done++;
-                }
-                current = null;
-            });
-        }
-        catch (CrimsonSaveException ex)
-        {
-            return current is { } key ? (done, ex, key, true) : (0, ex, null, false);
-        }
-        return (done, null, null, false);
-    }
-
-    /// <summary>
-    /// Write a scalar on a freshly cloned element: in place when the template
-    /// had it present, else by promoting it, since an absent field has no
-    /// bytes to overwrite (NOT_SCALAR).
-    /// </summary>
-    private void WriteKnowledgeField(int blockIdx, PathStep[] path, int fieldIdx, byte[] bytes)
-    {
-        try
-        {
-            loader.SetScalarField(blockIdx, path, fieldIdx, bytes);
-        }
-        catch (CrimsonSaveException ex) when (ex.ErrorCode == CrimsonErrorCode.NotScalar)
-        {
-            loader.SetScalarFieldPresent(blockIdx, path, fieldIdx, makePresent: true, bytes);
-        }
+        return await Task.Run(() => service.Append(list, keys));
     }
 
     /// <summary>
@@ -451,11 +206,11 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     internal HashSet<uint>? GetLearnedKnowledgeKeys()
     {
-        if (Summary is not { Blocks: { } blocks })
+        if (_loadedPath is null || Summary is not { Blocks: { } blocks })
         {
             return null;
         }
-        return ResolveKnowledgeList(blocks, out _)?.ExistingKeys;
+        return new KnowledgeService(loader, _loadedPath, blocks).Resolve(out _)?.ExistingKeys;
     }
 
     /// <summary>
@@ -473,7 +228,8 @@ public sealed partial class MainWindowViewModel
         {
             return (false, 0, "No save loaded.");
         }
-        var ctx = ResolveKnowledgeList(blocks, out var error);
+        var service = new KnowledgeService(loader, _loadedPath, blocks);
+        var ctx = service.Resolve(out var error);
         if (ctx is null)
         {
             return (false, 0, error ?? UiText.Get("KnowledgeListUnavailable", "Knowledge list unavailable."));
@@ -485,7 +241,7 @@ public sealed partial class MainWindowViewModel
         }
         toAdd.Sort();
 
-        var (applied, injectError, failedKey) = await ApplyKnowledgeInjectAsync(ctx, toAdd);
+        var (applied, injectError, failedKey) = await AppendKnowledgeAsync(service, ctx, toAdd);
         RefreshSelectedBlockSilently();
 
         if (injectError is not null)

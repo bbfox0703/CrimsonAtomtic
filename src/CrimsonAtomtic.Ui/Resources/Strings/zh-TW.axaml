@@ -732,7 +732,7 @@
   <sys:String x:Key="JournalMarkOne">已將挑戰 {0}（{1}）標記為完成（Pattern B v1）</sys:String>
   <sys:String x:Key="MarkDoneExisting">已將 {0}（{1}）以 Pattern B v1 標記為完成 — FAR 追蹤器 idx {2} 已翻轉（X_2 子任務已存在）。</sys:String>
   <sys:String x:Key="MarkDoneNew">已將 {0}（{1}）以 Pattern B v1 標記為完成 — FAR 追蹤器 idx {2} 已翻轉，X_2 子任務項目建立於 idx {3}。</sys:String>
-  <sys:String x:Key="MarkFailedGeneric">標記失敗：{0}。存檔狀態可能為部分套用 — 不寫入直接重新載入即可回復。</sys:String>
+  <sys:String x:Key="MarkFailedGeneric">標記失敗：{0}。沒有任何變更。</sys:String>
   <sys:String x:Key="BulkMarkProgress">正在套用 Pattern B v1：{0} / {1}…</sys:String>
   <sys:String x:Key="BulkMarkProgressKey">正在套用 Pattern B v1：{0} / {1} — 挑戰 0x{2}</sys:String>
   <sys:String x:Key="JournalBulkMark">已批次完成 {0} 個封印阿比斯神器挑戰（Pattern B v1）</sys:String>
