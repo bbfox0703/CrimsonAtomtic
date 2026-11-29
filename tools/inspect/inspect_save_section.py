@@ -26,7 +26,7 @@ from typing import Any
 # Make tools/ importable when run as a plain script.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from common.cli import require_args  # noqa: E402
+from common.cli import load_crimson_rs, require_args  # noqa: E402
 
 DEFAULT_BODY = Path("out") / "save-extract" / "slot0.bin"
 
@@ -51,7 +51,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="show only the block at this TOC index (overrides --class)",
     )
-    p.add_argument("--top", type=int, default=10, help="when nothing else narrows, show at most this many blocks")
+    p.add_argument(
+        "--top",
+        type=int,
+        default=10,
+        help="when nothing else narrows, show at most this many blocks",
+    )
     p.add_argument("--pretty", action="store_true", help="print decoded fields inline")
     p.add_argument(
         "--bytes-as",
@@ -59,7 +64,13 @@ def build_parser() -> argparse.ArgumentParser:
         default="hex",
         help="how to encode raw byte fields in JSON output (default hex)",
     )
-    p.add_argument("--json", dest="json_out", type=Path, default=None, help="dump matched blocks as JSON to this path")
+    p.add_argument(
+        "--json",
+        dest="json_out",
+        type=Path,
+        default=None,
+        help="dump matched blocks as JSON to this path",
+    )
     return p
 
 
@@ -68,11 +79,7 @@ def main() -> int:
     require_args(parser)
     args = parser.parse_args()
 
-    try:
-        import crimson_rs
-    except ImportError as e:
-        print(f"crimson_rs not importable: {e}", file=sys.stderr)
-        return 1
+    crimson_rs = load_crimson_rs()
 
     if not args.body.is_file():
         print(f"body file not found: {args.body}", file=sys.stderr)
@@ -107,8 +114,9 @@ def main() -> int:
             print_block_pretty(b)
     else:
         for b in matched:
-            n_decoded = sum(1 for f in b["fields"] if f["present"] and f["kind"] not in ("unknown", "absent"))
-            n_present = sum(1 for f in b["fields"] if f["present"])
+            present = [f for f in b["fields"] if f["present"]]
+            n_present = len(present)
+            n_decoded = sum(1 for f in present if f["kind"] not in ("unknown", "absent"))
             undec = sum(end - start for start, end in b["undecoded_ranges"])
             print(
                 f"  [{b['class_index']:3}] {b['class_name']:<40} "
@@ -162,24 +170,23 @@ def print_block_pretty(b: dict) -> None:
 
 def format_field_value(f: dict) -> str:
     kind = f["kind"]
+    text = f"<{kind}>"
     if kind in ("fixed_prefix", "fixed_suffix"):
-        return f"{f.get('value')!r}  <{f.get('value_type', '?')}>"
-    if kind == "inline_bytes":
-        return f"<{f['count']} items, {len(f['bytes'])} bytes>"
-    if kind == "dynamic_array":
-        return f"<{f['count']} items, {len(f['bytes'])} bytes, {f.get('header_variant', '?')}>"
-    if kind == "object_locator":
+        text = f"{f.get('value')!r}  <{f.get('value_type', '?')}>"
+    elif kind == "inline_bytes":
+        text = f"<{f['count']} items, {len(f['bytes'])} bytes>"
+    elif kind == "dynamic_array":
+        text = f"<{f['count']} items, {len(f['bytes'])} bytes, {f.get('header_variant', '?')}>"
+    elif kind == "object_locator":
         child = f.get("child")
         target = f.get("child_type_name", "?")
         suffix = "" if child is None else f" inline -> {len(child['fields'])} fields"
-        return f"-> {target} (offset {f.get('child_payload_offset')}){suffix}"
-    if kind == "object_list":
-        return (
-            f"[{f['count']} elements, variant={f.get('header_variant', '?')}]"
-        )
-    if kind == "absent":
-        return "(absent)"
-    return f"<{kind}>"
+        text = f"-> {target} (offset {f.get('child_payload_offset')}){suffix}"
+    elif kind == "object_list":
+        text = f"[{f['count']} elements, variant={f.get('header_variant', '?')}]"
+    elif kind == "absent":
+        text = "(absent)"
+    return text
 
 
 def encode_block_for_json(b: dict, bytes_as: str) -> dict:

@@ -28,6 +28,22 @@ read from the top.
 
 -----
 
+## 2026-11-29 (no release) — tools/ is ruff-clean, and CI keeps it so
+
+- **What changes (for maintainers):** the 30 findings of `ruff check tools` are fixed and CI's tools
+  job fails on a new one. No rule was switched off.
+- **How:** the ten inline `import crimson_rs` are one `load_crimson_rs()` in `common/cli.py`, so all
+  tools give the same advice when the module is missing (two gave less). `dump_challenges.py`, whose
+  `_dump` was one 98-statement function, is split into loading, row building, writing and the three
+  summaries. The rest is unused imports, named constants, long lines and a few smaller splits.
+- **Found on the way:** moving `pyproject.toml` to the root made ruff sort `common` as third-party;
+  `src = ["tools"]` tells it where the module is.
+- **Tests:** 51 Python green. All seven tools run before and after over the live install and slot102,
+  error paths and `--help` included: 26 runs' stdout, stderr and exit codes and the ten files they
+  wrote are byte-identical.
+
+-----
+
 ## 2026-11-29 (no release) — Python moves to uv
 
 - **What changes (for maintainers):** the system Python on the dev PC is gone and the old `.venv` with

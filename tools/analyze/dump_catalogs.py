@@ -59,13 +59,15 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any
 
 # Make tools/ importable when run as a plain script.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from common.cli import require_args  # noqa: E402
+from common.cli import load_crimson_rs, require_args  # noqa: E402
 from common.gamedata_layout import (  # noqa: E402
     GAMEDATA_GROUP,
     paloc_files,
@@ -96,6 +98,8 @@ LANG_TO_GROUP: dict[str, str] = {
 CATALOG_CHOICES = ("iteminfo", "paloc")
 
 ITEMINFO_TABLE = "iteminfo"
+
+U64_MAX = 0xFFFF_FFFF_FFFF_FFFF
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -176,7 +180,7 @@ def split_paloc_string_key(string_key: str) -> tuple[int | None, int | None, int
         n = int(string_key)
     except ValueError:
         return None, None, None
-    if n < 0 or n > 0xFFFF_FFFF_FFFF_FFFF:
+    if not 0 <= n <= U64_MAX:
         return None, None, None
     key = (n >> 32) & 0xFFFF_FFFF
     mid = (n >> 8) & 0xFF_FFFF
@@ -279,22 +283,28 @@ def dump_paloc(
     return written
 
 
+def run_dump(out_path: Path, unit: str, dump: Callable[[], int]) -> bool:
+    """Run one catalog's dump and report it; False when it wrote nothing.
+
+    `dump` prints its own reason when it returns a negative count.
+    """
+    try:
+        written = dump()
+    except LookupError as e:
+        print(e, file=sys.stderr)
+        return False
+    if written < 0:
+        return False
+    print(f"wrote {out_path}: {written:,} {unit}", file=sys.stderr)
+    return True
+
+
 def main() -> int:
     parser = build_parser()
     require_args(parser)
     args = parser.parse_args()
 
-    try:
-        import crimson_rs  # type: ignore[import-not-found]
-    except ImportError as e:
-        print(
-            "crimson_rs is not importable. "
-            "Run scripts\\setup_python_env.ps1 to install it from "
-            "vendor/crimson-rs.\n"
-            f"  underlying error: {e}",
-            file=sys.stderr,
-        )
-        return 1
+    crimson_rs = load_crimson_rs()
 
     game_dir = resolve_game_dir(args.game_dir)
     if game_dir is None:
@@ -314,36 +324,23 @@ def main() -> int:
 
     args.out.mkdir(parents=True, exist_ok=True)
 
-    rc = 0
+    ok = True
     if "iteminfo" in catalogs:
         out_path = args.out / "iteminfo.jsonl"
-        try:
-            n = dump_iteminfo(crimson_rs, game_dir, out_path, args.force)
-        except LookupError as e:
-            print(e, file=sys.stderr)
-            n = -1
-        if n < 0:
-            rc = 1
-        else:
-            print(f"wrote {out_path}: {n:,} items", file=sys.stderr)
+        ok &= run_dump(
+            out_path, "items",
+            partial(dump_iteminfo, crimson_rs, game_dir, out_path, args.force),
+        )
 
     if "paloc" in catalogs:
         for lang in languages:
-            out_path = args.out / f"paloc_{lang}.jsonl"
-            try:
-                n = dump_paloc(crimson_rs, game_dir, lang, out_path, args.force)
-            except LookupError as e:
-                print(e, file=sys.stderr)
-                n = -1
-            if n < 0:
-                rc = 1
-            else:
-                print(
-                    f"wrote {out_path}: {n:,} entries (lang={lang})",
-                    file=sys.stderr,
-                )
+            paloc_path = args.out / f"paloc_{lang}.jsonl"
+            ok &= run_dump(
+                paloc_path, f"entries (lang={lang})",
+                partial(dump_paloc, crimson_rs, game_dir, lang, paloc_path, args.force),
+            )
 
-    return rc
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

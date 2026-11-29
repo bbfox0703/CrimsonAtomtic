@@ -29,6 +29,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from common.cli import load_crimson_rs
+
 #: PAZ group holding the static-info gamedata tables.
 GAMEDATA_GROUP = "0008"
 
@@ -74,10 +76,9 @@ def _read_pamt(game_dir: str | Path, group: str) -> dict | None:
     pamt_path = Path(game_dir) / group / "0.pamt"
     if not pamt_path.is_file():
         return None
-    # Imported only once there is something to parse, so an absent group
+    # Loaded only once there is something to parse, so an absent group
     # needs no native module.
-    import crimson_rs  # type: ignore[import-not-found]
-
+    crimson_rs = load_crimson_rs()
     try:
         return crimson_rs.parse_pamt_bytes(pamt_path.read_bytes())
     except (OSError, ValueError) as e:

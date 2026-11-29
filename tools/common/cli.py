@@ -24,6 +24,8 @@ from __future__ import annotations
 import argparse
 import io
 import sys
+from types import ModuleType
+from typing import NoReturn
 
 
 def require_args(parser: argparse.ArgumentParser, *, exit_code: int = 2) -> None:
@@ -38,6 +40,30 @@ def require_args(parser: argparse.ArgumentParser, *, exit_code: int = 2) -> None
     if len(sys.argv) <= 1:
         parser.print_help(sys.stderr)
         sys.exit(exit_code)
+
+
+def die(message: object) -> NoReturn:
+    """Print `message` to stderr and exit with code 1."""
+    print(message, file=sys.stderr)
+    raise SystemExit(1)
+
+
+def load_crimson_rs() -> ModuleType:
+    """The native module, or an exit that says how to build it.
+
+    Called once there is work to do, never at import time: a tool's usage
+    and `--help` must work without the native build.
+    """
+    try:
+        import crimson_rs  # type: ignore[import-not-found] # noqa: PLC0415
+    except ImportError as e:
+        die(
+            "crimson_rs is not importable. "
+            "Run scripts\\setup_python_env.ps1 to install it from "
+            "vendor/crimson-rs.\n"
+            f"  underlying error: {e}"
+        )
+    return crimson_rs
 
 
 def tolerate_unencodable_output() -> None:

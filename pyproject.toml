@@ -28,6 +28,8 @@ package = false
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Where `common` is, so it sorts as first-party.
+src = ["tools"]
 
 [tool.ruff.lint]
 # Keep it strict for new code; loosen only with a written reason.

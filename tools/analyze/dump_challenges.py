@@ -52,7 +52,9 @@ import json
 import re
 import sys
 from collections import Counter
+from collections.abc import Iterator
 from pathlib import Path
+from types import ModuleType
 from typing import Any, TextIO
 
 # ── IGN HTML parsing ─────────────────────────────────────────────────────────
@@ -62,6 +64,12 @@ _ROMAN_TO_INT = {
     "I": 1, "II": 2, "III": 3, "IV": 4, "V": 5,
     "VI": 6, "VII": 7, "VIII": 8, "IX": 9, "X": 10,
 }
+
+
+# How alike a line and the last row's name must be for the line to be that
+# row's echo. Tolerates a missing trailing char ('s'/'e') but still rejects
+# real subcategory headers like "Goyen's Advice - Two-Handed Weapon".
+_ECHO_SIMILARITY = 0.85
 
 
 def _normalise_title(s: str) -> str:
@@ -74,7 +82,7 @@ def _normalise_title(s: str) -> str:
     s = re.sub(r"\s+", " ", s)
     # Trailing Roman numeral → Arabic
     parts = s.rsplit(" ", 1)
-    if len(parts) == 2:
+    if len(parts) > 1:
         suffix = parts[1].upper()
         if suffix in _ROMAN_TO_INT:
             s = f"{parts[0]} {_ROMAN_TO_INT[suffix]}"
@@ -161,15 +169,12 @@ def parse_ign_challenges_text(text_path: Path) -> list[dict]:
             # Greymane" → echo "Well-Informed Greyman"; row "Bow Aimed
             # At Fate" → echo "Bow Aimed at Fate"). Use a fuzzy ratio so
             # the typos don't get re-classified as subcategory headers.
-            # 0.85 thresh tolerates a missing trailing char ('s'/'e') but
-            # still rejects real subcategory headers like "Goyen's Advice
-            # - Two-Handed Weapon".
             expecting_echo = False
             if last_name is not None:
                 ratio = difflib.SequenceMatcher(
                     None, line.strip().casefold(), last_name.casefold()
                 ).ratio()
-                if ratio >= 0.85:
+                if ratio >= _ECHO_SIMILARITY:
                     continue
 
         # Currently collecting a multi-line row? Append + continue.
@@ -218,7 +223,7 @@ def clean_title(title: str | None) -> str | None:
 
 # Make tools/ importable when run as a plain script.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from common.cli import require_args  # noqa: E402
+from common.cli import die, load_crimson_rs, require_args  # noqa: E402
 from common.gamedata_layout import (  # noqa: E402
     GAMEDATA_GROUP,
     paloc_files,
@@ -267,7 +272,17 @@ def split_internal_name(name: str) -> tuple[list[str], str | None]:
 # ── Save walking ─────────────────────────────────────────────────────────────
 
 
-def walk_save_mission_states(save_path: Path) -> dict[int, dict]:
+def _mission_elements(blocks: list[dict]) -> Iterator[dict]:
+    """Every `MissionStateData` element in the save's quest blocks."""
+    for block in blocks:
+        if block.get("class_name") != "QuestSaveData":
+            continue
+        for f in block.get("fields", []):
+            if f.get("name") == "_missionStateList" and f.get("kind") == "object_list":
+                yield from (e for e in f.get("elements") or [] if isinstance(e, dict))
+
+
+def walk_save_mission_states(crimson_rs: ModuleType, save_path: Path) -> dict[int, dict]:
     """For each MissionStateData block in the save, record:
         { mission_key: { state, has_completed_time, completed_time, ui_state } }
 
@@ -275,49 +290,22 @@ def walk_save_mission_states(save_path: Path) -> dict[int, dict]:
     save's MissionStateData lives inside QuestSaveData's
     _missionStateList object_list.
     """
-    import crimson_rs  # type: ignore[import-not-found]
-
     parsed = crimson_rs.parse_save_from_file(str(save_path))
     decoded = crimson_rs.decode_save_body_blocks(parsed["body"])
 
     out: dict[int, dict] = {}
-    for block in decoded["blocks"]:
-        if block.get("class_name") != "QuestSaveData":
-            continue
-        for f in block.get("fields", []):
-            if f.get("name") != "_missionStateList" or f.get("kind") != "object_list":
-                continue
-            for elem in f.get("elements") or []:
-                if not isinstance(elem, dict):
-                    continue
-                key = None
-                state = None
-                completed_time = None
-                has_completed_time = False
-                ui_state = None
-                for ef in elem.get("fields", []):
-                    if not ef.get("present"):
-                        if ef.get("name") == "_completedTime":
-                            has_completed_time = False
-                        continue
-                    name = ef.get("name")
-                    val = ef.get("value")
-                    if name == "_key":
-                        key = val
-                    elif name == "_state":
-                        state = val
-                    elif name == "_completedTime":
-                        has_completed_time = True
-                        completed_time = val
-                    elif name == "_uiState":
-                        ui_state = val
-                if isinstance(key, int):
-                    out[key] = {
-                        "state": state,
-                        "has_completed_time": has_completed_time,
-                        "completed_time": completed_time,
-                        "ui_state": ui_state,
-                    }
+    for elem in _mission_elements(decoded["blocks"]):
+        present = {
+            f.get("name"): f.get("value") for f in elem.get("fields", []) if f.get("present")
+        }
+        key = present.get("_key")
+        if isinstance(key, int):
+            out[key] = {
+                "state": present.get("_state"),
+                "has_completed_time": "_completedTime" in present,
+                "completed_time": present.get("_completedTime"),
+                "ui_state": present.get("_uiState"),
+            }
     return out
 
 
@@ -347,8 +335,50 @@ def build_parser() -> argparse.ArgumentParser:
                         "Enriches each row with IGN category / subcategory / "
                         "goal / reward when the challenge title matches.")
     p.add_argument("--summary", action="store_true",
-                   help="print a category breakdown + save-state histogram to stderr after dumping.")
+                   help="print a category breakdown + save-state histogram to stderr "
+                        "after dumping.")
     return p
+
+
+def load_tables(
+    crimson_rs: ModuleType, game_dir: Path
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """The install's missions, and its English titles by PALOC string key."""
+    print("extracting missioninfo + paloc(eng)…", file=sys.stderr)
+    # 2.01 renamed the gamedata directory and every extension, and split
+    # each language's paloc blob into one file per namespace — resolve both
+    # rather than assuming either layout.
+    try:
+        layout = resolve_bin_layout(game_dir)
+        located = paloc_files(game_dir, PALOC_GROUP, "eng")
+    except LookupError as e:
+        die(e)
+    missioninfo = crimson_rs.extract_file(
+        str(game_dir), GAMEDATA_GROUP, layout.dir, layout.body(MISSIONINFO_TABLE))
+    missioninfo_header = crimson_rs.extract_file(
+        str(game_dir), GAMEDATA_GROUP, layout.dir, layout.header(MISSIONINFO_TABLE))
+    if located is None:
+        die(f"no English paloc in group {PALOC_GROUP}")
+    paloc_dir, paloc_names = located
+
+    try:
+        missions = crimson_rs.parse_missioninfo_from_bytes(
+            missioninfo, missioninfo_header)
+    except ValueError as e:
+        die(f"missioninfo parse failed: {e}")
+
+    # A split language is one file per namespace. Namespaces do not overlap,
+    # so the order the files are merged in does not matter.
+    titles: dict[str, str] = {}
+    for paloc_name in paloc_names:
+        blob = crimson_rs.extract_file(str(game_dir), PALOC_GROUP, paloc_dir, paloc_name)
+        try:
+            entries = crimson_rs.parse_paloc_bytes(blob)
+        except ValueError as e:
+            die(f"paloc parse failed for {paloc_name}: {e}")
+        for entry in entries:
+            titles.setdefault(entry["string_key"], entry["string_value"])
+    return missions, titles
 
 
 def main() -> int:
@@ -360,96 +390,89 @@ def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 
-    try:
-        import crimson_rs  # type: ignore[import-not-found, unused-ignore]  # noqa: F401
-    except ImportError as e:
-        print(f"crimson_rs not importable: {e}", file=sys.stderr)
-        return 1
+    crimson_rs = load_crimson_rs()
 
     if args.save is not None and not args.save.is_file():
-        print(f"--save not a file: {args.save}", file=sys.stderr)
-        return 1
+        die(f"--save not a file: {args.save}")
     if args.ign_text is not None and not args.ign_text.is_file():
-        print(f"--ign-text not a file: {args.ign_text}", file=sys.stderr)
-        return 1
+        die(f"--ign-text not a file: {args.ign_text}")
 
-    # Resolve the install
     game_dir = args.game_dir
     if game_dir is None:
         installs = discover_installs()
         game_dir = installs[0] if installs else None
     if game_dir is None or not Path(game_dir).is_dir():
-        print(f"no game install found at {game_dir}", file=sys.stderr)
-        return 1
+        die(f"no game install found at {game_dir}")
     print(f"game-dir: {game_dir}", file=sys.stderr)
 
-    # Extract source files
-    print("extracting missioninfo + paloc(eng)…", file=sys.stderr)
-    # 2.01 renamed the gamedata directory and every extension, and split
-    # each language's paloc blob into one file per namespace — resolve both
-    # rather than assuming either layout.
-    try:
-        layout = resolve_bin_layout(game_dir)
-        located = paloc_files(game_dir, PALOC_GROUP, "eng")
-    except LookupError as e:
-        print(e, file=sys.stderr)
-        return 1
-    missioninfo = crimson_rs.extract_file(
-        str(game_dir), GAMEDATA_GROUP, layout.dir, layout.body(MISSIONINFO_TABLE))
-    missioninfo_header = crimson_rs.extract_file(
-        str(game_dir), GAMEDATA_GROUP, layout.dir, layout.header(MISSIONINFO_TABLE))
-    if located is None:
-        print(f"no English paloc in group {PALOC_GROUP}", file=sys.stderr)
-        return 1
-    paloc_dir, paloc_names = located
+    missions, titles = load_tables(crimson_rs, game_dir)
 
-    try:
-        missions = crimson_rs.parse_missioninfo_from_bytes(
-            missioninfo, missioninfo_header)
-    except ValueError as e:
-        print(f"missioninfo parse failed: {e}", file=sys.stderr)
-        return 1
+    save_states: dict[int, dict] | None = None
+    if args.save is not None:
+        print(f"walking save: {args.save}", file=sys.stderr)
+        save_states = walk_save_mission_states(crimson_rs, args.save)
+        print(f"  {len(save_states):,} MissionStateData entries found in save",
+              file=sys.stderr)
+    return _dump(args, missions, titles, save_states)
 
-    # A split language is one file per namespace. Namespaces do not overlap,
-    # so the order the files are merged in does not matter.
-    titles: dict[str, str] = {}
-    for paloc_name in paloc_names:
-        blob = crimson_rs.extract_file(str(game_dir), PALOC_GROUP, paloc_dir, paloc_name)
-        try:
-            entries = crimson_rs.parse_paloc_bytes(blob)
-        except ValueError as e:
-            print(f"paloc parse failed for {paloc_name}: {e}", file=sys.stderr)
-            return 1
-        for entry in entries:
-            titles.setdefault(entry["string_key"], entry["string_value"])
-    return _dump(args, missions, titles)
+
+def _read_ign(text_path: Path) -> list[dict]:
+    print(f"parsing IGN text: {text_path}", file=sys.stderr)
+    rows = parse_ign_challenges_text(text_path)
+    print(f"  parsed {len(rows):,} IGN rows "
+          f"({len({r['name_key'] for r in rows}):,} unique normalised titles)",
+          file=sys.stderr)
+    return rows
+
+
+def _build_row(
+    mission: dict[str, Any],
+    titles: dict[str, str],
+    save_states: dict[int, dict] | None,
+    ign_by_key: dict[str, dict],
+) -> dict[str, Any]:
+    key, name = mission["key"], mission["name"]
+    title_raw = titles.get(str(mission["paloc_key"])) or None
+    title = clean_title(title_raw)
+    category_path, tier = split_internal_name(name)
+
+    row: dict[str, Any] = {
+        "key": key,
+        "internal_name": name,
+        "title": title,
+        "title_raw": title_raw if title_raw != title else None,
+        "category_path": category_path,
+        "tier": tier,
+    }
+    if save_states is not None:
+        s = save_states.get(key, {})
+        row["save_state"] = s.get("state")
+        row["save_has_completed_time"] = s.get("has_completed_time")
+        row["save_completed_time"] = s.get("completed_time")
+    ign = ign_by_key.get(_normalise_title(title)) if title else None
+    if ign is not None:
+        row["ign_category"] = ign["category"]
+        row["ign_subcategory"] = ign["subcategory"]
+        row["ign_goal"] = ign["goal"]
+        row["ign_reward"] = ign["reward"]
+    return row
+
+
+def _write_rows(rows: list[dict], sink: TextIO) -> None:
+    for r in rows:
+        sink.write(json.dumps(r, ensure_ascii=False, separators=(",", ":")))
+        sink.write("\n")
 
 
 def _dump(
     args: argparse.Namespace,
     missions: list[dict[str, Any]],
     titles: dict[str, str],
+    save_states: dict[int, dict] | None = None,
 ) -> int:
     """Join the parsed tables with the optional save / IGN inputs and emit."""
-    # Walk save (optional)
-    save_states: dict[int, dict] = {}
-    if args.save is not None:
-        print(f"walking save: {args.save}", file=sys.stderr)
-        save_states = walk_save_mission_states(args.save)
-        print(f"  {len(save_states):,} MissionStateData entries found in save",
-              file=sys.stderr)
-
-    # Load IGN enrichment (optional)
-    ign_by_key: dict[str, dict] = {}
-    ign_rows: list[dict] = []
-    if args.ign_text is not None:
-        print(f"parsing IGN text: {args.ign_text}", file=sys.stderr)
-        ign_rows = parse_ign_challenges_text(args.ign_text)
-        for r in ign_rows:
-            ign_by_key[r["name_key"]] = r
-        print(f"  parsed {len(ign_rows):,} IGN rows "
-              f"({len(ign_by_key):,} unique normalised titles)",
-              file=sys.stderr)
+    ign_rows = None if args.ign_text is None else _read_ign(args.ign_text)
+    ign_by_key = {r["name_key"]: r for r in ign_rows or []}
 
     # Enumerate every challenge / mini-game mission
     prefixes = tuple(p.strip() for p in args.prefix.split(",") if p.strip())
@@ -461,119 +484,69 @@ def _dump(
               file=sys.stderr)
         return 1
 
-    rows: list[dict] = []
-    seen_keys: set[int] = set()
-    not_matched_prefix = 0
-    for mission in missions:
-        key, name = mission["key"], mission["name"]
-        if not name.startswith(prefixes):
-            not_matched_prefix += 1
-            continue
-        if key in seen_keys:
-            continue
-        seen_keys.add(key)
-
-        title_raw = titles.get(str(mission["paloc_key"])) or None
-        title = clean_title(title_raw)
-
-        category_path, tier = split_internal_name(name)
-
-        row: dict[str, Any] = {
-            "key": key,
-            "internal_name": name,
-            "title": title,
-            "title_raw": title_raw if title_raw != title else None,
-            "category_path": category_path,
-            "tier": tier,
-        }
-        if args.save is not None:
-            s = save_states.get(key)
-            if s is None:
-                row["save_state"] = None
-                row["save_has_completed_time"] = None
-                row["save_completed_time"] = None
-            else:
-                row["save_state"] = s["state"]
-                row["save_has_completed_time"] = s["has_completed_time"]
-                row["save_completed_time"] = s["completed_time"]
-        if args.ign_text is not None and title:
-            ign = ign_by_key.get(_normalise_title(title))
-            if ign is not None:
-                row["ign_category"] = ign["category"]
-                row["ign_subcategory"] = ign["subcategory"]
-                row["ign_goal"] = ign["goal"]
-                row["ign_reward"] = ign["reward"]
-        rows.append(row)
+    selected = [m for m in missions if m["name"].startswith(prefixes)]
+    # The first row of a key wins.
+    by_key: dict[int, dict[str, Any]] = {}
+    for mission in selected:
+        by_key.setdefault(mission["key"], mission)
+    rows = [_build_row(m, titles, save_states, ign_by_key) for m in by_key.values()]
 
     print(f"  matched: {len(rows):,} challenge rows", file=sys.stderr)
-    print(f"  skipped non-matching prefix: {not_matched_prefix:,}", file=sys.stderr)
+    print(f"  skipped non-matching prefix: {len(missions) - len(selected):,}", file=sys.stderr)
 
-    # Emit
-    if args.out is not None:
-        args.out.parent.mkdir(parents=True, exist_ok=True)
-        sink: TextIO = args.out.open("w", encoding="utf-8")
-        close_after = True
+    # Stable order: category_path lexicographic, then tier, then key.
+    rows.sort(key=lambda r: (tuple(r["category_path"]), r["tier"] or "", r["key"]))
+    if args.out is None:
+        _write_rows(rows, sys.stdout)
     else:
-        sink = sys.stdout
-        close_after = False
-    try:
-        # Stable order: category_path lexicographic, then tier, then key.
-        rows.sort(key=lambda r: (tuple(r["category_path"]), r["tier"] or "", r["key"]))
-        for r in rows:
-            sink.write(json.dumps(r, ensure_ascii=False, separators=(",", ":")))
-            sink.write("\n")
-    finally:
-        if close_after:
-            sink.close()
-
-    if args.out is not None:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        with args.out.open("w", encoding="utf-8") as sink:
+            _write_rows(rows, sink)
         print(f"wrote {args.out}", file=sys.stderr)
 
-    # Summary
     if args.summary:
-        print("\n=== Category breakdown ===", file=sys.stderr)
-        cats = Counter(tuple(r["category_path"][:2]) for r in rows)
-        for cat, count in cats.most_common():
-            print(f"  {count:>4}  {' / '.join(cat) if cat else '<root>'}",
-                  file=sys.stderr)
-
-        if args.ign_text is not None:
-            print("\n=== IGN enrichment coverage ===", file=sys.stderr)
-            matched = sum(1 for r in rows if "ign_category" in r)
-            bridge_titles = {_normalise_title(r["title"]) for r in rows if r.get("title")}
-            ign_only = [r for r in ign_rows if r["name_key"] not in bridge_titles]
-            print(f"  bridge ↔ IGN matched : {matched:,} of {len(ign_rows):,} IGN rows "
-                  f"({100.0 * matched / len(ign_rows) if ign_rows else 0:.1f}%)",
-                  file=sys.stderr)
-            print(f"  IGN-only (no bridge match): {len(ign_only):,}", file=sys.stderr)
-            if ign_only:
-                print("  sample IGN-only entries (no bridge MissionKey — Combat/Life "
-                      "category in IGN may use a different namespace, OR victim of "
-                      "issue #1 mojibake):", file=sys.stderr)
-                for r in ign_only[:10]:
-                    print(f"    [{r['category']} / {r['subcategory']}] \"{r['name']}\"",
-                          file=sys.stderr)
-
-        if args.save is not None:
-            print("\n=== Save-state histogram (challenges only) ===", file=sys.stderr)
-            state_counts: Counter = Counter()
-            absent_count = 0
-            has_completed_time = 0
-            for r in rows:
-                s = r["save_state"]
-                if s is None:
-                    absent_count += 1
-                else:
-                    state_counts[s] += 1
-                if r["save_has_completed_time"] is True:
-                    has_completed_time += 1
-            for state, count in sorted(state_counts.items()):
-                print(f"  _state={state}: {count:,}", file=sys.stderr)
-            print(f"  not in save:  {absent_count:,}", file=sys.stderr)
-            print(f"  _completedTime present: {has_completed_time:,}",
-                  file=sys.stderr)
-
+        _print_categories(rows)
+        if ign_rows is not None:
+            _print_ign_coverage(rows, ign_rows)
+        if save_states is not None:
+            _print_state_histogram(rows)
     return 0
+
+
+def _print_categories(rows: list[dict]) -> None:
+    print("\n=== Category breakdown ===", file=sys.stderr)
+    cats = Counter(tuple(r["category_path"][:2]) for r in rows)
+    for cat, count in cats.most_common():
+        print(f"  {count:>4}  {' / '.join(cat) if cat else '<root>'}",
+              file=sys.stderr)
+
+
+def _print_ign_coverage(rows: list[dict], ign_rows: list[dict]) -> None:
+    print("\n=== IGN enrichment coverage ===", file=sys.stderr)
+    matched = sum(1 for r in rows if "ign_category" in r)
+    bridge_titles = {_normalise_title(r["title"]) for r in rows if r.get("title")}
+    ign_only = [r for r in ign_rows if r["name_key"] not in bridge_titles]
+    print(f"  bridge ↔ IGN matched : {matched:,} of {len(ign_rows):,} IGN rows "
+          f"({100.0 * matched / len(ign_rows) if ign_rows else 0:.1f}%)",
+          file=sys.stderr)
+    print(f"  IGN-only (no bridge match): {len(ign_only):,}", file=sys.stderr)
+    if ign_only:
+        print("  sample IGN-only entries (no bridge MissionKey — Combat/Life "
+              "category in IGN may use a different namespace, OR victim of "
+              "issue #1 mojibake):", file=sys.stderr)
+        for r in ign_only[:10]:
+            print(f"    [{r['category']} / {r['subcategory']}] \"{r['name']}\"",
+                  file=sys.stderr)
+
+
+def _print_state_histogram(rows: list[dict]) -> None:
+    print("\n=== Save-state histogram (challenges only) ===", file=sys.stderr)
+    states = Counter(r["save_state"] for r in rows if r["save_state"] is not None)
+    for state, count in sorted(states.items()):
+        print(f"  _state={state}: {count:,}", file=sys.stderr)
+    print(f"  not in save:  {len(rows) - states.total():,}", file=sys.stderr)
+    completed = sum(1 for r in rows if r["save_has_completed_time"] is True)
+    print(f"  _completedTime present: {completed:,}", file=sys.stderr)
 
 
 if __name__ == "__main__":

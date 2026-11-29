@@ -56,7 +56,7 @@ Library modules imported by the scripts; not run directly.
 
 | Module | Purpose |
 | --- | --- |
-| `cli.py` | CLI helpers shared by every tool (`require_args`: usage + exit 2 on no args) |
+| `cli.py` | CLI helpers shared by every tool (`require_args`: usage + exit 2 on no args; `load_crimson_rs`; `die`) |
 | `paths.py` | Game install discovery and save-file location helpers |
 | `gamedata_layout.py` | Resolve where an install keeps its gamedata tables and paloc files (pre- and post-2.01 layouts) |
 

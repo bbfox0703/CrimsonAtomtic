@@ -86,6 +86,12 @@ jobs:
           version: '0.13.10'
           enable-cache: false
 
+      - name: Lint the tools
+        shell: pwsh
+        run: |
+          uv run --locked ruff check tools
+          if ($LASTEXITCODE -ne 0) { throw "ruff found problems (exit $LASTEXITCODE)" }
+
       - name: Run tools tests
         shell: pwsh
         run: |

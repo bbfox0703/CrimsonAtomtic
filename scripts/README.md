@@ -50,6 +50,7 @@ nor the Python module follows the vendor clone on its own.
 ```powershell
 dotnet run --project src/CrimsonAtomtic.Tests/CrimsonAtomtic.Tests.csproj -c Debug
 uv run pytest
+uv run ruff check tools
 ```
 
 `dotnet test` does not work: the .NET 10 SDK dropped the VSTest bridge.

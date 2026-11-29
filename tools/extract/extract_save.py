@@ -28,7 +28,7 @@ from pathlib import Path
 # Make tools/ importable when run as a plain script (tools/ is not installed).
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from common.cli import require_args  # noqa: E402
+from common.cli import load_crimson_rs, require_args  # noqa: E402
 from common.paths import SAVE_ROOT_DISPLAY, list_save_users  # noqa: E402
 
 
@@ -82,17 +82,7 @@ def main() -> int:
     require_args(parser)
     args = parser.parse_args()
 
-    try:
-        import crimson_rs
-    except ImportError as e:
-        print(
-            "crimson_rs is not importable. "
-            "Run scripts\\setup_python_env.ps1 to install it from "
-            "vendor/crimson-rs.\n"
-            f"  underlying error: {e}",
-            file=sys.stderr,
-        )
-        return 1
+    crimson_rs = load_crimson_rs()
 
     save_path: Path | None = args.save
     if save_path is None:

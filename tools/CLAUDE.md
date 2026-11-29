@@ -61,13 +61,13 @@ The docstring is what `--help` prints as the description. Keep it usable.
 
 ### 5. Shared helpers go in `common/`
 
-- CLI boilerplate: `common/cli.py`
+- CLI boilerplate, and loading `crimson_rs` (`load_crimson_rs()`, never `import crimson_rs` in a tool): `common/cli.py`
 - Game path discovery / version detection: `common/paths.py`
 - Anything reused by more than one script: add to `common/`, don't copy-paste.
 
 ### 6. `crimson_rs` is the only allowed binary-format dependency
 
-Tools call `import crimson_rs`. They **do not** re-implement byte-level parsing in Python. If a format isn't yet in `crimson-rs`, either:
+Tools get it from `load_crimson_rs()`. They **do not** re-implement byte-level parsing in Python. If a format isn't yet in `crimson-rs`, either:
 
 - Add it to `crimson-rs` (preferred); or
 - Write the Python prototype in a clearly-named scratch file (e.g. `inspect/_proto_<format>.py`) and remove it once `crimson-rs` lands the parser.
@@ -78,6 +78,10 @@ The `_proto_` prefix marks scratch code that **will be deleted**, not maintained
 
 - Outputs go to `../data/<version>/` (gitignored) or `../out/` (gitignored).
 - Test data is built in the test or in `tests/conftest.py`. A fixture file, if one is ever needed, goes under `tests/fixtures/` (none yet) with a `README.md` explaining what it is.
+
+### 8. `uv run ruff check tools` is clean
+
+CI runs it. A finding is fixed in the code; a rule is switched off in `pyproject.toml` only with a written reason.
 
 ## Naming convention
 

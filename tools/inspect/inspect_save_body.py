@@ -23,7 +23,7 @@ from pathlib import Path
 # Make tools/ importable when run as a plain script.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from common.cli import require_args  # noqa: E402
+from common.cli import load_crimson_rs, require_args  # noqa: E402
 
 DEFAULT_BODY = Path("out") / "save-extract" / "slot0.bin"
 
@@ -55,7 +55,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--filter-type",
         metavar="NAME",
         default=None,
-        help="when set, list only TOC entries whose class_name matches this string (substring match)",
+        help="when set, list only TOC entries whose class_name matches this string "
+        "(substring match)",
     )
     p.add_argument(
         "--json",
@@ -72,16 +73,7 @@ def main() -> int:
     require_args(parser)
     args = parser.parse_args()
 
-    try:
-        import crimson_rs
-    except ImportError as e:
-        print(
-            "crimson_rs is not importable. "
-            "Run scripts\\setup_python_env.ps1 first.\n"
-            f"  underlying error: {e}",
-            file=sys.stderr,
-        )
-        return 1
+    crimson_rs = load_crimson_rs()
 
     if not args.body.is_file():
         print(
