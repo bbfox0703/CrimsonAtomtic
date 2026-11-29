@@ -101,7 +101,7 @@ public sealed class SaveBackupService
 
     /// <summary>
     /// Directory names used for the platform layer of the backup tree.
-    /// Match <see cref="SavePlatform.ToString()"/> exactly so the
+    /// Match <see cref="SavePlatform"/>'s names exactly so the
     /// directory name round-trips back to the enum via
     /// <see cref="Enum.TryParse{TEnum}(string, bool, out TEnum)"/>.
     /// </summary>
@@ -225,7 +225,7 @@ public sealed class SaveBackupService
     /// layout, the pre-restore snapshots, and the legacy un-platformed
     /// layout (tagged <see cref="SavePlatform.Steam"/>, the only launcher
     /// that layout was written for). A folder that cannot be read is
-    /// skipped and counted in <paramref name="unreadable"/>.
+    /// skipped, and counted by the overload that reports it.
     /// </summary>
     public IReadOnlyList<BackupEntry> ListBackups() => ListBackups(out _);
 

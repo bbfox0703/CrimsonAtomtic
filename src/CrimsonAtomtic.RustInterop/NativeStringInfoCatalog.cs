@@ -1,5 +1,4 @@
 using System.Buffers;
-using System.Runtime.InteropServices;
 using System.Text;
 
 namespace CrimsonAtomtic.RustInterop;
@@ -40,7 +39,7 @@ public sealed class NativeStringInfoCatalog : IStringInfoCatalog
             throw new CrimsonSaveException(rc,
                 $"crimson_string_info_load_from_file({path}) failed: {ErrorName(rc)}");
         }
-        return Build(CrimsonStringInfoHandle.FromOwnedPointer(raw));
+        return Build(OwnedHandle.Own<CrimsonStringInfoHandle>(raw));
     }
 
     /// <summary>Load stringinfo from already-extracted bytes (preferred).</summary>
@@ -56,7 +55,7 @@ public sealed class NativeStringInfoCatalog : IStringInfoCatalog
                     throw new CrimsonSaveException(rc,
                         $"crimson_string_info_load_from_bytes(bytes={bytes.Length}) failed: {ErrorName(rc)}");
                 }
-                return Build(CrimsonStringInfoHandle.FromOwnedPointer(raw));
+                return Build(OwnedHandle.Own<CrimsonStringInfoHandle>(raw));
             }
         }
     }
@@ -188,23 +187,7 @@ public sealed class NativeStringInfoCatalog : IStringInfoCatalog
 /// SafeHandle wrapper for the native <c>CrimsonStringInfoHandle*</c>.
 /// Releases via <c>crimson_string_info_free</c>.
 /// </summary>
-internal sealed class CrimsonStringInfoHandle : SafeHandle
+internal sealed class CrimsonStringInfoHandle : OwnedHandle
 {
-    // CA1419: parameterless ctor matching the type's visibility.
-    public CrimsonStringInfoHandle() : base(IntPtr.Zero, ownsHandle: true) { }
-
-    public static CrimsonStringInfoHandle FromOwnedPointer(IntPtr ptr)
-    {
-        var h = new CrimsonStringInfoHandle();
-        h.SetHandle(ptr);
-        return h;
-    }
-
-    public override bool IsInvalid => handle == IntPtr.Zero;
-
-    protected override bool ReleaseHandle()
-    {
-        NativeMethods.StringInfoFree(handle);
-        return true;
-    }
+    private protected override void Free(IntPtr ptr) => NativeMethods.StringInfoFree(ptr);
 }

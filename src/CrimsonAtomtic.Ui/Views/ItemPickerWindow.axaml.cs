@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 // Same Avalonia 12 dance as LocalizationSearchWindow — SetTextAsync
 // lives on ClipboardExtensions, not directly on IClipboard.
-using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using CrimsonAtomtic.Ui.ViewModels;
 

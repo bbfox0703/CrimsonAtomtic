@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-
 namespace CrimsonAtomtic.RustInterop;
 
 /// <summary>
@@ -180,7 +178,7 @@ public sealed class NativePazExtractor : IPazExtractor, IDisposable
             {
                 throw new CrimsonSaveException(rc, $"crimson_paz_open({pamtPath}) failed: {ErrorName(rc)}");
             }
-            var handle = CrimsonPazHandle.FromOwnedPointer(raw);
+            var handle = OwnedHandle.Own<CrimsonPazHandle>(raw);
             if (_open.Count >= MaxOpen)
             {
                 _open[0].Handle.Dispose();
@@ -217,22 +215,7 @@ public sealed class NativePazExtractor : IPazExtractor, IDisposable
 }
 
 /// <summary>One parsed PAMT, owned (<c>crimson_paz_open</c>).</summary>
-internal sealed class CrimsonPazHandle : SafeHandle
+internal sealed class CrimsonPazHandle : OwnedHandle
 {
-    public CrimsonPazHandle() : base(IntPtr.Zero, ownsHandle: true) { }
-
-    public static CrimsonPazHandle FromOwnedPointer(IntPtr ptr)
-    {
-        var h = new CrimsonPazHandle();
-        h.SetHandle(ptr);
-        return h;
-    }
-
-    public override bool IsInvalid => handle == IntPtr.Zero;
-
-    protected override bool ReleaseHandle()
-    {
-        NativeMethods.PazClose(handle);
-        return true;
-    }
+    private protected override void Free(IntPtr ptr) => NativeMethods.PazClose(ptr);
 }

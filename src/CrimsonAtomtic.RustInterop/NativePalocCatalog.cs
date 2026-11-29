@@ -54,7 +54,7 @@ public sealed class NativePalocCatalog : IPalocCatalog
             throw new CrimsonSaveException(rc,
                 $"crimson_paloc_load_from_file({palocPath}) failed: {NativeSaveLoader_ErrorName(rc)}");
         }
-        var handle = CrimsonPalocHandle.FromOwnedPointer(raw);
+        var handle = OwnedHandle.Own<CrimsonPalocHandle>(raw);
         return Build(handle);
     }
 
@@ -71,7 +71,7 @@ public sealed class NativePalocCatalog : IPalocCatalog
                     throw new CrimsonSaveException(rc,
                         $"crimson_paloc_load_from_bytes(bytes={bytes.Length}) failed: {NativeSaveLoader_ErrorName(rc)}");
                 }
-                var handle = CrimsonPalocHandle.FromOwnedPointer(raw);
+                var handle = OwnedHandle.Own<CrimsonPalocHandle>(raw);
                 return Build(handle);
             }
         }
@@ -241,26 +241,7 @@ public sealed class NativePalocCatalog : IPalocCatalog
 /// SafeHandle wrapper around the raw <c>CrimsonPalocHandle*</c> from the
 /// Rust ABI. Releases via <c>crimson_paloc_free</c>.
 /// </summary>
-internal sealed class CrimsonPalocHandle : SafeHandle
+internal sealed class CrimsonPalocHandle : OwnedHandle
 {
-    // Parameterless ctor at the type's visibility (CA1419) — the
-    // marshaller never constructs one of these (LoadFromFile/Bytes
-    // returns an IntPtr we wrap explicitly), but the analyzer asks
-    // for it.
-    public CrimsonPalocHandle() : base(IntPtr.Zero, ownsHandle: true) { }
-
-    public static CrimsonPalocHandle FromOwnedPointer(IntPtr ptr)
-    {
-        var h = new CrimsonPalocHandle();
-        h.SetHandle(ptr);
-        return h;
-    }
-
-    public override bool IsInvalid => handle == IntPtr.Zero;
-
-    protected override bool ReleaseHandle()
-    {
-        NativeMethods.PalocFree(handle);
-        return true;
-    }
+    private protected override void Free(IntPtr ptr) => NativeMethods.PalocFree(ptr);
 }

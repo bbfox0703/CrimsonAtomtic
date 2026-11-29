@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CrimsonAtomtic.RustInterop;
 using CrimsonAtomtic.SaveModel;
@@ -392,7 +391,7 @@ public sealed partial class DyeEditorItemRow : ObservableObject
 
     /// <summary>
     /// Build the descent path that addresses this item's
-    /// <see cref="ItemSaveData"/> inside <see cref="BlockIndex"/>. The
+    /// <c>ItemSaveData</c> inside <see cref="BlockIndex"/>. The
     /// per-slot scalar writes then append one more
     /// <c>(DyeListFieldIndex, slotIdx)</c> step.
     /// </summary>

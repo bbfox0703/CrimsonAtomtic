@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -13,7 +12,7 @@ namespace CrimsonAtomtic.Ui.Services;
 /// <c>App.Resources.MergedDictionaries</c> at runtime. AXAML bindings
 /// must use <c>DynamicResource</c> (not <c>StaticResource</c>) so they
 /// re-evaluate against the new dictionary; code-behind callers that
-/// already use <see cref="Application.FindResource(object)"/> pick up
+/// already use <c>FindResource</c> pick up
 /// the change automatically (FindResource is re-evaluated on each call).
 /// </summary>
 public sealed class UiLanguageService

@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -24,7 +22,7 @@ namespace CrimsonAtomtic.Ui.Services;
 /// </para>
 ///
 /// <para>
-/// Seeding happens on <see cref="Window.Opened"/> (CenterOwner sets the position only
+/// Seeding happens on <c>Window.Opened</c> (CenterOwner sets the position only
 /// after the window is shown, so the ctor can't read it). The deferred commit handles the
 /// Windows quirk where Width/Height change BEFORE WindowState during a maximize: stash on
 /// the size/position change, then commit one Background-priority dispatcher tick later and

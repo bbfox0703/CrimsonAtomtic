@@ -1,5 +1,4 @@
 using System.Buffers;
-using System.Runtime.InteropServices;
 using System.Text;
 
 namespace CrimsonAtomtic.RustInterop;
@@ -47,7 +46,7 @@ public sealed class NativeDyeColorGroupInfoCatalog : IDisposable
                         $"crimson_dye_color_group_info_load_from_bytes(pabgb={pabgb.Length}, pabgh={pabgh.Length}) "
                         + $"failed: {NameBuffer.ErrorName(rc)}");
                 }
-                var handle = CrimsonDyeColorGroupInfoHandle.FromOwnedPointer(raw);
+                var handle = OwnedHandle.Own<CrimsonDyeColorGroupInfoHandle>(raw);
                 var rcCount = NativeMethods.DyeColorGroupInfoEntryCount(handle, out var count);
                 if (rcCount != NativeMethods.OK)
                 {
@@ -244,21 +243,9 @@ public sealed class NativeDyeColorGroupInfoCatalog : IDisposable
     }
 }
 
-internal sealed class CrimsonDyeColorGroupInfoHandle : SafeHandle
+internal sealed class CrimsonDyeColorGroupInfoHandle : OwnedHandle
 {
-    public CrimsonDyeColorGroupInfoHandle() : base(IntPtr.Zero, ownsHandle: true) { }
-    public static CrimsonDyeColorGroupInfoHandle FromOwnedPointer(IntPtr ptr)
-    {
-        var h = new CrimsonDyeColorGroupInfoHandle();
-        h.SetHandle(ptr);
-        return h;
-    }
-    public override bool IsInvalid => handle == IntPtr.Zero;
-    protected override bool ReleaseHandle()
-    {
-        NativeMethods.DyeColorGroupInfoFree(handle);
-        return true;
-    }
+    private protected override void Free(IntPtr ptr) => NativeMethods.DyeColorGroupInfoFree(ptr);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -306,7 +293,7 @@ public sealed class NativePartPrefabDyeTexturePalleteCatalog : IDisposable
                         $"crimson_part_prefab_dye_texture_pallete_load_from_bytes(pabgb={pabgb.Length}, "
                         + $"pabgh={pabgh.Length}) failed: {NameBuffer.ErrorName(rc)}");
                 }
-                var handle = CrimsonPartPrefabDyeTexturePalleteHandle.FromOwnedPointer(raw);
+                var handle = OwnedHandle.Own<CrimsonPartPrefabDyeTexturePalleteHandle>(raw);
                 var rcCount = NativeMethods.PartPrefabDyeTexturePalleteEntryCount(handle, out var count);
                 if (rcCount != NativeMethods.OK)
                 {
@@ -437,21 +424,9 @@ public sealed class NativePartPrefabDyeTexturePalleteCatalog : IDisposable
     }
 }
 
-internal sealed class CrimsonPartPrefabDyeTexturePalleteHandle : SafeHandle
+internal sealed class CrimsonPartPrefabDyeTexturePalleteHandle : OwnedHandle
 {
-    public CrimsonPartPrefabDyeTexturePalleteHandle() : base(IntPtr.Zero, ownsHandle: true) { }
-    public static CrimsonPartPrefabDyeTexturePalleteHandle FromOwnedPointer(IntPtr ptr)
-    {
-        var h = new CrimsonPartPrefabDyeTexturePalleteHandle();
-        h.SetHandle(ptr);
-        return h;
-    }
-    public override bool IsInvalid => handle == IntPtr.Zero;
-    protected override bool ReleaseHandle()
-    {
-        NativeMethods.PartPrefabDyeTexturePalleteFree(handle);
-        return true;
-    }
+    private protected override void Free(IntPtr ptr) => NativeMethods.PartPrefabDyeTexturePalleteFree(ptr);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -515,7 +490,7 @@ public sealed class NativePartPrefabDyeSlotInfoCatalog : IDisposable
                         $"crimson_part_prefab_dye_slot_info_load_from_bytes(pabgb={pabgb.Length}, "
                         + $"pabgh={pabgh.Length}) failed: {NameBuffer.ErrorName(rc)}");
                 }
-                var handle = CrimsonPartPrefabDyeSlotInfoHandle.FromOwnedPointer(raw);
+                var handle = OwnedHandle.Own<CrimsonPartPrefabDyeSlotInfoHandle>(raw);
                 var rcCount = NativeMethods.PartPrefabDyeSlotInfoEntryCount(handle, out var count);
                 if (rcCount != NativeMethods.OK)
                 {
@@ -774,21 +749,9 @@ public sealed class NativePartPrefabDyeSlotInfoCatalog : IDisposable
     }
 }
 
-internal sealed class CrimsonPartPrefabDyeSlotInfoHandle : SafeHandle
+internal sealed class CrimsonPartPrefabDyeSlotInfoHandle : OwnedHandle
 {
-    public CrimsonPartPrefabDyeSlotInfoHandle() : base(IntPtr.Zero, ownsHandle: true) { }
-    public static CrimsonPartPrefabDyeSlotInfoHandle FromOwnedPointer(IntPtr ptr)
-    {
-        var h = new CrimsonPartPrefabDyeSlotInfoHandle();
-        h.SetHandle(ptr);
-        return h;
-    }
-    public override bool IsInvalid => handle == IntPtr.Zero;
-    protected override bool ReleaseHandle()
-    {
-        NativeMethods.PartPrefabDyeSlotInfoFree(handle);
-        return true;
-    }
+    private protected override void Free(IntPtr ptr) => NativeMethods.PartPrefabDyeSlotInfoFree(ptr);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -873,7 +836,7 @@ public sealed class NativeItemPartPrefabCatalog : IDisposable
                         + NameBuffer.ErrorName(rc));
                 }
                 return new NativeItemPartPrefabCatalog(
-                    CrimsonItemPartPrefabHandle.FromOwnedPointer(raw));
+                    OwnedHandle.Own<CrimsonItemPartPrefabHandle>(raw));
             }
         }
     }
@@ -913,7 +876,7 @@ public sealed class NativeItemPartPrefabCatalog : IDisposable
                         + NameBuffer.ErrorName(rc));
                 }
                 return new NativeItemPartPrefabCatalog(
-                    CrimsonItemPartPrefabHandle.FromOwnedPointer(raw));
+                    OwnedHandle.Own<CrimsonItemPartPrefabHandle>(raw));
             }
         }
     }
@@ -1075,19 +1038,7 @@ public sealed class NativeItemPartPrefabCatalog : IDisposable
     }
 }
 
-internal sealed class CrimsonItemPartPrefabHandle : SafeHandle
+internal sealed class CrimsonItemPartPrefabHandle : OwnedHandle
 {
-    public CrimsonItemPartPrefabHandle() : base(IntPtr.Zero, ownsHandle: true) { }
-    public static CrimsonItemPartPrefabHandle FromOwnedPointer(IntPtr ptr)
-    {
-        var h = new CrimsonItemPartPrefabHandle();
-        h.SetHandle(ptr);
-        return h;
-    }
-    public override bool IsInvalid => handle == IntPtr.Zero;
-    protected override bool ReleaseHandle()
-    {
-        NativeMethods.ItemPartPrefabFree(handle);
-        return true;
-    }
+    private protected override void Free(IntPtr ptr) => NativeMethods.ItemPartPrefabFree(ptr);
 }

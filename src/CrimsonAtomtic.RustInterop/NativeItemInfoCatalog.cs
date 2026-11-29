@@ -1,5 +1,4 @@
 using System.Buffers;
-using System.Runtime.InteropServices;
 using System.Text;
 
 namespace CrimsonAtomtic.RustInterop;
@@ -40,7 +39,7 @@ public sealed class NativeItemInfoCatalog : IItemInfoCatalog
             throw new CrimsonSaveException(rc,
                 $"crimson_iteminfo_load_from_file({path}) failed: {ErrorName(rc)}");
         }
-        return Build(CrimsonItemInfoHandle.FromOwnedPointer(raw));
+        return Build(OwnedHandle.Own<CrimsonItemInfoHandle>(raw));
     }
 
     /// <summary>Load iteminfo from already-extracted bytes (preferred).</summary>
@@ -56,7 +55,7 @@ public sealed class NativeItemInfoCatalog : IItemInfoCatalog
                     throw new CrimsonSaveException(rc,
                         $"crimson_iteminfo_load_from_bytes(bytes={bytes.Length}) failed: {ErrorName(rc)}");
                 }
-                return Build(CrimsonItemInfoHandle.FromOwnedPointer(raw));
+                return Build(OwnedHandle.Own<CrimsonItemInfoHandle>(raw));
             }
         }
     }
@@ -97,7 +96,7 @@ public sealed class NativeItemInfoCatalog : IItemInfoCatalog
                     throw new CrimsonSaveException(rc,
                         $"crimson_iteminfo_load_from_bytes_with_header(bytes={body.Length}, header={header.Length}) failed: {ErrorName(rc)}");
                 }
-                return Build(CrimsonItemInfoHandle.FromOwnedPointer(raw));
+                return Build(OwnedHandle.Own<CrimsonItemInfoHandle>(raw));
             }
         }
     }
@@ -464,23 +463,7 @@ public sealed class NativeItemInfoCatalog : IItemInfoCatalog
 /// SafeHandle wrapper for the native <c>CrimsonItemInfoHandle*</c>.
 /// Releases via <c>crimson_iteminfo_free</c>.
 /// </summary>
-internal sealed class CrimsonItemInfoHandle : SafeHandle
+internal sealed class CrimsonItemInfoHandle : OwnedHandle
 {
-    // CA1419: parameterless ctor matching the type's visibility.
-    public CrimsonItemInfoHandle() : base(IntPtr.Zero, ownsHandle: true) { }
-
-    public static CrimsonItemInfoHandle FromOwnedPointer(IntPtr ptr)
-    {
-        var h = new CrimsonItemInfoHandle();
-        h.SetHandle(ptr);
-        return h;
-    }
-
-    public override bool IsInvalid => handle == IntPtr.Zero;
-
-    protected override bool ReleaseHandle()
-    {
-        NativeMethods.ItemInfoFree(handle);
-        return true;
-    }
+    private protected override void Free(IntPtr ptr) => NativeMethods.ItemInfoFree(ptr);
 }
