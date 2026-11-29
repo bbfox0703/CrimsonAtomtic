@@ -19,8 +19,7 @@ def test_crimson_rs_loads_from_the_vendor_clone_when_not_installed(
 ) -> None:
     package = tmp_path / "crimson_rs"
     package.mkdir()
-    (package / "__init__.py").write_text("WHERE = 'vendor'
-", encoding="utf-8")
+    (package / "__init__.py").write_text("WHERE = 'vendor'", encoding="utf-8")
     monkeypatch.setattr(cli, "VENDOR_PYTHON", tmp_path)
     monkeypatch.setattr(sys, "path", [])
     monkeypatch.delitem(sys.modules, "crimson_rs", raising=False)
