@@ -616,12 +616,9 @@ public sealed partial class MainWindowViewModel(
         // against the new provider. Background priority runs after the
         // pending layout/render pass, so no live Image is still bound to a
         // Bitmap from the old cache when it's disposed.
-        if (displaced is not null)
-        {
-            Avalonia.Threading.Dispatcher.UIThread.Post(
-                displaced.Dispose,
-                Avalonia.Threading.DispatcherPriority.Background);
-        }
+        Avalonia.Threading.Dispatcher.UIThread.Post(
+            displaced.Dispose,
+            Avalonia.Threading.DispatcherPriority.Background);
     }
 
     /// <summary>

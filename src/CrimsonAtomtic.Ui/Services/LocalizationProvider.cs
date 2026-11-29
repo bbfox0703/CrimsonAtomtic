@@ -429,16 +429,16 @@ public sealed class LocalizationProvider : IDisposable
     /// </summary>
     /// <returns>
     /// The provider that was displaced (the previous <see cref="Icons"/>),
-    /// or <c>null</c> when nothing changed. The caller owns disposing it —
+    /// for the caller to dispose —
     /// it must NOT be disposed until any UI bound to its cached Bitmaps has
     /// rebuilt against the new provider, or live Image elements would
     /// reference a disposed Bitmap.
     /// </returns>
-    public IconProvider? ConfigureIconProvider(string rootDirectory)
+    public IconProvider ConfigureIconProvider(string rootDirectory)
     {
         var previous = Icons;
         Icons = new IconProvider(rootDirectory);
-        return ReferenceEquals(previous, Icons) ? null : previous;
+        return previous;
     }
 
     /// <summary>
@@ -453,16 +453,16 @@ public sealed class LocalizationProvider : IDisposable
     /// </summary>
     /// <returns>
     /// The displaced portrait provider (previous <see cref="Portraits"/>),
-    /// or <c>null</c> when nothing changed. The caller owns disposing it,
-    /// and must defer that until no UI is bound to its cached Bitmaps.
+    /// for the caller to dispose,
+    /// deferring that until no UI is bound to its cached Bitmaps.
     /// </returns>
-    public PortraitProvider? ConfigurePortraitProvider(string cacheRootDirectory)
+    public PortraitProvider ConfigurePortraitProvider(string cacheRootDirectory)
     {
         var previous = Portraits;
         Portraits = new PortraitProvider(cacheRootDirectory, _paz, this, _gameRoot);
         // Portraits refill on demand, so images from another game build are dropped.
         CacheStamp.ClearIfStale(Portraits.Root, CacheStamp.For(GameDataVersion?.DisplayString));
-        return ReferenceEquals(previous, Portraits) ? null : previous;
+        return previous;
     }
 
     /// <summary>True when the iteminfo bridge AND the English PALOC are loaded.</summary>
@@ -657,25 +657,25 @@ public sealed class LocalizationProvider : IDisposable
         // 2.06 moved every row's name into the table's header, so each of
         // these loads the header with the body.
         var gameDataPamt = Path.Combine(gameRoot, GameDataLayout.GameDataGroup, "0.pamt");
-        TryLoadNicheBridge(gameDataPamt, MissionInfoTable,
+        TryLoadBridge(gameDataPamt, MissionInfoTable,
             NativeMissionInfoCatalog.LoadFromBytes, ref _missionInfo);
-        TryLoadNicheBridge(gameDataPamt, QuestInfoTable,
+        TryLoadBridge(gameDataPamt, QuestInfoTable,
             NativeQuestInfoCatalog.LoadFromBytes, ref _questInfo);
-        TryLoadNicheBridge(gameDataPamt, StageInfoTable,
+        TryLoadBridge(gameDataPamt, StageInfoTable,
             NativeStageInfoCatalog.LoadFromBytes, ref _stageInfo);
-        TryLoadNicheBridge(gameDataPamt, KnowledgeInfoTable,
+        TryLoadBridge(gameDataPamt, KnowledgeInfoTable,
             NativeKnowledgeInfoCatalog.LoadFromBytes, ref _knowledgeInfo);
-        TryLoadNicheBridge(gameDataPamt, QuestGaugeInfoTable,
+        TryLoadBridge(gameDataPamt, QuestGaugeInfoTable,
             NativeQuestGaugeInfoCatalog.LoadFromBytes, ref _questGaugeInfo);
-        TryLoadNicheBridge(gameDataPamt, GimmickInfoTable,
+        TryLoadBridge(gameDataPamt, GimmickInfoTable,
             NativeGimmickInfoCatalog.LoadFromBytes, ref _gimmickInfo);
-        TryLoadNicheBridge(gameDataPamt, CharacterInfoTable,
+        TryLoadBridge(gameDataPamt, CharacterInfoTable,
             NativeCharacterInfoCatalog.LoadFromBytes, ref _characterInfo);
-        TryLoadNicheBridge(gameDataPamt, SubLevelInfoTable,
+        TryLoadBridge(gameDataPamt, SubLevelInfoTable,
             NativeSubLevelInfoCatalog.LoadFromBytes, ref _subLevelInfo);
-        TryBootstrapSkillInfo(gameRoot);
+        TryLoadBridge(gameDataPamt, SkillTable, NativeSkillInfoCatalog.LoadFromBytes, ref _skillInfo);
+        TryLoadBridge(gameDataPamt, StoreInfoTable, NativeStoreInfoCatalog.LoadFromBytes, ref _storeInfo);
         TryBootstrapDyeGamedata(gameRoot);
-        TryBootstrapStoreInfo(gameRoot);
         TryBootstrapNicheBridges(gameRoot);
         // Merge first: a DLC table that merged into its base bridge needs no
         // resolver of its own.
@@ -875,7 +875,7 @@ public sealed class LocalizationProvider : IDisposable
                 (t, k, p) => t.LookupDisplayName(k, p), (t, k) => t.LookupStringKey(k), "CharacterKey");
             RegisterDlcKeyTable(pamt, dlc, QuestGaugeInfoTable, (b, h) => NativeQuestGaugeInfoCatalog.LoadFromBytes(b, h),
                 null, (t, k) => t.LookupStringKey(k), "QuestGaugeKey");
-            RegisterDlcKeyTable(pamt, dlc, SkillTable, (b, h) => NativeSkillInfoCatalog.LoadFromBytes(h, b),
+            RegisterDlcKeyTable(pamt, dlc, SkillTable, (b, h) => NativeSkillInfoCatalog.LoadFromBytes(b, h),
                 null, (t, k) => t.LookupStringKey(k), "SkillKey");
             RegisterDlcKeyTable(pamt, dlc, StoreInfoTable, (b, h) => NativeStoreInfoCatalog.LoadFromBytes(b, h),
                 null, (t, k) => t.LookupStringKey(k), "StoreKey");
@@ -981,36 +981,6 @@ public sealed class LocalizationProvider : IDisposable
     }
 
     /// <summary>
-    /// Two-file loader for the skill bridge — needs both
-    /// <c>skill.pabgh</c> (index) and <c>skill.pabgb</c> (body). Failure
-    /// of either extraction blanks the SkillKey column without affecting
-    /// anything else.
-    /// </summary>
-    private void TryBootstrapSkillInfo(string gameRoot)
-    {
-        var pamt = Path.Combine(gameRoot, GameDataLayout.GameDataGroup, "0.pamt");
-        if (!File.Exists(pamt))
-        {
-            return;
-        }
-        try
-        {
-            var pabgh = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Header(SkillTable));
-            var pabgb = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(SkillTable));
-            _skillInfo?.Dispose();
-            _skillInfo = NativeSkillInfoCatalog.LoadFromBytes(pabgh, pabgb);
-        }
-        catch (CrimsonSaveException ex)
-        {
-            NoteLoadFailure(ex);
-        }
-        catch (IOException ex)
-        {
-            NoteLoadFailure(ex);
-        }
-    }
-
-    /// <summary>
     /// Load the three dye gamedata tables. Each is a separate
     /// <c>.pabgb</c> + <c>.pabgh</c> pair in the same group 0008
     /// directory as the other table-driven catalogs. Failures
@@ -1024,12 +994,12 @@ public sealed class LocalizationProvider : IDisposable
         {
             return;
         }
-        TryLoadDyeBridge(pamt, DyeColorGroupTable,
+        TryLoadBridge(pamt, DyeColorGroupTable,
             NativeDyeColorGroupInfoCatalog.LoadFromBytes, ref _dyeColorGroupInfo);
-        TryLoadDyeBridge(pamt, DyeTexturePalleteTable,
+        TryLoadBridge(pamt, DyeTexturePalleteTable,
             NativePartPrefabDyeTexturePalleteCatalog.LoadFromBytes,
             ref _dyeTexturePalleteInfo);
-        TryLoadDyeBridge(pamt, DyeSlotInfoTable,
+        TryLoadBridge(pamt, DyeSlotInfoTable,
             NativePartPrefabDyeSlotInfoCatalog.LoadFromBytes, ref _dyeSlotInfo);
         TryLoadItemPartPrefabBridge(pamt);
     }
@@ -1061,59 +1031,12 @@ public sealed class LocalizationProvider : IDisposable
     }
 
     /// <summary>
-    /// Generic two-file loader for the dye bridges — extracts the
-    /// <c>.pabgb</c> + <c>.pabgh</c> pair and hands them to the
-    /// per-bridge factory. Failures degrade silently per-bridge.
-    /// </summary>
-    private void TryLoadDyeBridge<T>(
-        string pamt, string tableStem,
-        Func<ReadOnlySpan<byte>, ReadOnlySpan<byte>, T> loader,
-        ref T? slot)
-        where T : class, IDisposable
-    {
-        try
-        {
-            var pabgb = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(tableStem));
-            var pabgh = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Header(tableStem));
-            slot?.Dispose();
-            slot = loader(pabgb, pabgh);
-        }
-        catch (CrimsonSaveException ex) { NoteLoadFailure(ex); }
-        catch (IOException ex) { NoteLoadFailure(ex); }
-    }
-
-    /// <summary>
-    /// Load the <c>storeinfo</c> two-file pair (.pabgb body + .pabgh
-    /// index) from group 0008. Drives StoreKey resolution in the
-    /// resolved-name column + the Vendor Buyback dialog. Failures
-    /// degrade silently — the editor still works, just without
-    /// store-name resolution.
-    /// </summary>
-    private void TryBootstrapStoreInfo(string gameRoot)
-    {
-        var pamt = Path.Combine(gameRoot, GameDataLayout.GameDataGroup, "0.pamt");
-        if (!File.Exists(pamt))
-        {
-            return;
-        }
-        try
-        {
-            var pabgb = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(StoreInfoTable));
-            var pabgh = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Header(StoreInfoTable));
-            _storeInfo?.Dispose();
-            _storeInfo = NativeStoreInfoCatalog.LoadFromBytes(pabgb, pabgh);
-        }
-        catch (CrimsonSaveException ex) { NoteLoadFailure(ex); }
-        catch (IOException ex) { NoteLoadFailure(ex); }
-    }
-
-    /// <summary>
     /// Load every name-only niche bridge in one pass. Each one is the
     /// same two-file shape (<c>.pabgb</c> body + <c>.pabgh</c> index, both
     /// in group <c>0008</c>'s <c>gamedata/binary__/client/bin/</c>) and
     /// each is independent — failure of one only blanks the corresponding
     /// resolved-name column. We open the group-0008 PAMT once and route
-    /// every extraction through <see cref="TryLoadNicheBridge{T}"/>.
+    /// every extraction through <see cref="TryLoadBridge{T}"/>.
     /// </summary>
     private void TryBootstrapNicheBridges(string gameRoot)
     {
@@ -1122,48 +1045,46 @@ public sealed class LocalizationProvider : IDisposable
         {
             return;
         }
-        TryLoadNicheBridge(pamt, FactionNodeTable,
+        TryLoadBridge(pamt, FactionNodeTable,
             NativeFactionNodeInfoCatalog.LoadFromBytes, ref _factionNodeInfo);
-        TryLoadNicheBridge(pamt, FactionInfoTable,
+        TryLoadBridge(pamt, FactionInfoTable,
             NativeFactionInfoCatalog.LoadFromBytes, ref _factionInfo);
-        TryLoadNicheBridge(pamt, FactionRelationGroupTable,
+        TryLoadBridge(pamt, FactionRelationGroupTable,
             NativeFactionRelationGroupCatalog.LoadFromBytes, ref _factionRelationGroupInfo);
-        TryLoadNicheBridge(pamt, HouseInfoTable,
+        TryLoadBridge(pamt, HouseInfoTable,
             NativeHouseInfoCatalog.LoadFromBytes, ref _houseInfo);
-        TryLoadNicheBridge(pamt, RoyalSupplyTable,
+        TryLoadBridge(pamt, RoyalSupplyTable,
             NativeRoyalSupplyInfoCatalog.LoadFromBytes, ref _royalSupplyInfo);
-        TryLoadNicheBridge(pamt, CraftToolInfoTable,
+        TryLoadBridge(pamt, CraftToolInfoTable,
             NativeCraftToolInfoCatalog.LoadFromBytes, ref _craftToolInfo);
-        TryLoadNicheBridge(pamt, CraftToolGroupInfoTable,
+        TryLoadBridge(pamt, CraftToolGroupInfoTable,
             NativeCraftToolGroupInfoCatalog.LoadFromBytes, ref _craftToolGroupInfo);
-        TryLoadNicheBridge(pamt, TriggerRegionInfoTable,
+        TryLoadBridge(pamt, TriggerRegionInfoTable,
             NativeTriggerRegionInfoCatalog.LoadFromBytes, ref _triggerRegionInfo);
-        TryLoadNicheBridge(pamt, GamePlayVariableInfoTable,
+        TryLoadBridge(pamt, GamePlayVariableInfoTable,
             NativeGamePlayVariableInfoCatalog.LoadFromBytes, ref _gamePlayVariableInfo);
-        TryLoadNicheBridge(pamt, GlobalGameEventTable,
+        TryLoadBridge(pamt, GlobalGameEventTable,
             NativeGlobalGameEventInfoCatalog.LoadFromBytes, ref _globalGameEventInfo);
-        TryLoadNicheBridge(pamt, GlobalGameEventGroupTable,
+        TryLoadBridge(pamt, GlobalGameEventGroupTable,
             NativeGlobalGameEventGroupInfoCatalog.LoadFromBytes, ref _globalGameEventGroupInfo);
-        TryLoadNicheBridge(pamt, GameAdviceInfoTable,
+        TryLoadBridge(pamt, GameAdviceInfoTable,
             NativeGameAdviceInfoCatalog.LoadFromBytes, ref _gameAdviceInfo);
-        TryLoadNicheBridge(pamt, GameAdviceGroupInfoTable,
+        TryLoadBridge(pamt, GameAdviceGroupInfoTable,
             NativeGameAdviceGroupInfoCatalog.LoadFromBytes, ref _gameAdviceGroupInfo);
-        TryLoadNicheBridge(pamt, ReserveSlotTable,
+        TryLoadBridge(pamt, ReserveSlotTable,
             NativeReserveSlotInfoCatalog.LoadFromBytes, ref _reserveSlotInfo);
-        TryLoadNicheBridge(pamt, RegionInfoTable,
+        TryLoadBridge(pamt, RegionInfoTable,
             NativeRegionInfoCatalog.LoadFromBytes, ref _regionInfo);
-        TryLoadNicheBridge(pamt, ItemGroupInfoTable,
+        TryLoadBridge(pamt, ItemGroupInfoTable,
             NativeItemGroupInfoCatalog.LoadFromBytes, ref _itemGroupInfo);
     }
 
     /// <summary>
-    /// Generic two-file loader shared by every niche bridge — extracts
-    /// the <c>.pabgb</c> + <c>.pabgh</c> pair from the group-0008 PAMT
-    /// and hands them to the per-bridge factory. Modelled on
-    /// <see cref="TryLoadDyeBridge"/>; failures degrade silently
-    /// per-bridge (a missing file just blanks the corresponding column).
+    /// Load one two-file table (body + header) from the gamedata group. A
+    /// failure is noted and leaves <paramref name="slot"/> empty, which
+    /// blanks that table's names and nothing else.
     /// </summary>
-    private void TryLoadNicheBridge<T>(
+    private void TryLoadBridge<T>(
         string pamt, string tableStem,
         Func<ReadOnlySpan<byte>, ReadOnlySpan<byte>, T> loader,
         ref T? slot)
@@ -1171,10 +1092,9 @@ public sealed class LocalizationProvider : IDisposable
     {
         try
         {
-            var pabgb = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(tableStem));
-            var pabgh = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Header(tableStem));
-            slot?.Dispose();
-            slot = loader(pabgb, pabgh);
+            slot = loader(
+                _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(tableStem)),
+                _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Header(tableStem)));
         }
         catch (CrimsonSaveException ex) { NoteLoadFailure(ex); }
         catch (IOException ex) { NoteLoadFailure(ex); }
@@ -2618,7 +2538,19 @@ public sealed class LocalizationProvider : IDisposable
     // Built on first use from the loaded iteminfo; cleared with it.
     private HashSet<uint>? _canonicalGems;
 
-    private static string FormatPair((string? English, string? Secondary) pair)
+    /// <summary>
+    /// An item's English and secondary-language names. English falls back to
+    /// the iteminfo internal name, then the key itself, so a cell never goes
+    /// blank; secondary is null without a secondary language or a name in it.
+    /// </summary>
+    public (string English, string? Secondary) ItemNames(uint itemKey) =>
+        (LookupItemName(itemKey, DefaultLanguage)
+            ?? ItemInfoStringKey(itemKey)
+            ?? itemKey.ToString(System.Globalization.CultureInfo.InvariantCulture),
+         string.IsNullOrEmpty(SecondaryLanguage) ? null : LookupItemName(itemKey, SecondaryLanguage));
+
+    /// <summary>The two sides as one label: <c>"Gold / 黃金"</c>.</summary>
+    public static string FormatPair((string? English, string? Secondary) pair)
     {
         var hasEn = !string.IsNullOrEmpty(pair.English);
         var hasSec = !string.IsNullOrEmpty(pair.Secondary);

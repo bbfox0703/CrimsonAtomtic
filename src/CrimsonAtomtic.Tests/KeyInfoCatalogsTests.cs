@@ -174,7 +174,7 @@ public sealed class KeyInfoCatalogsTests
 
         var pabgh = LiveInstall.Header(paz, p0008, "skill");
         var pabgb = LiveInstall.Body(paz, p0008, "skill");
-        using var cat = NativeSkillInfoCatalog.LoadFromBytes(pabgh, pabgb);
+        using var cat = NativeSkillInfoCatalog.LoadFromBytes(pabgb, pabgh);
         // Upstream reports ~280 skills on 1.06.
         Assert.True(cat.EntryCount > 100,
                     $"expected >100 skills, got {cat.EntryCount}");

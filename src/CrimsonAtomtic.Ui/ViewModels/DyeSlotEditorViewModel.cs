@@ -146,10 +146,7 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
         foreach (var n in _localization.LookupDyeSlotNumbers(_itemRow.ItemKey) ?? [])
         {
             if (used.Contains(n)) continue;
-            var material = _localization.DescribeDyeSlot(_itemRow.ItemKey, n);
-            AddableSlots.Add(new DyeSlotPickerOption(n, string.IsNullOrEmpty(material)
-                ? string.Format(CultureInfo.InvariantCulture, "Slot {0}", n)
-                : string.Format(CultureInfo.InvariantCulture, "Slot {0} ({1})", n, material)));
+            AddableSlots.Add(DyeSlotPickerOption.For(_itemRow.ItemKey, n, _localization));
         }
         SelectedAddSlot = AddableSlots.FirstOrDefault();
         OnPropertyChanged(nameof(HasAddableSlots));

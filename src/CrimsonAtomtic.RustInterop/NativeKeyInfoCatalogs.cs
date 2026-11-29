@@ -815,7 +815,7 @@ public sealed class NativeSkillInfoCatalog : IDisposable
         get { ObjectDisposedException.ThrowIf(_disposed, this); return _entryCount; }
     }
 
-    public static NativeSkillInfoCatalog LoadFromBytes(ReadOnlySpan<byte> pabgh, ReadOnlySpan<byte> pabgb)
+    public static NativeSkillInfoCatalog LoadFromBytes(ReadOnlySpan<byte> pabgb, ReadOnlySpan<byte> pabgh)
     {
         unsafe
         {

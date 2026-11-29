@@ -8,30 +8,6 @@ using CrimsonAtomtic.Core;
 namespace CrimsonAtomtic.Ui.Services;
 
 /// <summary>
-/// Outcome of the most recent <see cref="UiLanguageService.Apply"/>
-/// call. Surfaces silent failures the menu code-path can route to the
-/// status bar / a dialog.
-/// </summary>
-public enum ApplyOutcome
-{
-    /// <summary><see cref="UiLanguageService.Apply"/> hasn't been called yet.</summary>
-    NotYetCalled,
-    /// <summary>The target dictionary was reordered to the active (last) position.</summary>
-    Swapped,
-    /// <summary>The target dictionary was already at the active position — no reorder needed.</summary>
-    AlreadyActive,
-    /// <summary>The supplied language code isn't in <see cref="UiLanguageService.SupportedCodes"/>.</summary>
-    UnsupportedCode,
-    /// <summary>
-    /// No matching <see cref="Avalonia.Markup.Xaml.Styling.ResourceInclude"/>
-    /// was found in <c>Application.Resources.MergedDictionaries</c> —
-    /// either the App.axaml declaration is missing the language, or the
-    /// avares:// URI matching couldn't identify the entry (AOT regression).
-    /// </summary>
-    DictionaryNotFound,
-}
-
-/// <summary>
 /// Runtime UI-language switcher. Owns the active language code and the
 /// mechanics of swapping the merged ResourceDictionary in
 /// <c>App.Resources.MergedDictionaries</c> at runtime. AXAML bindings
@@ -124,15 +100,6 @@ public sealed class UiLanguageService
     public string Current { get; private set; }
 
     /// <summary>
-    /// Diagnostic value capturing the outcome of the most recent
-    /// <see cref="Apply"/> call. Surfaces silent failures (e.g. the
-    /// target dictionary wasn't found in <c>App.Resources.MergedDictionaries</c>)
-    /// so the menu code-path can route them to the status bar / a
-    /// dialog instead of failing without a trace.
-    /// </summary>
-    public ApplyOutcome LastApplyOutcome { get; private set; } = ApplyOutcome.NotYetCalled;
-
-    /// <summary>
     /// Resolves the effective language code for this launch. The user's
     /// explicit pick (<paramref name="settingsUiLanguage"/>) wins when it
     /// names a supported code; otherwise the OS UI culture is folded into
@@ -147,22 +114,7 @@ public sealed class UiLanguageService
     /// </remarks>
     public static string ResolveActive(string? settingsUiLanguage, CultureInfo currentCulture)
     {
-        // Explicit user pick takes precedence — only honored when it
-        // names one of the shipped resource dictionaries. Anything else
-        // (typo, a dictionary not shipped, a legacy code) falls
-        // through to auto-detect so the app stays usable.
-        if (!string.IsNullOrEmpty(settingsUiLanguage))
-        {
-            foreach (var supported in SupportedCodes)
-            {
-                if (string.Equals(supported, settingsUiLanguage, System.StringComparison.OrdinalIgnoreCase))
-                {
-                    return supported;
-                }
-            }
-        }
-
-        return DetectFromCulture(currentCulture);
+        return SupportedCode(settingsUiLanguage) ?? DetectFromCulture(currentCulture);
     }
 
     /// <summary>
@@ -175,17 +127,7 @@ public sealed class UiLanguageService
     /// </summary>
     public static string ResolveActiveFromOs(string? settingsUiLanguage)
     {
-        if (!string.IsNullOrEmpty(settingsUiLanguage))
-        {
-            foreach (var supported in SupportedCodes)
-            {
-                if (string.Equals(supported, settingsUiLanguage, System.StringComparison.OrdinalIgnoreCase))
-                {
-                    return supported;
-                }
-            }
-        }
-        return DetectFromOsUiLanguage(CultureInfo.CurrentUICulture);
+        return SupportedCode(settingsUiLanguage) ?? DetectFromOsUiLanguage(CultureInfo.CurrentUICulture);
     }
 
     /// <summary>
@@ -291,14 +233,14 @@ public sealed class UiLanguageService
     {
         if (!IsSupported(languageCode))
         {
-            LastApplyOutcome = ApplyOutcome.UnsupportedCode;
             return;
         }
 
         if (!_dictByCode.TryGetValue(languageCode, out var active))
         {
-            // Snapshot didn't capture this code at construction.
-            LastApplyOutcome = ApplyOutcome.DictionaryNotFound;
+            // App.axaml does not declare this language's dictionary, or it
+            // lacks the marker key: the UI stays on the current language.
+            AppLog.Write("app", $"UI language {languageCode}: no resource dictionary found.");
             return;
         }
 
@@ -331,50 +273,16 @@ public sealed class UiLanguageService
         merged.Add(active);
 
         Current = languageCode;
-        LastApplyOutcome = ApplyOutcome.Swapped;
-    }
-
-    /// <summary>
-    /// Decides whether a <see cref="System.Uri"/> Source points at the
-    /// resource dictionary identified by <paramref name="filenameSegment"/>
-    /// (e.g. <c>/en.axaml</c>) or <paramref name="fullPathSegment"/>
-    /// (e.g. <c>/Resources/Strings/en.axaml</c>).
-    /// </summary>
-    /// <remarks>
-    /// Pure function, exposed for direct unit-testing — see
-    /// <c>UiLanguageServiceTests.MatchesUri_*</c>. Three URI-string
-    /// surfaces are consulted in order: <see cref="System.Uri.OriginalString"/>
-    /// (always-set verbatim form), <see cref="System.Uri.ToString"/>
-    /// (canonical form), and <see cref="System.Uri.AbsolutePath"/>
-    /// (parsed path component — empty in AOT-trimmed publishes for
-    /// custom schemes like avares://). The first non-empty match wins.
-    /// </remarks>
-    public static bool MatchesUri(System.Uri src, string filenameSegment, string fullPathSegment)
-    {
-        return EndsWithAny(src.OriginalString, filenameSegment, fullPathSegment)
-            || EndsWithAny(src.ToString(), filenameSegment, fullPathSegment)
-            || EndsWithAny(src.AbsolutePath, filenameSegment, fullPathSegment);
-
-        static bool EndsWithAny(string s, string a, string b) =>
-            !string.IsNullOrEmpty(s) && (
-                s.EndsWith(a, System.StringComparison.OrdinalIgnoreCase) ||
-                s.EndsWith(b, System.StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>True when <paramref name="code"/> matches one of <see cref="SupportedCodes"/> (case-insensitive).</summary>
-    public static bool IsSupported(string? code)
-    {
-        if (string.IsNullOrEmpty(code))
-        {
-            return false;
-        }
-        foreach (var supported in SupportedCodes)
-        {
-            if (string.Equals(supported, code, System.StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-        return false;
-    }
+    public static bool IsSupported(string? code) => SupportedCode(code) is not null;
+
+    /// <summary>
+    /// The shipped spelling of <paramref name="code"/>, or null for a typo, a
+    /// legacy code or a language without a dictionary: those fall through to
+    /// auto-detect, so a settings file cannot lock the app out of its UI.
+    /// </summary>
+    private static string? SupportedCode(string? code) =>
+        SupportedCodes.FirstOrDefault(s => string.Equals(s, code, System.StringComparison.OrdinalIgnoreCase));
 }

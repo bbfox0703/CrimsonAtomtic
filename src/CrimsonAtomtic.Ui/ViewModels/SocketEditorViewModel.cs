@@ -444,17 +444,19 @@ public sealed partial class SocketEditorViewModel : ObservableObject
             AvailableGemSets.Add(GemSetOption.From(bi, _localization));
         }
         // Custom sets — skip undefined slots.
-        if (customSets is { Count: > 0 })
+        AddCustomGemSets(customSets);
+    }
+
+    /// <summary>Append the defined custom sets, an unlabelled one named by its size.</summary>
+    private void AddCustomGemSets(IReadOnlyList<CustomGemSet>? customSets)
+    {
+        foreach (var cs in customSets ?? [])
         {
-            foreach (var cs in customSets)
-            {
-                if (cs.GemKeys is null || cs.GemKeys.Length == 0) continue;
-                var label = string.IsNullOrWhiteSpace(cs.Label)
-                    ? $"Custom Set ({cs.GemKeys.Length} gem{(cs.GemKeys.Length == 1 ? "" : "s")})"
-                    : cs.Label;
-                AvailableGemSets.Add(GemSetOption.From(
-                    new GemSet(label, cs.GemKeys), _localization));
-            }
+            if (cs.GemKeys is null || cs.GemKeys.Length == 0) continue;
+            var label = string.IsNullOrWhiteSpace(cs.Label)
+                ? $"Custom Set ({cs.GemKeys.Length} gem{(cs.GemKeys.Length == 1 ? "" : "s")})"
+                : cs.Label;
+            AvailableGemSets.Add(GemSetOption.From(new GemSet(label, cs.GemKeys), _localization));
         }
     }
 
@@ -471,19 +473,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
         {
             AvailableGemSets.RemoveAt(AvailableGemSets.Count - 1);
         }
-        // Re-add custom sets (skipping undefined slots).
-        if (customSets is not null)
-        {
-            foreach (var cs in customSets)
-            {
-                if (cs.GemKeys is null || cs.GemKeys.Length == 0) continue;
-                var label = string.IsNullOrWhiteSpace(cs.Label)
-                    ? $"Custom Set ({cs.GemKeys.Length} gem{(cs.GemKeys.Length == 1 ? "" : "s")})"
-                    : cs.Label;
-                AvailableGemSets.Add(GemSetOption.From(
-                    new GemSet(label, cs.GemKeys), _localization));
-            }
-        }
+        AddCustomGemSets(customSets);
         StatusMessage = UiText.Format("SocketGemSetsRefreshed",
             "Custom gem sets refreshed — {0} set(s) available in the Apply-Set dropdown.", AvailableGemSets.Count);
     }
@@ -658,7 +648,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
                 }
                 detailsCache[rec.BlockIndex] = top;
             }
-            var item = DescendToItem(top, rec);
+            var item = SaveFieldValues.DescendToItem(top, rec);
             if (item is null) continue;
             CollectFromItem(
                 blockIndex: (int)rec.BlockIndex,
@@ -670,42 +660,6 @@ public sealed partial class SocketEditorViewModel : ObservableObject
                 bagLabel: _localization.FormatItemSourceLabel(rec));
         }
         _unreadableBlocks = unreadable.Count;
-    }
-
-    /// <summary>
-    /// Descend an <see cref="ItemRecord"/>'s 2-step path from the
-    /// top-level block down to the inner <c>ItemSaveData</c>. Step 0
-    /// is always <c>ObjectList</c>; step 1 is <c>ObjectList</c> for
-    /// inventory / mercenary kinds and <c>ObjectLocator</c> for
-    /// active equip / reserve. Returns null on snapshot staleness
-    /// (defensive — shouldn't happen on a fresh
-    /// <see cref="ISaveLoader.ListAllItems"/> read).
-    /// </summary>
-    private static BlockDetails? DescendToItem(BlockDetails top, ItemRecord rec)
-    {
-        if (rec.PathLen != 2) return null;
-        var step0Field = top.Fields.FirstOrDefault(
-            f => f.FieldIndex == rec.PathStep0Field);
-        if (step0Field?.Elements is not { } step0Elements
-            || rec.PathStep0Element >= step0Elements.Count)
-        {
-            return null;
-        }
-        var step1Host = step0Elements[(int)rec.PathStep0Element];
-        var step1Field = step1Host.Fields.FirstOrDefault(
-            f => f.FieldIndex == rec.PathStep1Field);
-        if (step1Field is null) return null;
-        if (step1Field.Child is { } locatorChild
-            && step1Field.Elements is not { Count: > 0 })
-        {
-            return locatorChild;
-        }
-        if (step1Field.Elements is { } step1Elements
-            && rec.PathStep1Element < step1Elements.Count)
-        {
-            return step1Elements[(int)rec.PathStep1Element];
-        }
-        return null;
     }
 
     private void CollectFromItem(
@@ -762,8 +716,9 @@ public sealed partial class SocketEditorViewModel : ObservableObject
         // unloaded bridge => treat as equippable so nothing disappears.
         var isEquippable = _localization.LookupItemInfoSummary(itemKey) is not { } gd
                            || gd.EquipTypeInfo != 0;
-        var (itemNameEn, itemNameSecondary) = ResolveItemNames(_localization, itemKey);
-        var itemName = FormatCombinedName(itemNameEn, itemNameSecondary);
+        var itemNames = _localization.ItemNames(itemKey);
+        var (itemNameEn, itemNameSecondary) = itemNames;
+        var itemName = LocalizationProvider.FormatPair(itemNames);
         // Capture the per-element field indices once from the first
         // socket — the per-class schema is fixed across siblings.
         var (gemKeyFieldIdx, enduranceFieldIdx) = ResolveSocketFieldIndices(sockets[0]);
@@ -781,7 +736,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
         {
             var (isFilled, gemKey) = ReadSocketState(sockets[s], gemKeyFieldIdx);
             var gemName = isFilled
-                ? FormatItemDisplay(_localization, gemKey)
+                ? LocalizationProvider.FormatPair(_localization.ItemNames(gemKey))
                 : string.Empty;
             var row = new SocketRow(
                 vm: this,
@@ -972,7 +927,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
         // Mirror state back so the row UI repaints and a follow-up
         // edit of the same slot routes through the "filled" branch
         // without a reload.
-        var newGemName = FormatItemDisplay(_localization, newGemKey);
+        var newGemName = LocalizationProvider.FormatPair(_localization.ItemNames(newGemKey));
         var wasFilled = row.IsFilled;
         row.AppliedGemKey = newGemKey;
         row.AppliedGemName = newGemName;
@@ -1271,55 +1226,6 @@ public sealed partial class SocketEditorViewModel : ObservableObject
         return _localization.LookupItemInfoSummary(gemKey)?.MaxEndurance
                ?? DefaultGemEndurance;
     }
-
-    /// <summary>
-    /// Format <paramref name="itemKey"/> for display in the dialog.
-    /// Prefers PALOC-resolved English name → iteminfo string_key →
-    /// raw decimal key. Mirrors the resolved-name fallback the main
-    /// editor's element view uses.
-    /// </summary>
-    private static string FormatItemDisplay(LocalizationProvider localization, uint itemKey)
-    {
-        var formatted = localization.ResolveItemNameFormatted(itemKey);
-        if (!string.IsNullOrEmpty(formatted))
-        {
-            return formatted;
-        }
-        return localization.ItemInfoStringKey(itemKey) ?? itemKey.ToString(System.Globalization.CultureInfo.InvariantCulture);
-    }
-
-    /// <summary>
-    /// Resolve an item key into its English + secondary-language name
-    /// pair. English falls back to the iteminfo string_key (then raw
-    /// decimal) so the cell never goes blank; secondary stays
-    /// <c>null</c> when no secondary language is configured or the
-    /// PALOC misses. Both fields feed the filter — substring matches
-    /// against either count as a hit.
-    /// </summary>
-    private static (string English, string? Secondary)
-        ResolveItemNames(LocalizationProvider localization, uint itemKey)
-    {
-        var en = localization.LookupItemName(itemKey, LocalizationProvider.DefaultLanguage)
-                 ?? localization.ItemInfoStringKey(itemKey)
-                 ?? itemKey.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var secondaryLang = localization.SecondaryLanguage;
-        string? secondary = null;
-        if (!string.IsNullOrEmpty(secondaryLang))
-        {
-            secondary = localization.LookupItemName(itemKey, secondaryLang);
-        }
-        return (en, secondary);
-    }
-
-    /// <summary>
-    /// Build the single combined display string the Item column shows.
-    /// Mirrors <see cref="LocalizationProvider.ResolveItemNameFormatted"/>'s
-    /// shape (<c>"English / 中文"</c>) but driven off the pre-resolved
-    /// pair so the filter and the display share one source of truth.
-    /// </summary>
-    private static string FormatCombinedName(string english, string? secondary) =>
-        string.IsNullOrEmpty(secondary) ? english : $"{english} / {secondary}";
-
 }
 
 /// <summary>What <see cref="SocketEditorViewModel.ApplyGemPick"/> did to a slot.</summary>

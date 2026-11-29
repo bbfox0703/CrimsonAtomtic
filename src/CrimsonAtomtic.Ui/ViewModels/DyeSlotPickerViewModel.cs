@@ -11,7 +11,20 @@ namespace CrimsonAtomtic.Ui.ViewModels;
 /// material name from <c>partprefabdyeslotinfo</c> for orientation
 /// ("slot 0 = cloth", "slot 4 = leather", etc.).
 /// </summary>
-public sealed record DyeSlotPickerOption(int SlotIndex, string DisplayLabel);
+public sealed record DyeSlotPickerOption(int SlotIndex, string DisplayLabel)
+{
+    /// <summary>
+    /// The option for <paramref name="itemKey"/>'s dye slot
+    /// <paramref name="slotNo"/>, labelled with its default material
+    /// ("Slot 4 (leather)"), or "Slot N" when the material is unnamed.
+    /// </summary>
+    public static DyeSlotPickerOption For(uint itemKey, int slotNo, LocalizationProvider localization)
+    {
+        var slot = UiText.Format("DyeSlotPickerSlotLabel", "Slot {0}", slotNo);
+        var material = localization.DescribeDyeSlot(itemKey, slotNo);
+        return new DyeSlotPickerOption(slotNo, string.IsNullOrEmpty(material) ? slot : $"{slot} ({material})");
+    }
+}
 
 /// <summary>
 /// VM for the small modal that opens after the user clicks "+ Add"
@@ -33,7 +46,7 @@ public sealed partial class DyeSlotPickerViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(localization);
         ItemDisplayLabel = itemDisplayLabel;
         ItemKey = itemKey;
-        Options = BuildOptions(itemKey, dyeSlotNumbers, localization);
+        Options = new(dyeSlotNumbers.Select(n => DyeSlotPickerOption.For(itemKey, n, localization)));
         SelectedOption = Options.Count > 0 ? Options[0] : null;
     }
 
@@ -45,24 +58,4 @@ public sealed partial class DyeSlotPickerViewModel : ObservableObject
     private DyeSlotPickerOption? _selectedOption;
 
     public bool HasOptions => Options.Count > 0;
-
-    /// <summary>
-    /// Build the slot-option list: one entry per dye slot number, labelled
-    /// with its default material ("Slot 4 (leather)"), or "Slot N" when the
-    /// material is unnamed.
-    /// </summary>
-    private static ObservableCollection<DyeSlotPickerOption> BuildOptions(
-        uint itemKey, IReadOnlyList<int> dyeSlotNumbers, LocalizationProvider localization)
-    {
-        var options = new ObservableCollection<DyeSlotPickerOption>();
-        foreach (var n in dyeSlotNumbers)
-        {
-            var material = localization.DescribeDyeSlot(itemKey, n);
-            var label = string.IsNullOrEmpty(material)
-                ? string.Format(CultureInfo.InvariantCulture, "Slot {0}", n)
-                : string.Format(CultureInfo.InvariantCulture, "Slot {0} ({1})", n, material);
-            options.Add(new DyeSlotPickerOption(n, label));
-        }
-        return options;
-    }
 }

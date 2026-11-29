@@ -180,7 +180,7 @@ public sealed partial class DyeEditorViewModel : ObservableObject
                 }
                 detailsCache[rec.BlockIndex] = top;
             }
-            var item = DescendToItem(top, rec);
+            var item = SaveFieldValues.DescendToItem(top, rec);
             if (item is null) continue;
             TryAddRow(
                 results, localization, (int)rec.BlockIndex,
@@ -215,33 +215,6 @@ public sealed partial class DyeEditorViewModel : ObservableObject
         ContainerKind.MercenaryEquip => true,
         _ => false,
     };
-
-    private static BlockDetails? DescendToItem(BlockDetails top, ItemRecord rec)
-    {
-        if (rec.PathLen != 2) return null;
-        var step0Field = top.Fields.FirstOrDefault(
-            f => f.FieldIndex == rec.PathStep0Field);
-        if (step0Field?.Elements is not { } step0Elements
-            || rec.PathStep0Element >= step0Elements.Count)
-        {
-            return null;
-        }
-        var step1Host = step0Elements[(int)rec.PathStep0Element];
-        var step1Field = step1Host.Fields.FirstOrDefault(
-            f => f.FieldIndex == rec.PathStep1Field);
-        if (step1Field is null) return null;
-        if (step1Field.Child is { } locatorChild
-            && step1Field.Elements is not { Count: > 0 })
-        {
-            return locatorChild;
-        }
-        if (step1Field.Elements is { } step1Elements
-            && rec.PathStep1Element < step1Elements.Count)
-        {
-            return step1Elements[(int)rec.PathStep1Element];
-        }
-        return null;
-    }
 
     private static void TryAddRow(
         List<DyeEditorItemRow> sink,
@@ -288,16 +261,7 @@ public sealed partial class DyeEditorViewModel : ObservableObject
             return;
         }
 
-        var nameEn = localization.LookupItemName(itemKey, LocalizationProvider.DefaultLanguage)
-                     ?? localization.ItemInfoStringKey(itemKey)
-                     ?? itemKey.ToString(CultureInfo.InvariantCulture);
-        var secondaryLang = localization.SecondaryLanguage;
-        string? nameSecondary = secondaryLang is null
-            ? null
-            : localization.LookupItemName(itemKey, secondaryLang);
-        var nameDisplay = string.IsNullOrEmpty(nameSecondary)
-            ? nameEn
-            : $"{nameEn} / {nameSecondary}";
+        var names = localization.ItemNames(itemKey);
 
         sink.Add(new DyeEditorItemRow(
             blockIndex: blockIndex,
@@ -310,9 +274,9 @@ public sealed partial class DyeEditorViewModel : ObservableObject
             gamedataSlotCount: gamedataSlotCount,
             bagLabel: bagLabel,
             itemKey: itemKey,
-            itemNameEnglish: nameEn,
-            itemNameSecondary: nameSecondary,
-            itemNameDisplay: nameDisplay,
+            itemNameEnglish: names.English,
+            itemNameSecondary: names.Secondary,
+            itemNameDisplay: LocalizationProvider.FormatPair(names),
             canAddDye: !isDyed));
     }
 

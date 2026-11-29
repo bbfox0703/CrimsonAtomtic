@@ -257,7 +257,7 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
                         soldAt = ta;
                     }
                 }
-                var (nameEn, nameSec) = ResolveItemNames(itemKey);
+                var (nameEn, nameSec) = _localization.ItemNames(itemKey);
                 var row = new VendorBuybackRow(
                     parent: this,
                     blockIndex: blockIdx,
@@ -284,18 +284,6 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
         return string.IsNullOrEmpty(name)
             ? $"Store {storeKey}"
             : name;
-    }
-
-    private (string English, string? Secondary) ResolveItemNames(uint itemKey)
-    {
-        var en = _localization.LookupItemName(itemKey, LocalizationProvider.DefaultLanguage)
-                 ?? _localization.ItemInfoStringKey(itemKey)
-                 ?? itemKey.ToString(CultureInfo.InvariantCulture);
-        var secondaryLang = _localization.SecondaryLanguage;
-        string? sec = string.IsNullOrEmpty(secondaryLang)
-            ? null
-            : _localization.LookupItemName(itemKey, secondaryLang);
-        return (en, sec);
     }
 
     private void ApplyFilter()
