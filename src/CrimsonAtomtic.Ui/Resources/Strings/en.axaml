@@ -383,7 +383,6 @@
   <!-- Add-Item status messages. -->
   <sys:String x:Key="AddItemStatusOpenBag">Open a bag first (drill into _inventorylist[N]._itemList).</sys:String>
   <sys:String x:Key="AddItemStatusWrongList">This list holds {0}, not ItemSaveData. Add unsupported here.</sys:String>
-  <sys:String x:Key="AddItemStatusMissingFields">Source element missing one of _itemKey / _stackCount / _slotNo / _itemNo — bag layout incompatible with the clone-and-patch strategy.</sys:String>
   <sys:String x:Key="AddItemStatusProgress">Adding item {0} (template: {1})…</sys:String>
   <sys:String x:Key="AddItemStatusSuccess">Added item {0} from {1} (qty {2}, slot {3}, itemNo {4}).</sys:String>
   <sys:String x:Key="AddItemStatusFailed">Add failed: {0}</sys:String>
@@ -1017,6 +1016,8 @@
   <sys:String x:Key="MakeAbsentTitle">Make this field absent?</sys:String>
   <sys:String x:Key="MakeAbsentBody" xml:space="preserve">Removes {0} from the save; the game then reads its default. Some fields must be present for the game to load the save (an item's key, for example).&#10;&#10;Make it absent?</sys:String>
   <sys:String x:Key="AddItemNewMarkFailed">(The item is added, but its "new" mark could not be set: {0}.)</sys:String>
+  <sys:String x:Key="ItemCloneMissingField">The item to copy has no {0}, so a new item cannot be made from it.</sys:String>
+  <sys:String x:Key="ItemCloneNoSlot">The container has no free slot number left.</sys:String>
   <sys:String x:Key="AddItemNoKnowledgeList">The save has no knowledge list, so the item's knowledge could not be learned.</sys:String>
   <sys:String x:Key="BulkMarkFailedWhole">Bulk Mark stopped at challenge {0}: {3}. The {1} of {2} challenge(s) before it are complete; nothing of challenge {0} was written.</sys:String>
   <sys:String x:Key="BuybackSnapshotStale">The save was changed in another window since this list was built, so a row may point at a different entry now. Close and reopen Vendor Buyback before removing.</sys:String>

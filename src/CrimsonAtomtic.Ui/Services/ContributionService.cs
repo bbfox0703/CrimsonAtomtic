@@ -183,52 +183,18 @@ public sealed class ContributionService(ISaveLoader loader, LocalizationProvider
                 + "container, to copy. Earn any contribution in-game once, then retry.",
                 Name(itemKey));
         }
-        var (_, maxItemNo) = ScanMaxes(inv, null);
-        var (maxSlot, _) = ScanMaxes(inv, t.ContainerElement);
         var listPath = new[] { new PathStep((uint)t.ContainerListField, (uint)t.ContainerIndex) };
-        var clonePath = new[]
-        {
-            new PathStep((uint)t.ContainerListField, (uint)t.ContainerIndex),
-            new PathStep((uint)t.ItemListField, 0),
-        };
-        var item = t.ContainerElement.Fields.First(f => f.FieldIndex == t.ItemListField).Elements![t.ItemIndex];
-        List<ScalarBatchOp> ops;
+        var items = t.ContainerElement.Fields.First(f => f.FieldIndex == t.ItemListField).Elements!;
         try
         {
-            ops =
-            [
-                new(blockIndex, clonePath, t.Fields.ItemKeyIndex, SaveFieldValues.EncodeLike(item, t.Fields.ItemKeyIndex, itemKey)),
-                new(blockIndex, clonePath, t.Fields.StackIndex, SaveFieldValues.EncodeLike(item, t.Fields.StackIndex, amount)),
-                new(blockIndex, clonePath, t.Fields.SlotIndex,
-                    SaveFieldValues.EncodeLike(item, t.Fields.SlotIndex, Math.Min(maxSlot + 1, ushort.MaxValue))),
-                new(blockIndex, clonePath, t.Fields.ItemNoIndex, SaveFieldValues.EncodeLike(item, t.Fields.ItemNoIndex, maxItemNo + 1)),
-            ];
-            if (t.Fields.TransferredIndex >= 0 && item.Fields[t.Fields.TransferredIndex].Present)
-            {
-                ops.Add(new ScalarBatchOp(blockIndex, clonePath, t.Fields.TransferredIndex,
-                    SaveFieldValues.EncodeLike(item, t.Fields.TransferredIndex, TransferredItemKey(itemKey))));
-            }
+            new ItemClone(inv, blockIndex, listPath, t.ItemListField, items, t.ItemIndex, itemKey, amount).Write(loader);
         }
         catch (InvalidOperationException ex)
         {
             return ex.Message;
         }
-        // One batch: a failed patch rolls the clone back, so no copy of the
-        // template (same _itemNo) is left behind.
-        loader.RunDeferred(() =>
-        {
-            loader.ListCloneElement(blockIndex, listPath, t.ItemListField, t.ItemIndex, destinationIndex: 0);
-            loader.SetScalarFieldsBatch(ops);
-        });
         return null;
     }
-
-    /// <summary>
-    /// The engine's cross-check handle:
-    /// <c>((itemKey &amp; 0xFFFF) &lt;&lt; 16) | 0x0101</c> (see
-    /// <c>MainWindowViewModel.AddItemToCurrentListAsync</c> for the derivation).
-    /// </summary>
-    internal static uint TransferredItemKey(uint itemKey) => ((itemKey & 0xFFFFu) << 16) | 0x0101u;
 
     private sealed record Template(
         int ContainerListField, int ContainerIndex, BlockDetails ContainerElement,
@@ -262,21 +228,6 @@ public sealed class ContributionService(ISaveLoader loader, LocalizationProvider
 
     private static BlockDetails ContainerAt(BlockDetails inv, PathStep step) =>
         inv.Fields.First(f => f.FieldIndex == (int)step.FieldIndex).Elements![(int)step.ElementIndex];
-
-    /// <summary>Max <c>_slotNo</c> within <paramref name="container"/> (or none) and max <c>_itemNo</c> across the whole block.</summary>
-    private static (ulong MaxSlot, ulong MaxItemNo) ScanMaxes(BlockDetails inv, BlockDetails? container)
-    {
-        ulong maxSlot = 0, maxItemNo = 0;
-        ForEachItem(inv, (_, path, item, fields) =>
-        {
-            maxItemNo = Math.Max(maxItemNo, fields.ItemNo ?? 0);
-            if (container is not null && ReferenceEquals(ContainerAt(inv, path[0]), container))
-            {
-                maxSlot = Math.Max(maxSlot, fields.Slot ?? 0);
-            }
-        });
-        return (maxSlot, maxItemNo);
-    }
 
     private readonly record struct ItemFields(
         uint? ItemKey, ulong? Stack, ulong? Slot, ulong? ItemNo,

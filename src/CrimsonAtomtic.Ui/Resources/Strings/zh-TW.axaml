@@ -390,7 +390,6 @@
   <!-- 新增道具狀態訊息。 -->
   <sys:String x:Key="AddItemStatusOpenBag">請先開啟背包 (展開進 _inventorylist[N]._itemList)。</sys:String>
   <sys:String x:Key="AddItemStatusWrongList">此清單存放的是 {0}，並非 ItemSaveData。不支援在此新增。</sys:String>
-  <sys:String x:Key="AddItemStatusMissingFields">來源元素缺少 _itemKey / _stackCount / _slotNo / _itemNo 其中之一 — 背包結構與複製貼補策略不相容。</sys:String>
   <sys:String x:Key="AddItemStatusProgress">正在新增道具 {0} (範本: {1})…</sys:String>
   <sys:String x:Key="AddItemStatusSuccess">已從「{1}」新增道具 {0} (數量 {2}、欄位 {3}、itemNo {4})。</sys:String>
   <sys:String x:Key="AddItemStatusFailed">新增失敗: {0}</sys:String>
@@ -1019,6 +1018,8 @@
   <sys:String x:Key="MakeAbsentTitle">要把這個欄位改成 absent 嗎？</sys:String>
   <sys:String x:Key="MakeAbsentBody" xml:space="preserve">這會從存檔移除 {0}，遊戲改讀預設值。有些欄位必須是 present，遊戲才能載入存檔（例如物品的鍵值）。&#10;&#10;要改成 absent 嗎？</sys:String>
   <sys:String x:Key="AddItemNewMarkFailed">（物品已加入，但無法設定「新」標記：{0}）</sys:String>
+  <sys:String x:Key="ItemCloneMissingField">要複製的物品沒有 {0}，無法以它建立新物品。</sys:String>
+  <sys:String x:Key="ItemCloneNoSlot">這個容器已經沒有可用的格位編號。</sys:String>
   <sys:String x:Key="AddItemNoKnowledgeList">存檔沒有知識清單，無法學習該物品的知識。</sys:String>
   <sys:String x:Key="BulkMarkFailedWhole">批次標記在挑戰 {0} 停止：{3}。在它之前的 {2} 項中已完成 {1} 項；挑戰 {0} 沒有寫入任何內容。</sys:String>
   <sys:String x:Key="BuybackSnapshotStale">這份清單建立後，存檔已在其他視窗被修改，某一列可能已指向別的項目。移除前請關閉並重新開啟「商人買回」。</sys:String>

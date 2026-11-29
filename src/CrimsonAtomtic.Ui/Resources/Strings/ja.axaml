@@ -390,7 +390,6 @@
   <!-- アイテム追加ステータス。 -->
   <sys:String x:Key="AddItemStatusOpenBag">先にバッグを開いてください (_inventorylist[N]._itemList へ展開)。</sys:String>
   <sys:String x:Key="AddItemStatusWrongList">このリストは {0} を保持しており、ItemSaveData ではありません。ここへの追加は未対応です。</sys:String>
-  <sys:String x:Key="AddItemStatusMissingFields">コピー元の要素に _itemKey / _stackCount / _slotNo / _itemNo のいずれかがありません — バッグ構造がクローン＆パッチ方式に対応していません。</sys:String>
   <sys:String x:Key="AddItemStatusProgress">アイテム {0} を追加中 (テンプレート: {1})…</sys:String>
   <sys:String x:Key="AddItemStatusSuccess">{1} からアイテム {0} を追加しました (数量 {2}、スロット {3}、itemNo {4})。</sys:String>
   <sys:String x:Key="AddItemStatusFailed">追加に失敗しました: {0}</sys:String>
@@ -1020,6 +1019,8 @@
   <sys:String x:Key="MakeAbsentTitle">このフィールドを absent にしますか？</sys:String>
   <sys:String x:Key="MakeAbsentBody" xml:space="preserve">セーブから {0} を取り除き、ゲームは既定値を読み込みます。フィールドによっては present でないとセーブを読み込めません（アイテムのキーなど）。&#10;&#10;absent にしますか？</sys:String>
   <sys:String x:Key="AddItemNewMarkFailed">（アイテムは追加されましたが、「新着」マークを設定できませんでした：{0}）</sys:String>
+  <sys:String x:Key="ItemCloneMissingField">コピー元のアイテムに {0} がないため、新しいアイテムを作成できません。</sys:String>
+  <sys:String x:Key="ItemCloneNoSlot">このコンテナーには空きスロット番号が残っていません。</sys:String>
   <sys:String x:Key="AddItemNoKnowledgeList">セーブに知識リストがないため、アイテムの知識を習得できませんでした。</sys:String>
   <sys:String x:Key="BulkMarkFailedWhole">一括マークはチャレンジ {0} で停止しました：{3}。それより前の {2} 件中 {1} 件は完了済みで、チャレンジ {0} には何も書き込まれていません。</sys:String>
   <sys:String x:Key="BuybackSnapshotStale">この一覧の作成後に別のウィンドウでセーブが変更されたため、行が別の項目を指している可能性があります。削除する前に「買い戻し」を開き直してください。</sys:String>

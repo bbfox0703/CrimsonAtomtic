@@ -122,24 +122,9 @@ public sealed partial class MainWindowViewModel
     /// presence mask + field shape from the engine.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// Requires the user to be navigated into an <c>object_list</c>
-    /// frame whose first element is class <c>ItemSaveData</c> (an
-    /// <c>_itemList</c> inside an <c>InventoryElementSaveData</c>).
-    /// Empty bags fall back to <c>MakeEmptyElementBytes</c> +
-    /// <c>ListInsertElement</c> with the first element's class index
-    /// inferred from the schema — but no live save has an empty
-    /// inventory bag, so that path is untested in practice.
-    /// </para>
-    /// <para>
-    /// The clone is byte-identical to the source; we patch
-    /// <c>_itemKey</c> to the picker-selected value. <c>_stackCount</c>
-    /// is left at the source's value (typically 1 for cloned-from-stack-
-    /// of-1 sources); the user can adjust via the field-edit panel or
-    /// the existing Set-to-max button. <c>_slotNo</c> is also kept
-    /// from the clone source — the game may renumber slots on its
-    /// next save tick.
-    /// </para>
+    /// The user must be inside an <c>ItemSaveData</c> list with at least one
+    /// item to copy; <see cref="ItemClone"/> gives the copy its identity. The
+    /// stack starts at 1, which no item's maximum is below.
     /// </remarks>
     public async Task AddItemToCurrentListAsync(uint itemKey)
     {
@@ -201,133 +186,17 @@ public sealed partial class MainWindowViewModel
                 }
             }
         }
-        // Resolve field indices on the chosen source element. Schema
-        // indices are stable per class so the same indices apply to
-        // every element in the list (including the clone).
-        if (!TryFindItemSaveDataFieldIndices(
-                sourceElement,
-                out var idxItemKey,
-                out var idxStackCount,
-                out var idxSlotNo,
-                out var idxItemNo))
-        {
-            BulkOpStatus = UiText.Find("AddItemStatusMissingFields")
-                ?? "Source element missing one of "
-                   + "_itemKey / _stackCount / _slotNo / _itemNo — bag layout "
-                   + "incompatible with the clone-and-patch strategy.";
-            return;
-        }
-        // _transferredItemKey is an engine-internal handle whose high
-        // 16 bits encode the item's identity (verified empirically:
-        // beer's transferredItemKey = 0x55F7_xxxx where 0x55F7 = 22007).
-        // Cloning Water and patching only _itemKey leaves the
-        // transferred value pointing at Water — the game's cross-check
-        // on load fails and the save crashes. Find the field so we can
-        // apply a delta patch alongside the four standard ones.
-        var idxTransferred = -1;
-        for (var i = 0; i < sourceElement.Fields.Count; i++)
-        {
-            var f = sourceElement.Fields[i];
-            if (f.Name == SaveSchemaNames.TransferredItemKey && f.Present && SaveFieldValues.TryParseUInt(f.Value, out _))
-            {
-                idxTransferred = i;
-            }
-        }
-        // _isNewMark: bool flag the engine sets on freshly-spawned
-        // items. Some items have it absent (currency, equipment with
-        // a "received from quest" provenance). For a brand-new item,
-        // present + true is the safe shape — matches what slot101's
-        // engine-created beer looks like.
-        var idxIsNewMark = -1;
-        for (var i = 0; i < sourceElement.Fields.Count; i++)
-        {
-            if (sourceElement.Fields[i].Name == SaveSchemaNames.IsNewMark)
-            {
-                idxIsNewMark = i;
-                break;
-            }
-        }
-
-        // Compute fresh values that won't collide with anything else in
-        // the list. Cloning blindly inherits the source's _slotNo /
-        // _itemNo / _stackCount, which crashes the game on load:
-        //   - duplicate _slotNo (two items at the same UI grid cell)
-        //   - duplicate _itemNo (game uses this as a persistent ID)
-        //   - _stackCount > the new item's max_stack
-        var (existingMaxSlot, existingMaxItemNo) =
-            ScanItemListMaxes(parent.Elements);
-        var newSlotNo = (ushort)Math.Min(existingMaxSlot + 1, ushort.MaxValue);
-        // _itemNo is unique across the whole block, not just this list.
-        ulong blockMaxItemNo = existingMaxItemNo;
-        try
-        {
-            blockMaxItemNo = Math.Max(blockMaxItemNo, MaxItemNoIn(loader.LoadBlockDetails(_loadedPath, topBlock.Index)));
-        }
-        catch (CrimsonSaveException)
-        {
-            // Keep the list's max; the block read failing is reported by the add itself.
-        }
-        var newItemNo = blockMaxItemNo + 1;
-        // _stackCount defaults to 1 — guaranteed-safe across every
-        // iteminfo entry. The user can bump it via the edit panel's
-        // Set-to-max button or by typing a new value; those paths
-        // already validate against iteminfo's max_stack.
         const ulong newStackCount = 1UL;
-
         BulkOpStatus = string.Format(
             System.Globalization.CultureInfo.CurrentCulture,
             UiText.Find("AddItemStatusProgress") ?? "Adding item {0} (template: {1})…",
             itemKey, cloneSourceLabel);
         var blockIdx = topBlock.Index;
-        var listPath = parent.PathToList is PathStep[] a ? a : parent.PathToList.ToArray();
+        var listPath = parent.PathToList.ToArray();
         var listFieldIdx = (int)parent.ListFieldIndex;
-        // Insert at index 0; the game's UI re-sorts on next save tick
-        // by _slotNo anyway, so the array position doesn't matter for
-        // correctness.
-        const int dstIdx = 0;
-        // When the source isn't [0], cloning to dst=0 shifts the source
-        // down by one (its old index becomes sourceIndex+1). We still
-        // patch at clonePath=ExtendPath(listPath, [listFieldIdx, dstIdx])
-        // since that's where the clone now lives.
-        var clonePath = ExtendPath(listPath, new PathStep((uint)listFieldIdx, (uint)dstIdx));
-
-        // Pre-compute LE byte buffers for the batched patch: one FFI call
-        // for every identity scalar, inside the same deferred batch as the
-        // clone (see CloneAndPatchItem), so a failure rolls back both.
-        List<ScalarBatchOp> batchOps;
-        try
-        {
-            batchOps =
-            [
-                new(blockIdx, clonePath, idxItemKey,    SaveFieldValues.EncodeLike(sourceElement, idxItemKey, itemKey)),
-                new(blockIdx, clonePath, idxStackCount, SaveFieldValues.EncodeLike(sourceElement, idxStackCount, newStackCount)),
-                new(blockIdx, clonePath, idxSlotNo,     SaveFieldValues.EncodeLike(sourceElement, idxSlotNo, newSlotNo)),
-                new(blockIdx, clonePath, idxItemNo,     SaveFieldValues.EncodeLike(sourceElement, idxItemNo, newItemNo)),
-            ];
-            if (idxTransferred >= 0)
-            {
-                batchOps.Add(new ScalarBatchOp(blockIdx, clonePath, idxTransferred,
-                    SaveFieldValues.EncodeLike(sourceElement, idxTransferred, ContributionService.TransferredItemKey(itemKey))));
-            }
-        }
-        catch (InvalidOperationException ex)
-        {
-            BulkOpStatus = string.Format(System.Globalization.CultureInfo.CurrentCulture,
-                UiText.Find("AddItemStatusFailed") ?? "Add failed: {0}", ex.Message);
-            return;
-        }
-        // _transferredItemKey is the engine's cross-check handle,
-        // ((itemKey & 0xFFFF) << 16) | 0x0101 for every item observed;
-        // left at the template's value the game rejects the save.
-        // Mark the new item as "fresh" so the in-game inventory UI shows
-        // the (NEW) indicator. When the source had _isNewMark present,
-        // we just overwrite the byte; when it was absent, the simpler
-        // path is the standalone SetScalarFieldPresent call below.
-        var markIsNewMarkPresent = idxIsNewMark >= 0 && !sourceElement.Fields[idxIsNewMark].Present;
-
-        var (error, markWarning) = await Task.Run(() =>
-            CloneAndPatchItem(blockIdx, listPath, listFieldIdx, sourceIndex, dstIdx, clonePath, batchOps,
-                idxIsNewMark, newMarkWasAbsent: markIsNewMarkPresent));
+        var (clone, error, markWarning) = await WriteItemCloneAsync(() => new ItemClone(
+            loader.LoadBlockDetails(_loadedPath, blockIdx), blockIdx, listPath, listFieldIdx,
+            parent.Elements, sourceIndex, itemKey, newStackCount));
 
         try
         {
@@ -340,7 +209,7 @@ public sealed partial class MainWindowViewModel
             // Stale view is better than a crash.
         }
 
-        if (error is null)
+        if (clone is not null)
         {
             IsDirty = true;
             var addedName = localization.LookupItemName(itemKey, LocalizationProvider.DefaultLanguage)
@@ -355,25 +224,45 @@ public sealed partial class MainWindowViewModel
                 System.Globalization.CultureInfo.CurrentCulture,
                 UiText.Find("AddItemStatusSuccess")
                     ?? "Added item {0} from {1} (qty {2}, slot {3}, itemNo {4}).",
-                itemKey, cloneSourceLabel, newStackCount, newSlotNo, newItemNo) + learnedNote + markWarning;
+                itemKey, cloneSourceLabel, newStackCount, clone.SlotNo, clone.ItemNo) + learnedNote + markWarning;
         }
         else
         {
             BulkOpStatus = string.Format(
                 System.Globalization.CultureInfo.CurrentCulture,
                 UiText.Find("AddItemStatusFailed") ?? "Add failed: {0}",
-                error.Message);
+                error);
         }
     }
+
+    /// <summary>
+    /// Plan and write a clone off the UI thread. The clone, with a note when
+    /// only its "new" mark failed, or null and what went wrong.
+    /// </summary>
+    private async Task<(ItemClone? Clone, string? Error, string MarkWarning)> WriteItemCloneAsync(Func<ItemClone> plan) =>
+        await Task.Run<(ItemClone?, string?, string)>(() =>
+        {
+            try
+            {
+                var clone = plan();
+                clone.Write(loader);
+                return (clone, null, clone.MarkNew(loader));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return (null, ex.Message, string.Empty);
+            }
+            catch (CrimsonSaveException ex)
+            {
+                return (null, $"{ex.Message} (code {ex.ErrorCode})", string.Empty);
+            }
+        });
 
     /// <summary>
     /// Grant one item into a specific inventory container addressed by its
     /// <c>_inventoryKey</c> (e.g. 5 = Quest Artifacts), independent of the
     /// current navigation. Clones an existing <c>ItemSaveData</c> template
-    /// in that container's <c>_itemList</c> and patches it to a fresh,
-    /// collision-free entry — the same recipe as
-    /// <see cref="AddItemToCurrentListAsync"/> (incl. the
-    /// <c>_transferredItemKey</c> engine cross-check) but container-targeted.
+    /// in that container's <c>_itemList</c> (see <see cref="ItemClone"/>).
     /// Used by the Mount-Unlock dialog to drop a Sigil of Solidarity into
     /// Quest Artifacts. Returns <c>(ok, message)</c>; sets
     /// <see cref="IsDirty"/> + logs on success.
@@ -437,70 +326,10 @@ public sealed partial class MainWindowViewModel
                 + "(empty container). Pick up any item into it in-game first, then retry.");
         }
 
-        // Resolve field indices off the template (item[0]) — schema is
-        // uniform across the list, so the same indices apply to the clone.
-        var template = items[0];
-        if (!TryFindItemSaveDataFieldIndices(template, out var idxItemKey, out var idxStackCount,
-                out var idxSlotNo, out var idxItemNo))
-        {
-            return (false, "Container's item template is missing "
-                + "_itemKey / _stackCount / _slotNo / _itemNo.");
-        }
-        var idxTransferred = -1;
-        var idxIsNewMark = -1;
-        for (var i = 0; i < template.Fields.Count; i++)
-        {
-            var n = template.Fields[i].Name;
-            if (n == SaveSchemaNames.TransferredItemKey) idxTransferred = i;
-            else if (n == SaveSchemaNames.IsNewMark) idxIsNewMark = i;
-        }
-        var sourceIsNewMarkPresent = idxIsNewMark >= 0 && template.Fields[idxIsNewMark].Present;
-
-        var (maxSlot, maxItemNo) = ScanItemListMaxes(items);
-        var newSlotNo = (ushort)Math.Min(maxSlot + 1, ushort.MaxValue);
-        // _itemNo is unique across the whole inventory block.
-        var newItemNo = Math.Max(maxItemNo, MaxItemNoIn(invDetails)) + 1;
-        const ulong newStackCount = 1UL;
-
         var blockIdx = invBlock.Index;
-        var itemListFieldIdx = itemListField.FieldIndex;
-        // Path to the container element that owns _itemList.
-        var listPath = new[]
-        {
-            new PathStep((uint)invListField.FieldIndex, (uint)containerIdx),
-        };
-        const int dstIdx = 0;
-        // Where the clone lands once inserted at index 0.
-        var clonePath = new[]
-        {
-            new PathStep((uint)invListField.FieldIndex, (uint)containerIdx),
-            new PathStep((uint)itemListFieldIdx, (uint)dstIdx),
-        };
-
-        List<ScalarBatchOp> batchOps;
-        try
-        {
-            batchOps =
-            [
-                new(blockIdx, clonePath, idxItemKey,    SaveFieldValues.EncodeLike(template, idxItemKey, itemKey)),
-                new(blockIdx, clonePath, idxStackCount, SaveFieldValues.EncodeLike(template, idxStackCount, newStackCount)),
-                new(blockIdx, clonePath, idxSlotNo,     SaveFieldValues.EncodeLike(template, idxSlotNo, newSlotNo)),
-                new(blockIdx, clonePath, idxItemNo,     SaveFieldValues.EncodeLike(template, idxItemNo, newItemNo)),
-            ];
-            if (idxTransferred >= 0 && template.Fields[idxTransferred].Present)
-            {
-                batchOps.Add(new ScalarBatchOp(blockIdx, clonePath, idxTransferred,
-                    SaveFieldValues.EncodeLike(template, idxTransferred, ContributionService.TransferredItemKey(itemKey))));
-            }
-        }
-        catch (InvalidOperationException ex)
-        {
-            return (false, ex.Message);
-        }
-
-        var (error, markWarning) = await Task.Run(() =>
-            CloneAndPatchItem(blockIdx, listPath, itemListFieldIdx, sourceIndex: 0, dstIdx, clonePath, batchOps,
-                idxIsNewMark, newMarkWasAbsent: !sourceIsNewMarkPresent));
+        var listPath = new[] { new PathStep((uint)invListField.FieldIndex, (uint)containerIdx) };
+        var (clone, error, markWarning) = await WriteItemCloneAsync(() => new ItemClone(
+            invDetails, blockIdx, listPath, itemListField.FieldIndex, items, source: 0, itemKey, count: 1));
 
         // Refresh the navigation view if it's currently showing this block.
         try
@@ -514,9 +343,9 @@ public sealed partial class MainWindowViewModel
             // Stale view is better than a crash.
         }
 
-        if (error is not null)
+        if (clone is null)
         {
-            return (false, $"Grant failed: {error.Message} (code {error.ErrorCode}).");
+            return (false, $"Grant failed: {error}.");
         }
         IsDirty = true;
         var name = localization.LookupItemName(itemKey, LocalizationProvider.DefaultLanguage)
@@ -528,7 +357,7 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(WindowTitle));
         var learnedNote = await LearnItemKnowledgeAsync(itemKey);
         return (true,
-            UiText.Format("MountGrantDone", "Granted {0} (slot {1}, itemNo {2}).", name, newSlotNo, newItemNo)
+            UiText.Format("MountGrantDone", "Granted {0} (slot {1}, itemNo {2}).", name, clone.SlotNo, clone.ItemNo)
             + learnedNote + markWarning);
     }
 
@@ -563,147 +392,5 @@ public sealed partial class MainWindowViewModel
         var knowledge = localization.ResolveByFieldTypeName("KnowledgeKey", summary.KnowledgeInfo)
                         ?? summary.KnowledgeInfo.ToString(System.Globalization.CultureInfo.InvariantCulture);
         return " " + UiText.Format("AddItemLearnedKnowledge", "Also learned its knowledge: {0}.", knowledge);
-    }
-
-    /// <summary>
-    /// Locate field indices of <c>_itemKey</c>, <c>_stackCount</c>,
-    /// <c>_slotNo</c>, and <c>_itemNo</c> on an <c>ItemSaveData</c>
-    /// element. All four must be present in the source's field list
-    /// (their presence bits don't have to be set — the field indices
-    /// are schema-stable). Returns <c>false</c> if any is missing.
-    /// </summary>
-    private static bool TryFindItemSaveDataFieldIndices(
-        BlockDetails source,
-        out int itemKey,
-        out int stackCount,
-        out int slotNo,
-        out int itemNo)
-    {
-        itemKey = -1;
-        stackCount = -1;
-        slotNo = -1;
-        itemNo = -1;
-        for (var i = 0; i < source.Fields.Count; i++)
-        {
-            var f = source.Fields[i];
-            switch (f.Name)
-            {
-                case SaveSchemaNames.ItemKey:    itemKey    = i; break;
-                case SaveSchemaNames.StackCount: stackCount = i; break;
-                case SaveSchemaNames.SlotNo:     slotNo     = i; break;
-                case SaveSchemaNames.ItemNo:     itemNo     = i; break;
-            }
-        }
-        return itemKey >= 0 && stackCount >= 0 && slotNo >= 0 && itemNo >= 0;
-    }
-
-    /// <summary>
-    /// Clone the template item at <paramref name="sourceIndex"/> to
-    /// <paramref name="dstIdx"/> and patch its identity fields, as one
-    /// deferred batch: a failure rolls the clone back too, so no duplicate
-    /// of the template (same <c>_itemNo</c>, which the game rejects) is
-    /// left behind. The "new item" mark is set after the commit, and its
-    /// failure is only a warning. Returns the error, if any, and the warning
-    /// text to append to the status.
-    /// </summary>
-    private (CrimsonSaveException? Error, string Warning) CloneAndPatchItem(
-        int blockIdx, PathStep[] listPath, int listFieldIdx, int sourceIndex, int dstIdx,
-        PathStep[] clonePath, List<ScalarBatchOp> identityOps, int idxIsNewMark, bool newMarkWasAbsent)
-    {
-        try
-        {
-            loader.RunDeferred(() =>
-            {
-                loader.ListCloneElement(blockIdx, listPath, listFieldIdx, sourceIndex, dstIdx);
-                loader.SetScalarFieldsBatch(identityOps);
-            });
-        }
-        catch (CrimsonSaveException ex)
-        {
-            return (ex, string.Empty);
-        }
-        if (idxIsNewMark < 0)
-        {
-            return (null, string.Empty);
-        }
-        try
-        {
-            byte[] mark = [0x01];
-            if (newMarkWasAbsent)
-            {
-                loader.SetScalarFieldPresent(blockIdx, clonePath, idxIsNewMark, makePresent: true, mark);
-            }
-            else
-            {
-                loader.SetScalarField(blockIdx, clonePath, idxIsNewMark, mark);
-            }
-            return (null, string.Empty);
-        }
-        catch (CrimsonSaveException ex)
-        {
-            return (null, " " + UiText.Format("AddItemNewMarkFailed",
-                "(The item is added, but its \"new\" mark could not be set: {0}.)", ex.Message));
-        }
-    }
-
-    /// <summary>The largest <c>_itemNo</c> anywhere in <paramref name="block"/>, or 0.</summary>
-    private static ulong MaxItemNoIn(BlockDetails block)
-    {
-        ulong max = 0;
-        var stack = new Stack<BlockDetails>();
-        stack.Push(block);
-        while (stack.Count > 0)
-        {
-            var node = stack.Pop();
-            foreach (var f in node.Fields)
-            {
-                if (f.Name == SaveSchemaNames.ItemNo && f.Present && SaveFieldValues.TryParseUInt(f.Value, out var n))
-                {
-                    max = Math.Max(max, n);
-                }
-                if (f.Elements is { } els)
-                {
-                    foreach (var e in els)
-                    {
-                        stack.Push(e);
-                    }
-                }
-            }
-        }
-        return max;
-    }
-
-    /// <summary>
-    /// Walk every element in the parent list and return
-    /// <c>(maxSlotNo, maxItemNo)</c>, parsing each element's
-    /// pre-formatted scalar value strings. Used to pick collision-free
-    /// values for a newly-cloned element. Missing / unparseable
-    /// fields are treated as 0 — the worst case is a redundant +1 on
-    /// the already-existing maximum.
-    /// </summary>
-    private static (ulong MaxSlotNo, ulong MaxItemNo) ScanItemListMaxes(
-        IReadOnlyList<BlockDetails> elements)
-    {
-        ulong maxSlot = 0;
-        ulong maxItemNo = 0;
-        foreach (var el in elements)
-        {
-            foreach (var f in el.Fields)
-            {
-                if (!f.Present)
-                {
-                    continue;
-                }
-                if (f.Name == SaveSchemaNames.SlotNo && SaveFieldValues.TryParseUInt(f.Value, out var slot) && slot > maxSlot)
-                {
-                    maxSlot = slot;
-                }
-                else if (f.Name == SaveSchemaNames.ItemNo && SaveFieldValues.TryParseUInt(f.Value, out var itemNo) && itemNo > maxItemNo)
-                {
-                    maxItemNo = itemNo;
-                }
-            }
-        }
-        return (maxSlot, maxItemNo);
     }
 }
