@@ -51,7 +51,7 @@ public sealed partial class MainWindow
 
     private Task<bool> ConfirmAsync(string title, string message) => ConfirmDialog.ShowAsync(this, title, message);
 
-    private static string Describe(CrimsonSaveException ex) => $"{ex.Message} (code {ex.ErrorCode})";
+    private static string Describe(CrimsonSaveException ex) => ErrorText.Of(ex);
 
     /// <summary>
     /// When the dye list is stale (the save changed since it was scanned),
@@ -199,7 +199,7 @@ public sealed partial class MainWindow
             await ConfirmDialog.ShowAlertAsync(this,
                 UiText.Get("AbyssGatesLoadFailedTitle", "Could not load abyss gates"),
                 UiText.Format("AbyssGatesLoadFailedBody", "Failed to scan save: {0} (code {1})",
-                    ex.Message, ex.ErrorCode));
+                    ErrorText.Of(ex), ex.ErrorCode));
             return;
         }
         if (gates.Rows.Count == 0)
@@ -485,7 +485,7 @@ public sealed partial class MainWindow
                 UiText.Get("OpenSaveFailedTitle", "Could not open save"),
                 UiText.Format("OpenSaveFailedBody",
                     "Failed to load the save file: {0}. The file may be corrupt, locked by the running game, or from an unsupported version.",
-                    ex.Message));
+                    ErrorText.Of(ex)));
             return;
         }
         if (sockets is null)
@@ -502,12 +502,11 @@ public sealed partial class MainWindow
 
     private static void OpenGemPicker(SocketEditorWindow owner, SocketEditorViewModel sockets, SocketRow row)
     {
-        var gems = new ItemPickerViewModel(
-            sockets.Localization ?? throw new InvalidOperationException("localization not attached"),
-            SocketEditorViewModel.GemStringKeyPrefixes)
+        var localization = sockets.Localization ?? throw new InvalidOperationException("localization not attached");
+        var gems = new ItemPickerViewModel(localization, key => localization.IsGem(key) == true)
         {
-            ActionButtonLabel = "Pick",
-            ActionButtonTooltip = "Apply this gem to the selected socket.",
+            ActionButtonLabel = UiText.Get("GemPickerPick", "Pick"),
+            ActionButtonTooltip = UiText.Get("GemPickerPickTip", "Apply this gem to the selected socket."),
         };
         var picker = new ItemPickerWindow { DataContext = gems };
         gems.AddItemRequested += gemKey =>

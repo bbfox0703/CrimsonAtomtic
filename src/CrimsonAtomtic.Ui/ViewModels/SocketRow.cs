@@ -1,6 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using CrimsonAtomtic.Ui.Services;
+
 namespace CrimsonAtomtic.Ui.ViewModels;
 
 /// <summary>What <see cref="SocketEditorViewModel.ApplyGemPick"/> did to a slot.</summary>
@@ -305,9 +307,13 @@ public sealed partial class SocketRow : ObservableObject
             var open = SocketIndex < CurrentValidSocketCount;
             if (IsFilled)
             {
-                return open ? "Filled" : "Filled (slot was closed; bump on next edit)";
+                return open
+                    ? UiText.Get("SocketFilled", "Filled")
+                    : UiText.Get("SocketFilledClosed", "Filled (slot was closed; opens on the next edit)");
             }
-            return open ? "Open" : "Closed (will open on Fill)";
+            return open
+                ? UiText.Get("SocketOpen", "Open")
+                : UiText.Get("SocketClosed", "Closed (opens on Fill)");
         }
     }
 

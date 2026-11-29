@@ -216,7 +216,7 @@ public sealed class SaveBackupService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             TryDeleteDirectoryQuietly(destDir);
-            return BackupOutcome.Failed($"Backup write to {destDir} failed: {ex.Message}");
+            return BackupOutcome.Failed(UiText.Format("BackupWriteFailed", "The backup could not be written to {0}: {1}", destDir, ex.Message));
         }
     }
 

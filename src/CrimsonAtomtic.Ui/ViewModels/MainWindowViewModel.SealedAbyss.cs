@@ -241,7 +241,7 @@ public sealed partial class MainWindowViewModel
         if (lookup.Error is { } lookupErr)
         {
             BulkOpStatus = UiText.Format("MarkFailedReadFar",
-                "Mark failed (could not re-read FAR tracker): {0}", lookupErr.Message);
+                "Mark failed (could not re-read FAR tracker): {0}", ErrorText.Of(lookupErr));
             return;
         }
         if (lookup.FarKeyFieldIdx < 0)
@@ -276,7 +276,7 @@ public sealed partial class MainWindowViewModel
         {
             BulkOpStatus = UiText.Format("MarkFailedGeneric",
                 "Mark failed: {0}. Nothing was changed.",
-                error.Message);
+                ErrorText.Of(error));
         }
         NotifyMarkChallengeStateChanged();
     }
@@ -365,7 +365,7 @@ public sealed partial class MainWindowViewModel
             BulkOpStatus = UiText.Format("BulkMarkFailedWhole",
                 "Bulk Mark stopped at challenge {0}: {3}. The {1} of {2} challenge(s) before it are complete; "
                 + "nothing of challenge {0} was written.",
-                firstErrorKey, applied, contexts.Count, firstError.Message);
+                firstErrorKey, applied, contexts.Count, ErrorText.Of(firstError));
             // Even partial success counts as dirty so the user sees
             // the title-bar warning + can still Save what landed.
             if (applied > 0)

@@ -278,7 +278,7 @@ public sealed partial class SealedArtifactChallengeViewModel : ObservableObject
                 : UiText.Format("SaFailed",
                     "Failed at 0x{0} after {1}/{2}: {3}. Save state is partial — reload without writing to revert.",
                     errKey.ToString("X8", System.Globalization.CultureInfo.InvariantCulture),
-                    applied, picked.Count, err.Message);
+                    applied, picked.Count, ErrorText.Of(err));
 
             // Re-scan so completed (now state=5) challenges drop off the
             // list and a re-run can't double-apply; a failed run may have

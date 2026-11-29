@@ -174,7 +174,7 @@ public sealed partial class MainWindowViewModel
         }
         BulkOpStatus = firstError is null
             ? UiText.Format("FillDone", "Filled {0} stack(s).", applied)
-            : UiText.Format("FillFailed", "Failed after {0}/{1}: {2}", applied, candidates.Count, firstError.Message);
+            : UiText.Format("FillFailed", "Failed after {0}/{1}: {2}", applied, candidates.Count, ErrorText.Of(firstError));
     }
 
     /// <summary>
@@ -584,6 +584,6 @@ public sealed partial class MainWindowViewModel
               + (unreadable > 0
                   ? UiText.Format("ScanSkippedBlocks", " ({0} block(s) could not be read and were left out.)", unreadable)
                   : string.Empty)
-            : UiText.Format("FillFailed", "Failed after {0}/{1}: {2}", applied, allOps.Count, firstError.Message);
+            : UiText.Format("FillFailed", "Failed after {0}/{1}: {2}", applied, allOps.Count, ErrorText.Of(firstError));
     }
 }

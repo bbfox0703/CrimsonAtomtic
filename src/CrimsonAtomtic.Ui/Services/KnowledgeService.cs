@@ -70,7 +70,7 @@ internal sealed class KnowledgeService(ISaveLoader loader, string savePath, IRea
         catch (CrimsonSaveException ex)
         {
             error = UiText.Format("KnowledgeErrReadFail", "Could not read {0}: {1}",
-                KnowledgeSaveDataClass, ex.Message);
+                KnowledgeSaveDataClass, ErrorText.Of(ex));
             return null;
         }
         var listField = SaveFieldValues.Field(details, KnowledgeListFieldName);

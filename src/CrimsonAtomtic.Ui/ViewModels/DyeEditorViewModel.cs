@@ -75,15 +75,14 @@ public sealed partial class DyeEditorViewModel : ObservableObject
     {
         get
         {
-            if (IsLoading) return "Loading dyeable items…";
+            if (IsLoading) return UiText.Get("DyeLoading", "Loading dyeable items…");
             if (!_localization.HasDyeGamedata)
             {
-                return "Dye gamedata not loaded — no game install configured. "
-                    + "Material / color-group dropdowns will be unavailable.";
+                return UiText.Get("DyeNoGameData", "Dye game data not loaded: set the game install folder first.");
             }
-            if (TotalRows == 0) return "No dyeable items found in this save.";
-            if (string.IsNullOrEmpty(SearchText)) return $"{Items.Count:N0} item(s).";
-            return $"{Items.Count:N0} matches of {TotalRows:N0}.";
+            if (TotalRows == 0) return UiText.Get("DyeNone", "No dyeable items found in this save.");
+            if (string.IsNullOrEmpty(SearchText)) return UiText.Format("DyeCount", "{0:N0} item(s).", Items.Count);
+            return UiText.Format("ListMatches", "{0:N0} matches of {1:N0}.", Items.Count, TotalRows);
         }
     }
 
@@ -156,7 +155,7 @@ public sealed partial class DyeEditorViewModel : ObservableObject
         }
         catch (InvalidOperationException ex)
         {
-            return (failed, ex.Message);
+            return (failed, ErrorText.Of(ex));
         }
         catch (CrimsonSaveException ex) when (materialising && ex.ErrorCode == CrimsonErrorCode.NotFound)
         {
@@ -166,7 +165,7 @@ public sealed partial class DyeEditorViewModel : ObservableObject
         }
         catch (CrimsonSaveException ex)
         {
-            return (failed, $"{ex.Message} (code {ex.ErrorCode})");
+            return (failed, ErrorText.Of(ex));
         }
         _journal.Log(UiText.Get("JournalCatDye", "Dye"),
             UiText.Format("JournalDyeSlotAdded", "Added dye {0} to {1}",

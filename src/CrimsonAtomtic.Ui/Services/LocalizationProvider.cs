@@ -1098,8 +1098,9 @@ public sealed partial class LocalizationProvider : IDisposable
 
     /// <summary>
     /// True when <paramref name="itemKey"/> is in the engine's canonical gem
-    /// set (iteminfo <c>item_type</c> 74 and <c>category_info</c> 2501), the
-    /// only items a socket accepts. Null when iteminfo is not loaded.
+    /// set (iteminfo <c>item_type</c> 74 and <c>category_info</c> 2501, in the
+    /// base table or a DLC's), which is what a socket accepts. Null when
+    /// iteminfo is not loaded.
     /// </summary>
     public bool? IsGem(uint itemKey)
     {
@@ -1110,10 +1111,13 @@ public sealed partial class LocalizationProvider : IDisposable
         var gems = _canonicalGems;
         if (gems is null)
         {
-            gems = new HashSet<uint>();
-            for (var i = 0; info.GetCanonicalGemKey(i) is { } k; i++)
+            gems = [];
+            foreach (var table in _dlcItemInfo.Prepend(info))
             {
-                gems.Add(k);
+                for (var i = 0; table.GetCanonicalGemKey(i) is { } k; i++)
+                {
+                    gems.Add(k);
+                }
             }
             _canonicalGems = gems;
         }

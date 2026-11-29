@@ -151,15 +151,15 @@ public sealed partial class CharacterPickerViewModel : ObservableObject
         {
             if (TotalCharacters == 0)
             {
-                return "Character info not loaded.";
+                return UiText.Get("CharInfoNotLoaded", "Character info not loaded.");
             }
             if (string.IsNullOrEmpty(SearchText))
             {
-                return $"Showing first {Results.Count:N0} of {TotalCharacters:N0} characters — type to filter.";
+                return UiText.Format("ListShowingFirst", "Showing first {0:N0} of {1:N0} — type to filter.", Results.Count, TotalCharacters);
             }
             return Results.Count >= MaxResults
-                ? $"{Results.Count:N0}+ matches (capped) of {TotalCharacters:N0}."
-                : $"{Results.Count:N0} matches of {TotalCharacters:N0}.";
+                ? UiText.Format("ListMatchesCapped", "{0:N0}+ matches (capped) of {1:N0}.", Results.Count, TotalCharacters)
+                : UiText.Format("ListMatches", "{0:N0} matches of {1:N0}.", Results.Count, TotalCharacters);
         }
     }
 

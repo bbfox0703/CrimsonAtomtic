@@ -270,6 +270,13 @@ internal sealed class SealedAbyssService(
         return max;
     }
 
+    private static string NotPickedUp() =>
+        UiText.Get("ChallengeNotPickedUp", "its artifact has not been picked up in-game yet");
+
+    // The detail names save fields, for a report rather than for the player.
+    private static string Unexpected(string detail) =>
+        UiText.Format("ChallengeUnexpectedData", "unexpected save data ({0})", detail);
+
     /// <summary>
     /// Everything Pattern B v1 needs to complete the challenge whose catalog
     /// row is addressed by (topBlockIdx, listFieldIdx, catalogElementIdx).
@@ -314,18 +321,18 @@ internal sealed class SealedAbyssService(
         }
         catch (CrimsonSaveException ex)
         {
-            skipReason = $"LoadBlockDetails failed: {ex.Message}";
+            skipReason = Unexpected($"LoadBlockDetails failed: {ErrorText.Of(ex)}");
             return false;
         }
         if (listFieldIdx < 0 || listFieldIdx >= parentTop.Fields.Count)
-        { skipReason = "listFieldIdx out of range"; return false; }
+        { skipReason = Unexpected("listFieldIdx out of range"); return false; }
         var listField = parentTop.Fields[listFieldIdx];
         var siblings = listField.Elements;
         if (siblings is null || catalogElementIdx < 0 || catalogElementIdx >= siblings.Count)
-        { skipReason = "catalogElementIdx out of range"; return false; }
+        { skipReason = Unexpected("catalogElementIdx out of range"); return false; }
         var catalogRow = siblings[catalogElementIdx];
         if (!string.Equals(catalogRow.ClassName, SaveSchemaNames.MissionStateData, StringComparison.Ordinal))
-        { skipReason = $"unexpected class '{catalogRow.ClassName}'"; return false; }
+        { skipReason = Unexpected($"unexpected class '{catalogRow.ClassName}'"); return false; }
         DecodedFieldRow? keyFld = null, stateFld = null;
         foreach (var f in catalogRow.Fields)
         {
@@ -333,31 +340,31 @@ internal sealed class SealedAbyssService(
             else if (stateFld is null && f.Name == SaveSchemaNames.State) stateFld = f;
         }
         if (keyFld is null || stateFld is null)
-        { skipReason = "catalog row missing _key or _state field"; return false; }
+        { skipReason = Unexpected("catalog row missing _key or _state field"); return false; }
         if (!SaveFieldValues.TryParseUInt(keyFld.Value, out var keyU64)
             || keyU64 == 0
             || keyU64 > uint.MaxValue
             || !SaveFieldValues.TryParseUInt(stateFld.Value, out var stateU64))
-        { skipReason = "catalog _key/_state could not be parsed"; return false; }
+        { skipReason = Unexpected("catalog _key/_state could not be parsed"); return false; }
         // Catalog-only: negative-encoded engine-internal keys (0xFFFFxxxx) are
         // out of scope.
         if (keyU64 >= 0xFFFF0000UL)
-        { skipReason = "catalog _key is negative-encoded (sub-step row, not a top-level catalog)"; return false; }
+        { skipReason = Unexpected("catalog _key is negative-encoded (sub-step row, not a top-level catalog)"); return false; }
         if (stateU64 == 5UL)
-        { skipReason = "already complete (catalog _state == 5)"; return false; }
+        { skipReason = UiText.Get("ChallengeAlreadyComplete", "already complete"); return false; }
         var name = localization.MissionInfoStringKey((uint)keyU64);
         // The recipe computes the X_2 follow-up sub-mission key from
         // `name + "_2"`, so we need a name.
         if (name is null)
-        { skipReason = $"missioninfo bridge has no internal name for key {keyU64}"; return false; }
+        { skipReason = Unexpected($"missioninfo bridge has no internal name for key {keyU64}"); return false; }
 
         // 1. Adjacent twin
         var twinElementIdx = catalogElementIdx + 1;
         if (twinElementIdx >= siblings.Count)
-        { skipReason = "no adjacent row (catalog is the last element)"; return false; }
+        { skipReason = Unexpected("no adjacent row (catalog is the last element)"); return false; }
         var twin = siblings[twinElementIdx];
         if (!string.Equals(twin.ClassName, SaveSchemaNames.MissionStateData, StringComparison.Ordinal))
-        { skipReason = $"adjacent row class is '{twin.ClassName}', expected MissionStateData"; return false; }
+        { skipReason = Unexpected($"adjacent row class is '{twin.ClassName}', expected MissionStateData"); return false; }
         DecodedFieldRow? twinKeyFld = null, twinStateFld = null, twinCtFld = null, twinTagsFld = null;
         foreach (var f in twin.Fields)
         {
@@ -367,18 +374,18 @@ internal sealed class SealedAbyssService(
             else if (twinTagsFld is null && f.Name == SaveSchemaNames.UsedTagList) twinTagsFld = f;
         }
         if (twinKeyFld is null || twinStateFld is null || twinCtFld is null || twinTagsFld is null)
-        { skipReason = "adjacent twin missing one of (_key, _state, _completedTime, _usedTagList)"; return false; }
+        { skipReason = Unexpected("adjacent twin missing one of (_key, _state, _completedTime, _usedTagList)"); return false; }
         if (!SaveFieldValues.TryParseUInt(twinKeyFld.Value, out var twinKeyU64)
             || twinKeyU64 < 0xFFFF0000UL
             || twinKeyU64 > uint.MaxValue)
-        { skipReason = "adjacent twin _key is not negative-encoded (not an SA-shape twin)"; return false; }
+        { skipReason = Unexpected("adjacent twin _key is not negative-encoded (not an SA-shape twin)"); return false; }
         // Visibility gate: twin must be at state=5 + _completedTime present + 2+ tags.
         // That's the engine's "user has picked up the artifact" marker —
         // without it the recipe is unsafe (likely to leave the card hidden).
         if (!SaveFieldValues.TryParseUInt(twinStateFld.Value, out var twinStateU64) || twinStateU64 != 5UL)
-        { skipReason = "adjacent twin _state != 5 (artifact never picked up)"; notPickedUp = true; return false; }
+        { skipReason = NotPickedUp(); notPickedUp = true; return false; }
         if (!twinCtFld.Present)
-        { skipReason = "adjacent twin _completedTime absent (artifact pickup incomplete)"; notPickedUp = true; return false; }
+        { skipReason = NotPickedUp(); notPickedUp = true; return false; }
         var twinKey = (uint)twinKeyU64;
         uint[] twinTags;
         var twinPath = new[] { new PathStep((uint)listFieldIdx, (uint)twinElementIdx) };
@@ -388,9 +395,9 @@ internal sealed class SealedAbyssService(
                 topBlockIdx, twinPath, twinTagsFld.FieldIndex);
         }
         catch (CrimsonSaveException ex)
-        { skipReason = $"twin _usedTagList read failed: {ex.Message}"; return false; }
+        { skipReason = Unexpected($"twin _usedTagList read failed: {ErrorText.Of(ex)}"); return false; }
         if (twinTags.Length < 2)
-        { skipReason = $"twin _usedTagList only has {twinTags.Length} entries (need 2: base + visible)"; return false; }
+        { skipReason = Unexpected($"twin _usedTagList only has {twinTags.Length} entries (need 2: base + visible)"); return false; }
 
         // 2. X_2 follow-up sub-mission key (catalog name + "_2"). The
         // anchor-scan missioninfo bridge drops negative-keyed rows
@@ -404,9 +411,7 @@ internal sealed class SealedAbyssService(
         var followUpKeyOpt = localization.LookupMissionKeyByInternalName(followUpName);
         if (followUpKeyOpt is not { } followUpKey)
         {
-            skipReason = $"X_2 follow-up '{followUpName}' not in missioninfo bridge "
-                + "(likely a multi-objective challenge with negative-keyed sub-steps; "
-                + "Pattern B v1 doesn't cover this shape)";
+            skipReason = UiText.Format("ChallengeMultiStep", "a multi-step challenge ({0}), which this recipe does not cover", followUpName);
             return false;
         }
 
@@ -442,7 +447,7 @@ internal sealed class SealedAbyssService(
             }
         }
         if (farElementIdx is not { } farIdx)
-        { skipReason = $"FAR tracker (key 0x{(twinKey - 1u):X8}) not found in _missionStateList"; notPickedUp = true; return false; }
+        { skipReason = NotPickedUp(); notPickedUp = true; return false; }
 
         // Locate FAR tracker's field indices for the writes we'll do.
         var far = siblings[farIdx];
@@ -455,16 +460,16 @@ internal sealed class SealedAbyssService(
             else if (farBranchedFld is null && f.Name == "_branchedTime") farBranchedFld = f;
         }
         if (farStateFld is null || farCtFld is null || farTagsFld is null || farBranchedFld is null)
-        { skipReason = "FAR tracker missing one of (_state, _completedTime, _usedTagList, _branchedTime)"; return false; }
+        { skipReason = Unexpected("FAR tracker missing one of (_state, _completedTime, _usedTagList, _branchedTime)"); return false; }
         // Skip if FAR is already at state=5 (engine has already marked completion;
         // user just needs to claim the reward in-game to push it to catalog).
         if (SaveFieldValues.TryParseUInt(farStateFld.Value, out var farStateU64) && farStateU64 == 5UL)
-        { skipReason = "FAR tracker already at state=5 (challenge engine-completed; claim reward in-game)"; return false; }
+        { skipReason = UiText.Get("ChallengeClaimInGame", "already completed: claim the reward in-game"); return false; }
         // FAR's _branchedTime must already be present (engine sets it on
         // artifact pickup); the cloned X_2 entry needs this field to
         // exist so we can patch its value to the new ct.
         if (!farBranchedFld.Present)
-        { skipReason = "FAR tracker _branchedTime absent (artifact pickup not recorded)"; return false; }
+        { skipReason = Unexpected("FAR tracker _branchedTime absent (artifact pickup not recorded)"); return false; }
 
         var farPath = new[] { new PathStep((uint)listFieldIdx, (uint)farIdx) };
         uint[] farTags;
@@ -474,7 +479,7 @@ internal sealed class SealedAbyssService(
                 topBlockIdx, farPath, farTagsFld.FieldIndex);
         }
         catch (CrimsonSaveException ex)
-        { skipReason = $"FAR _usedTagList read failed: {ex.Message}"; return false; }
+        { skipReason = Unexpected($"FAR _usedTagList read failed: {ErrorText.Of(ex)}"); return false; }
 
         // No held-artifact check: the engine's eligibility signal is the
         // FAR tracker's presence in the save (created on first artifact

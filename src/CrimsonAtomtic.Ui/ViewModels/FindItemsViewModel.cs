@@ -38,9 +38,8 @@ public sealed partial class FindItemsViewModel : ObservableObject
 
     /// <summary>
     /// Snapshot version captured at the last successful list call.
-    /// Surfaced via <see cref="SnapshotInfoText"/> so the user can
-    /// tell whether their snapshot is fresh against the current
-    /// save state — see <see cref="IsStale"/>.
+    /// A different one in the loader means the rows are stale
+    /// (<see cref="IsStale"/>).
     /// </summary>
     private ulong _snapshotVersion;
 
@@ -134,26 +133,17 @@ public sealed partial class FindItemsViewModel : ObservableObject
         {
             if (TotalSlots == 0)
             {
-                return "Loaded save has no inventory items.";
+                return UiText.Get("FindItemsNone", "The loaded save has no inventory items.");
             }
             if (string.IsNullOrEmpty(SearchText))
             {
-                return $"Showing first {Results.Count:N0} of {TotalSlots:N0} slots — type to filter.";
+                return UiText.Format("ListShowingFirst", "Showing first {0:N0} of {1:N0} — type to filter.", Results.Count, TotalSlots);
             }
             return Results.Count >= MaxResults
-                ? $"{Results.Count:N0}+ matches (capped) of {TotalSlots:N0}."
-                : $"{Results.Count:N0} matches of {TotalSlots:N0}.";
+                ? UiText.Format("ListMatchesCapped", "{0:N0}+ matches (capped) of {1:N0}.", Results.Count, TotalSlots)
+                : UiText.Format("ListMatches", "{0:N0} matches of {1:N0}.", Results.Count, TotalSlots);
         }
     }
-
-    /// <summary>
-    /// Footer hint about the snapshot freshness. The actual live
-    /// version check fires on demand via <see cref="IsStale"/>; this
-    /// string just describes the snapshot the dialog is currently
-    /// showing.
-    /// </summary>
-    public string SnapshotInfoText =>
-        $"Snapshot v{_snapshotVersion}. Click Refresh after editing elsewhere to re-list.";
 
     /// <summary>
     /// True iff the loaded save has bumped its mutation version since
@@ -209,7 +199,6 @@ public sealed partial class FindItemsViewModel : ObservableObject
             return c != 0 ? c : a.SlotNo.CompareTo(b.SlotNo);
         });
         ApplyFilter();
-        OnPropertyChanged(nameof(SnapshotInfoText));
         OnPropertyChanged(nameof(IsStale));
     }
 

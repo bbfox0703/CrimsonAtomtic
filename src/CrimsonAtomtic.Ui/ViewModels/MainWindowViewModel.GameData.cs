@@ -26,17 +26,17 @@ public sealed partial class MainWindowViewModel
             var icons = localization.Icons;
             if (!icons.IsAvailable)
             {
-                return "Icons: cache directory inaccessible";
+                return UiText.Get("IconsInaccessible", "Icons: cache folder inaccessible");
             }
             if (icons.FileCount == 0)
             {
-                return "Icons: empty (Tools → Extract Icons from Game Data…)";
+                return UiText.Get("IconsEmpty", "Icons: none (Tools → Extract Icons from Game Data…)");
             }
             if (icons.DecodeFailures > 0 && !string.IsNullOrEmpty(icons.LastError))
             {
-                return $"Icons: {icons.FileCount:N0} files — {icons.DecodeFailures} decode fail(s); {icons.LastError}";
+                return UiText.Format("IconsDecodeFailed", "Icons: {0:N0} files, {1} could not be decoded ({2})", icons.FileCount, icons.DecodeFailures, icons.LastError);
             }
-            return $"Icons: {icons.FileCount:N0} files";
+            return UiText.Format("IconsCount", "Icons: {0:N0} files", icons.FileCount);
         }
     }
 
@@ -50,15 +50,15 @@ public sealed partial class MainWindowViewModel
         {
             if (!localization.IsLoaded && localization.ItemCount == 0)
             {
-                return "Localization: not loaded";
+                return UiText.Get("LocStatusNotLoaded", "Localization: not loaded");
             }
             var parts = new List<string>(3);
             parts.Add(localization.IsLoaded
-                ? $"{localization.EntryCount:N0} entries"
-                : "PALOC missing");
+                ? UiText.Format("LocStatusEntries", "{0:N0} entries", localization.EntryCount)
+                : UiText.Get("LocStatusNoPaloc", "PALOC missing"));
             if (localization.ItemCount > 0)
             {
-                parts.Add($"{localization.ItemCount:N0} items");
+                parts.Add(UiText.Format("LocStatusItems", "{0:N0} items", localization.ItemCount));
             }
             if (!string.IsNullOrEmpty(localization.SecondaryLanguage))
             {
@@ -68,7 +68,7 @@ public sealed partial class MainWindowViewModel
             {
                 parts.Add(UiText.Format("LocalizationLoadFailures", "{0} table(s) failed to load", failed));
             }
-            return $"Localization: {string.Join(" / ", parts)}";
+            return UiText.Format("LocStatus", "Localization: {0}", string.Join(" / ", parts));
         }
     }
 

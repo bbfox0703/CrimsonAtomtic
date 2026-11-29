@@ -184,7 +184,7 @@ public sealed partial class MainWindowViewModel
             }
             BulkOpStatus = UiText.Format("KnowledgeInjectFailed",
                 "Failed after {0}/{1}: {2} (code {3}). {4}",
-                applied, keysToAdd.Count, firstError.Message, firstError.ErrorCode,
+                applied, keysToAdd.Count, ErrorText.Of(firstError), firstError.ErrorCode,
                 applied > 0
                     ? UiText.Get("KnowledgeInjectFailedPartial", "Reload the save without writing to revert the partial progress.")
                     : UiText.Get("KnowledgeInjectFailedNone", "No changes written."));
@@ -226,7 +226,7 @@ public sealed partial class MainWindowViewModel
         ArgumentNullException.ThrowIfNull(keys);
         if (_loadedPath is null || Summary is not { Blocks: { } blocks })
         {
-            return (false, 0, "No save loaded.");
+            return (false, 0, UiText.Get("DialogNoSaveLoaded", "No save loaded."));
         }
         var service = new KnowledgeService(loader, _loadedPath, blocks);
         var ctx = service.Resolve(out var error);
@@ -258,7 +258,7 @@ public sealed partial class MainWindowViewModel
             }
             return (false, applied,
                 UiText.Format("KnowledgeLearnFailed", "Failed after {0}/{1}: {2} (code {3}).",
-                    applied, toAdd.Count, injectError.Message, injectError.ErrorCode));
+                    applied, toAdd.Count, ErrorText.Of(injectError), injectError.ErrorCode));
         }
 
         IsDirty = true;

@@ -139,7 +139,7 @@ public sealed partial class MainWindow : Window
                         UiText.Get("SaveFailedTitle", "Save failed"),
                         UiText.Format("SaveFailedBody",
                             "Could not write save: {0}. The app stayed open so you can retry or use Discard.",
-                            ex.Message));
+                            ErrorText.Of(ex)));
                 }
                 break;
             case ChangeSummaryDialogResult.Discard:
@@ -160,7 +160,7 @@ public sealed partial class MainWindow : Window
                             UiText.Get("OpenSaveFailedTitle", "Could not open save"),
                             UiText.Format("OpenSaveFailedBody",
                                 "Failed to load the save file: {0}. The file may be corrupt, locked by the running game, or from an unsupported version.",
-                                ex.Message));
+                                ErrorText.Of(ex)));
                     }
                 }
                 break;
@@ -400,7 +400,7 @@ public sealed partial class MainWindow : Window
                     UiText.Get("OpenSaveFailedTitle", "Could not open save"),
                     UiText.Format("OpenSaveFailedBody",
                         "Failed to load the save file: {0}. The file may be corrupt, locked by the running game, or from an unsupported version.",
-                        ex.Message));
+                        ErrorText.Of(ex)));
             }
         }
     }
@@ -463,7 +463,7 @@ public sealed partial class MainWindow : Window
                     UiText.Get("SaveFailedTitle", "Save failed"),
                     UiText.Format("SaveFailedBody",
                         "Could not write save: {0}. The app stayed open so you can retry or use Discard.",
-                        ex.Message));
+                        ErrorText.Of(ex)));
             }
         }
     }
@@ -606,7 +606,7 @@ public sealed partial class MainWindow : Window
         }
         var restoreVm = new RestoreFromBackupViewModel(vm.BackupService, entries);
         restoreVm.RestoreRequested += entry => RestoreAsync(vm, entry).SafeFireAndForget(
-            ex => vm.BulkOpStatus = UiText.Format("RestoreFailed", "Restore failed: {0}", ex.Message));
+            ex => vm.BulkOpStatus = UiText.Format("RestoreFailed", "Restore failed: {0}", ErrorText.Of(ex)));
         var dialog = new RestoreFromBackupWindow
         {
             DataContext = restoreVm,

@@ -99,7 +99,7 @@ public sealed partial class CustomGemSetsEditorViewModel : ObservableObject
             }
             built.Add(new CustomGemSet
             {
-                Label = string.IsNullOrWhiteSpace(row.Label) ? $"Custom Set {row.Index + 1}" : row.Label,
+                Label = string.IsNullOrWhiteSpace(row.Label) ? UiText.Format("CustomSetName", "Custom Set {0}", row.Index + 1) : row.Label,
                 GemKeys = keys.ToArray(),
             });
         }
@@ -150,7 +150,7 @@ public sealed partial class CustomGemSetEditorRow : ObservableObject
 
     public static CustomGemSetEditorRow From(CustomGemSet? source, int index)
     {
-        var label = source?.Label ?? $"Custom Set {index + 1}";
+        var label = source?.Label ?? UiText.Format("CustomSetName", "Custom Set {0}", index + 1);
         var row = new CustomGemSetEditorRow(index, label);
         for (var i = 0; i < CustomGemSetsEditorViewModel.MaxGemsPerSet; i++)
         {

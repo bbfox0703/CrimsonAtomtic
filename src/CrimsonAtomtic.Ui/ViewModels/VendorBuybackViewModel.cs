@@ -365,8 +365,8 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
         }
         catch (CrimsonSaveException ex)
         {
-            row.LastError = $"{ex.Message} (code {ex.ErrorCode})";
-            StatusMessage = UiText.Format("BuybackRemoveFailed", "Remove failed: {0}", ex.Message);
+            row.LastError = ErrorText.Of(ex);
+            StatusMessage = UiText.Format("BuybackRemoveFailed", "Remove failed: {0}", ErrorText.Of(ex));
             return;
         }
         _guard.Resync();

@@ -28,12 +28,12 @@ public sealed partial class MainWindowViewModel
                     return (false, msg);
                 }
                 return (true, msg
-                    + " Load the game and USE the sigil from Quest Artifacts to finish the unlock.");
+                    + " " + UiText.Get("MountUseSigil", "Load the game and use the sigil from Quest Artifacts to finish the unlock."));
             }
             case MountUnlockKind.DragonTransplant:
                 return await UnlockDragonAsync(entry);
             default:
-                return (false, $"Unsupported unlock kind: {entry.Kind}.");
+                return (false, UiText.Format("MountUnsupported", "Unsupported unlock kind: {0}.", entry.Kind));
         }
     }
 
@@ -47,7 +47,7 @@ public sealed partial class MainWindowViewModel
     {
         if (_loadedPath is null || Summary is not { Blocks: { } blocks })
         {
-            return (false, "No save loaded.");
+            return (false, UiText.Get("DialogNoSaveLoaded", "No save loaded."));
         }
         var dragons = new DragonService(loader, _loadedPath, blocks);
         if (dragons.Load() is not { } list)
@@ -66,11 +66,11 @@ public sealed partial class MainWindowViewModel
             }
             catch (CrimsonSaveException ex)
             {
-                return (false, $"Dragon element insert failed: {ex.Message} (code {ex.ErrorCode}).");
+                return (false, UiText.Format("DragonInsertFailed", "The dragon could not be inserted: {0}", ErrorText.Of(ex)));
             }
             catch (InvalidOperationException ex)
             {
-                return (false, $"Dragon element insert failed: {ex.Message}.");
+                return (false, UiText.Format("DragonInsertFailed", "The dragon could not be inserted: {0}", ErrorText.Of(ex)));
             }
         }
 
@@ -101,7 +101,7 @@ public sealed partial class MainWindowViewModel
                 kApplied = applied;
                 knowledgeNote = " " + (injectErr is null
                     ? UiText.Format("DragonKnowAdded", "+ {0} knowledge key(s).", applied)
-                    : UiText.Format("DragonKnowFailed", "Knowledge inject failed: {0}.", injectErr.Message));
+                    : UiText.Format("DragonKnowFailed", "Knowledge inject failed: {0}.", ErrorText.Of(injectErr)));
             }
         }
 
@@ -159,7 +159,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (CrimsonSaveException ex)
         {
-            return (false, " " + UiText.Format("DragonHpFillFailed", "HP fill failed: {0}.", ex.Message));
+            return (false, " " + UiText.Format("DragonHpFillFailed", "HP fill failed: {0}.", ErrorText.Of(ex)));
         }
     }
 }

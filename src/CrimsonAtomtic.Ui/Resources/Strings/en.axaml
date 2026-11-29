@@ -1049,6 +1049,18 @@
   <sys:String x:Key="UnhandledErrorTitle">Something went wrong</sys:String>
   <sys:String x:Key="UnhandledErrorBody" xml:space="preserve">An operation failed: {0}&#10;&#10;The editor kept running; your edits are still in memory. Save them, or reload the save, before trying again.</sys:String>
   <sys:String x:Key="WriteGateBusy">Another edit is still running; try again when it finishes.</sys:String>
+  <sys:String x:Key="ErrIo">The file could not be read or written.</sys:String>
+  <sys:String x:Key="ErrWrite">The save could not be written; the old file is unchanged.</sys:String>
+  <sys:String x:Key="ErrNotASave">The file is not a Crimson Desert save, or it is damaged.</sys:String>
+  <sys:String x:Key="ErrVersion">The file comes from a version the editor does not support.</sys:String>
+  <sys:String x:Key="ErrDecode">The data could not be decoded; it may be damaged or from a newer game version.</sys:String>
+  <sys:String x:Key="ErrMoved">The save does not have that entry where the editor looked; reopen the window and try again.</sys:String>
+  <sys:String x:Key="ErrField">The field does not have the type this edit needs.</sys:String>
+  <sys:String x:Key="ErrList">This list cannot be changed safely: the editor does not fully understand its entries.</sys:String>
+  <sys:String x:Key="ErrMutation">The edit would leave the save unreadable, so it was refused.</sys:String>
+  <sys:String x:Key="ErrBatch">Another edit is still running.</sys:String>
+  <sys:String x:Key="ErrHmac">The save failed its integrity check when it was opened.</sys:String>
+  <sys:String x:Key="ErrCore">The save core reported an error.</sys:String>
 
   <!-- Faction node and Abyss gate state labels -->
   <sys:String x:Key="FactionStateUndiscovered">Undiscovered</sys:String>
@@ -1085,4 +1097,60 @@
   <sys:String x:Key="PickerSaveFiles">Save files</sys:String>
   <sys:String x:Key="PickerImageFiles">Image files</sys:String>
   <sys:String x:Key="FieldAbsentHint">{0} (absent — Apply makes it present; absent is not 0)</sys:String>
+
+  <!-- List counts, status lines and refusals built in code -->
+  <sys:String x:Key="ListShowingFirst">Showing first {0:N0} of {1:N0} — type to filter.</sys:String>
+  <sys:String x:Key="ListMatchesCapped">{0:N0}+ matches (capped) of {1:N0}.</sys:String>
+  <sys:String x:Key="ListMatches">{0:N0} matches of {1:N0}.</sys:String>
+  <sys:String x:Key="CharInfoNotLoaded">Character info not loaded.</sys:String>
+  <sys:String x:Key="ItemInfoNotLoaded">Item info not loaded.</sys:String>
+  <sys:String x:Key="LocalizationNotLoaded">Localization not loaded.</sys:String>
+  <sys:String x:Key="FindItemsNone">The loaded save has no inventory items.</sys:String>
+  <sys:String x:Key="FindItemsSnapshot">Click Refresh after editing elsewhere to re-list.</sys:String>
+  <sys:String x:Key="CharRefsNone">No CharacterKey references found.</sys:String>
+  <sys:String x:Key="CharRefsTotal">{0:N0} reference(s) total.</sys:String>
+  <sys:String x:Key="CharRefsCapped">Showing the first {0:N0} references only.</sys:String>
+  <sys:String x:Key="CustomSetName">Custom Set {0}</sys:String>
+  <sys:String x:Key="CustomSetUnnamed">Custom Set ({0} gems)</sys:String>
+  <sys:String x:Key="SocketNoIteminfoRow">Game data not loaded: gem durability unknown</sys:String>
+  <sys:String x:Key="SocketStaleRow">The save changed elsewhere: reopen this window</sys:String>
+  <sys:String x:Key="SocketFilled">Filled</sys:String>
+  <sys:String x:Key="SocketFilledClosed">Filled (slot was closed; opens on the next edit)</sys:String>
+  <sys:String x:Key="SocketOpen">Open</sys:String>
+  <sys:String x:Key="SocketClosed">Closed (opens on Fill)</sys:String>
+  <sys:String x:Key="DyeLoading">Loading dyeable items…</sys:String>
+  <sys:String x:Key="DyeNoGameData">Dye game data not loaded: set the game install folder first.</sys:String>
+  <sys:String x:Key="DyeNone">No dyeable items found in this save.</sys:String>
+  <sys:String x:Key="DyeCount">{0:N0} item(s).</sys:String>
+  <sys:String x:Key="DyeNoPending">No pending changes.</sys:String>
+  <sys:String x:Key="MaxStackHint">max stack: {0:N0}</sys:String>
+  <sys:String x:Key="IconsInaccessible">Icons: cache folder inaccessible</sys:String>
+  <sys:String x:Key="IconsEmpty">Icons: none (Tools → Extract Icons from Game Data…)</sys:String>
+  <sys:String x:Key="IconsDecodeFailed">Icons: {0:N0} files, {1} could not be decoded ({2})</sys:String>
+  <sys:String x:Key="IconsCount">Icons: {0:N0} files</sys:String>
+  <sys:String x:Key="LocStatusNotLoaded">Localization: not loaded</sys:String>
+  <sys:String x:Key="LocStatusEntries">{0:N0} entries</sys:String>
+  <sys:String x:Key="LocStatusNoPaloc">PALOC missing</sys:String>
+  <sys:String x:Key="LocStatusItems">{0:N0} items</sys:String>
+  <sys:String x:Key="LocStatus">Localization: {0}</sys:String>
+  <sys:String x:Key="GrantNoInventory">This save has no inventory block.</sys:String>
+  <sys:String x:Key="GrantReadFailed">Could not read the inventory: {0}</sys:String>
+  <sys:String x:Key="GrantNoContainers">The inventory has no containers.</sys:String>
+  <sys:String x:Key="GrantNoContainer">This save has no container with key {0} yet.</sys:String>
+  <sys:String x:Key="GrantEmptyContainer">Container {0} is empty, so there is no item to copy. Put any item into it in-game first, then retry.</sys:String>
+  <sys:String x:Key="GrantFailed">Grant failed: {0}</sys:String>
+  <sys:String x:Key="MountUseSigil">Load the game and use the sigil from Quest Artifacts to finish the unlock.</sys:String>
+  <sys:String x:Key="MountUnsupported">Unsupported unlock kind: {0}.</sys:String>
+  <sys:String x:Key="DragonInsertFailed">The dragon could not be inserted: {0}</sys:String>
+  <sys:String x:Key="MapActiveChar">Active character: {0}</sys:String>
+  <sys:String x:Key="AbyssNoOwnerLevel">(no level name)</sys:String>
+  <sys:String x:Key="BackupWriteFailed">The backup could not be written to {0}: {1}</sys:String>
+  <sys:String x:Key="ChallengeAlreadyComplete">already complete</sys:String>
+  <sys:String x:Key="ChallengeClaimInGame">already completed: claim the reward in-game</sys:String>
+  <sys:String x:Key="ChallengeMultiStep">a multi-step challenge ({0}), which this recipe does not cover</sys:String>
+  <sys:String x:Key="ChallengeNotPickedUp">its artifact has not been picked up in-game yet</sys:String>
+  <sys:String x:Key="ChallengeUnexpectedData">unexpected save data ({0})</sys:String>
+  <sys:String x:Key="GemPickerPick">Pick</sys:String>
+  <sys:String x:Key="GemPickerPickTip">Apply this gem to the selected socket.</sys:String>
+  <sys:String x:Key="ItemPickerToBag">+ Bag</sys:String>
 </ResourceDictionary>

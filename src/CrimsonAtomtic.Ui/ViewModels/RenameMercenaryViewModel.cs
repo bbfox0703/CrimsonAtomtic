@@ -340,8 +340,8 @@ public sealed partial class RenameMercenaryViewModel : ObservableObject
         catch (CrimsonSaveException ex)
         {
             StatusMessage = UiText.Format("RenameMercFailed", "Rename failed for index {0}: {1}",
-                row.Index, ex.Message);
-            row.LastError = ex.Message;
+                row.Index, ErrorText.Of(ex));
+            row.LastError = ErrorText.Of(ex);
             return;
         }
         row.AppliedName = newName;

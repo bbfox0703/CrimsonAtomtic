@@ -29,27 +29,18 @@ public sealed partial class ItemPickerViewModel : ObservableObject
     private readonly List<ItemPickerRow> _allRows;
 
     public ItemPickerViewModel(LocalizationProvider localization)
-        : this(localization, allowedStringKeyPrefixes: null)
+        : this(localization, include: null)
     {
     }
 
     /// <summary>
-    /// Filtered constructor — passes a list of string-key prefixes that
-    /// gate which iteminfo entries land in <see cref="_allRows"/>.
-    /// When non-null and non-empty, only items whose
-    /// <c>StringKey.StartsWith(prefix, OrdinalIgnoreCase)</c> for at
-    /// least one prefix are eligible. Used by Sockets editor to scope
-    /// the picker to gems (<c>Item_Stat_AbyssGear_</c> /
-    /// <c>Item_Skill_AbyssGear_</c>).
+    /// A picker over the items <paramref name="include"/> accepts; null means
+    /// every item.
     /// </summary>
-    public ItemPickerViewModel(
-        LocalizationProvider localization,
-        IReadOnlyList<string>? allowedStringKeyPrefixes)
+    public ItemPickerViewModel(LocalizationProvider localization, Func<uint, bool>? include)
     {
         ArgumentNullException.ThrowIfNull(localization);
         SecondaryLanguage = localization.SecondaryLanguage;
-        var prefixes = allowedStringKeyPrefixes is { Count: > 0 } p ? p : null;
-
         _allRows = new List<ItemPickerRow>(localization.ItemCount);
         for (var i = 0; i < localization.ItemCount; i++)
         {
@@ -58,7 +49,7 @@ public sealed partial class ItemPickerViewModel : ObservableObject
             {
                 continue;
             }
-            if (prefixes is not null && !MatchesAnyPrefix(e.StringKey, prefixes))
+            if (include is not null && !include(e.ItemKey))
             {
                 continue;
             }
@@ -88,18 +79,6 @@ public sealed partial class ItemPickerViewModel : ObservableObject
         Refresh();
     }
 
-    private static bool MatchesAnyPrefix(string stringKey, IReadOnlyList<string> prefixes)
-    {
-        foreach (var p in prefixes)
-        {
-            if (stringKey.StartsWith(p, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /// <summary>
     /// User's currently-active secondary language, captured at dialog
     /// open. Null when only English is loaded. Changing the secondary
@@ -116,7 +95,7 @@ public sealed partial class ItemPickerViewModel : ObservableObject
     /// stay correct without change. The Sockets editor overrides this
     /// to <c>"Pick"</c> when the picker is acting as a gem selector.
     /// </summary>
-    public string ActionButtonLabel { get; init; } = "+ Bag";
+    public string ActionButtonLabel { get; init; } = UiText.Get("ItemPickerToBag", "+ Bag");
 
     /// <summary>
     /// Caller-overridable tooltip on the action button. Mirrors
@@ -223,15 +202,15 @@ public sealed partial class ItemPickerViewModel : ObservableObject
         {
             if (TotalItems == 0)
             {
-                return "Item info not loaded.";
+                return UiText.Get("ItemInfoNotLoaded", "Item info not loaded.");
             }
             if (string.IsNullOrEmpty(SearchText))
             {
-                return $"Showing first {Results.Count:N0} of {TotalItems:N0} items — type to filter.";
+                return UiText.Format("ListShowingFirst", "Showing first {0:N0} of {1:N0} — type to filter.", Results.Count, TotalItems);
             }
             return Results.Count >= MaxResults
-                ? $"{Results.Count:N0}+ matches (capped) of {TotalItems:N0}."
-                : $"{Results.Count:N0} matches of {TotalItems:N0}.";
+                ? UiText.Format("ListMatchesCapped", "{0:N0}+ matches (capped) of {1:N0}.", Results.Count, TotalItems)
+                : UiText.Format("ListMatches", "{0:N0} matches of {1:N0}.", Results.Count, TotalItems);
         }
     }
 

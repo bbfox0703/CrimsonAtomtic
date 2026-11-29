@@ -68,7 +68,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (CrimsonSaveException ex)
         {
-            DetailsError = $"{ex.Message} (code {ex.ErrorCode})";
+            DetailsError = ErrorText.Of(ex);
             return;
         }
 
@@ -217,7 +217,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (CrimsonSaveException ex)
         {
-            DetailsError = $"{ex.Message} (code {ex.ErrorCode})";
+            DetailsError = ErrorText.Of(ex);
             return;
         }
 
@@ -313,7 +313,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (CrimsonSaveException ex)
         {
-            DetailsError = $"{ex.Message} (code {ex.ErrorCode})";
+            DetailsError = ErrorText.Of(ex);
             return;
         }
 

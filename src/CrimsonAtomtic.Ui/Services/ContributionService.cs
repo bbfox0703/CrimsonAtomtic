@@ -166,7 +166,7 @@ public sealed class ContributionService(ISaveLoader loader, LocalizationProvider
         }
         catch (CrimsonSaveException ex)
         {
-            return new ContributionApplyResult(updated, added, ex.Message);
+            return new ContributionApplyResult(updated, added, ErrorText.Of(ex));
         }
         return new ContributionApplyResult(updated, added, null);
     }
@@ -191,7 +191,7 @@ public sealed class ContributionService(ISaveLoader loader, LocalizationProvider
         }
         catch (InvalidOperationException ex)
         {
-            return ex.Message;
+            return ErrorText.Of(ex);
         }
         return null;
     }

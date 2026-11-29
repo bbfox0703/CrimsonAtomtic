@@ -84,7 +84,7 @@ public sealed partial class MountUnlockViewModel : ObservableObject
         catch (Exception ex)
         {
             row.Succeeded = false;
-            row.StatusText = UiText.Format("MountError", "Error: {0}", ex.Message);
+            row.StatusText = UiText.Format("MountError", "Error: {0}", ErrorText.Of(ex));
             StatusMessage = row.StatusText;
         }
         finally

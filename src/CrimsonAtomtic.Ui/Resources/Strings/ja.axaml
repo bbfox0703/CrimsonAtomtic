@@ -1052,6 +1052,18 @@
   <sys:String x:Key="UnhandledErrorTitle">問題が発生しました</sys:String>
   <sys:String x:Key="UnhandledErrorBody" xml:space="preserve">操作に失敗しました：{0}&#10;&#10;エディタは動作を続けており、変更はメモリに残っています。もう一度試す前に、保存するかセーブを読み込み直してください。</sys:String>
   <sys:String x:Key="WriteGateBusy">別の編集を実行中です。終わってからもう一度試してください。</sys:String>
+  <sys:String x:Key="ErrIo">ファイルの読み書きができませんでした。</sys:String>
+  <sys:String x:Key="ErrWrite">セーブを書き込めませんでした。元のファイルは変更されていません。</sys:String>
+  <sys:String x:Key="ErrNotASave">Crimson Desert のセーブではないか、破損しています。</sys:String>
+  <sys:String x:Key="ErrVersion">このファイルのバージョンには対応していません。</sys:String>
+  <sys:String x:Key="ErrDecode">データを解読できませんでした。破損しているか、より新しいゲームのデータの可能性があります。</sys:String>
+  <sys:String x:Key="ErrMoved">編集対象がセーブ内の想定位置にありません。ウィンドウを開き直してやり直してください。</sys:String>
+  <sys:String x:Key="ErrField">この項目の型では編集できません。</sys:String>
+  <sys:String x:Key="ErrList">このリストは内容を完全に解読できないため、安全に変更できません。</sys:String>
+  <sys:String x:Key="ErrMutation">この編集を行うとセーブが読めなくなるため、拒否されました。</sys:String>
+  <sys:String x:Key="ErrBatch">別の編集がまだ実行中です。</sys:String>
+  <sys:String x:Key="ErrHmac">このセーブは開いたときの整合性チェックに失敗しています。</sys:String>
+  <sys:String x:Key="ErrCore">セーブ処理でエラーが発生しました。</sys:String>
 
   <!-- Faction node and Abyss gate state labels -->
   <sys:String x:Key="FactionStateUndiscovered">未発見</sys:String>
@@ -1088,4 +1100,60 @@
   <sys:String x:Key="PickerSaveFiles">セーブファイル</sys:String>
   <sys:String x:Key="PickerImageFiles">画像ファイル</sys:String>
   <sys:String x:Key="FieldAbsentHint">{0}（absent — 適用すると present になります。absent は 0 ではありません）</sys:String>
+
+  <!-- List counts, status lines and refusals built in code -->
+  <sys:String x:Key="ListShowingFirst">{1:N0} 件中、先頭 {0:N0} 件を表示 — 入力して絞り込み</sys:String>
+  <sys:String x:Key="ListMatchesCapped">{1:N0} 件中 {0:N0} 件以上が一致（上限）</sys:String>
+  <sys:String x:Key="ListMatches">{1:N0} 件中 {0:N0} 件が一致</sys:String>
+  <sys:String x:Key="CharInfoNotLoaded">キャラクター情報が読み込まれていません。</sys:String>
+  <sys:String x:Key="ItemInfoNotLoaded">アイテム情報が読み込まれていません。</sys:String>
+  <sys:String x:Key="LocalizationNotLoaded">ローカライズが読み込まれていません。</sys:String>
+  <sys:String x:Key="FindItemsNone">読み込んだセーブに所持アイテムがありません。</sys:String>
+  <sys:String x:Key="FindItemsSnapshot">他のウィンドウで編集した後は「更新」で一覧を作り直してください。</sys:String>
+  <sys:String x:Key="CharRefsNone">CharacterKey の参照が見つかりません。</sys:String>
+  <sys:String x:Key="CharRefsTotal">参照は合計 {0:N0} 件です。</sys:String>
+  <sys:String x:Key="CharRefsCapped">先頭の {0:N0} 件のみ表示しています。</sys:String>
+  <sys:String x:Key="CustomSetName">カスタムセット {0}</sys:String>
+  <sys:String x:Key="CustomSetUnnamed">カスタムセット（宝石 {0} 個）</sys:String>
+  <sys:String x:Key="SocketNoIteminfoRow">ゲームデータ未読込：宝石の耐久値が不明です</sys:String>
+  <sys:String x:Key="SocketStaleRow">他の画面でセーブが変更されました：ウィンドウを開き直してください</sys:String>
+  <sys:String x:Key="SocketFilled">装着済み</sys:String>
+  <sys:String x:Key="SocketFilledClosed">装着済み（スロットは閉じています。次の編集で開きます）</sys:String>
+  <sys:String x:Key="SocketOpen">空き</sys:String>
+  <sys:String x:Key="SocketClosed">閉（装着時に開きます）</sys:String>
+  <sys:String x:Key="DyeLoading">染色できるアイテムを読み込み中…</sys:String>
+  <sys:String x:Key="DyeNoGameData">染色のゲームデータが読み込まれていません。先にゲームのフォルダーを設定してください。</sys:String>
+  <sys:String x:Key="DyeNone">このセーブに染色できるアイテムはありません。</sys:String>
+  <sys:String x:Key="DyeCount">{0:N0} 件</sys:String>
+  <sys:String x:Key="DyeNoPending">変更はありません。</sys:String>
+  <sys:String x:Key="MaxStackHint">最大スタック: {0:N0}</sys:String>
+  <sys:String x:Key="IconsInaccessible">アイコン: キャッシュフォルダーにアクセスできません</sys:String>
+  <sys:String x:Key="IconsEmpty">アイコン: なし（ツール → ゲームデータからアイコンを抽出…）</sys:String>
+  <sys:String x:Key="IconsDecodeFailed">アイコン: {0:N0} ファイル、{1} 件が読み込めません（{2}）</sys:String>
+  <sys:String x:Key="IconsCount">アイコン: {0:N0} ファイル</sys:String>
+  <sys:String x:Key="LocStatusNotLoaded">ローカライズ: 未読込</sys:String>
+  <sys:String x:Key="LocStatusEntries">{0:N0} 件</sys:String>
+  <sys:String x:Key="LocStatusNoPaloc">PALOC なし</sys:String>
+  <sys:String x:Key="LocStatusItems">アイテム {0:N0} 件</sys:String>
+  <sys:String x:Key="LocStatus">ローカライズ: {0}</sys:String>
+  <sys:String x:Key="GrantNoInventory">このセーブに所持品のブロックがありません。</sys:String>
+  <sys:String x:Key="GrantReadFailed">所持品を読み込めませんでした: {0}</sys:String>
+  <sys:String x:Key="GrantNoContainers">所持品にコンテナーがありません。</sys:String>
+  <sys:String x:Key="GrantNoContainer">このセーブにはキー {0} のコンテナーがまだありません。</sys:String>
+  <sys:String x:Key="GrantEmptyContainer">コンテナー {0} は空のため、コピー元のアイテムがありません。先にゲーム内で何か入れてからやり直してください。</sys:String>
+  <sys:String x:Key="GrantFailed">付与に失敗しました: {0}</sys:String>
+  <sys:String x:Key="MountUseSigil">ゲームを起動し、クエストアーティファクトの印章を使うと解放が完了します。</sys:String>
+  <sys:String x:Key="MountUnsupported">対応していない解放方法です: {0}</sys:String>
+  <sys:String x:Key="DragonInsertFailed">ドラゴンを追加できませんでした: {0}</sys:String>
+  <sys:String x:Key="MapActiveChar">操作中のキャラクター: {0}</sys:String>
+  <sys:String x:Key="AbyssNoOwnerLevel">（レベル名なし）</sys:String>
+  <sys:String x:Key="BackupWriteFailed">バックアップを {0} に書き込めませんでした: {1}</sys:String>
+  <sys:String x:Key="ChallengeAlreadyComplete">既に完了しています</sys:String>
+  <sys:String x:Key="ChallengeClaimInGame">完了済み：報酬はゲーム内で受け取ってください</sys:String>
+  <sys:String x:Key="ChallengeMultiStep">複数段階のチャレンジ（{0}）のため、この方法では対応できません</sys:String>
+  <sys:String x:Key="ChallengeNotPickedUp">アーティファクトをまだゲーム内で入手していません</sys:String>
+  <sys:String x:Key="ChallengeUnexpectedData">想定外のセーブデータ（{0}）</sys:String>
+  <sys:String x:Key="GemPickerPick">選択</sys:String>
+  <sys:String x:Key="GemPickerPickTip">この宝石を選択したソケットに装着します。</sys:String>
+  <sys:String x:Key="ItemPickerToBag">+ バッグ</sys:String>
 </ResourceDictionary>

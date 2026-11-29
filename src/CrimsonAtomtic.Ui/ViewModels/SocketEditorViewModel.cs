@@ -98,21 +98,6 @@ public sealed partial class SocketEditorViewModel : ObservableObject
     public const ushort DefaultGemEndurance = 0xFFFF;
 
     /// <summary>
-    /// String-key prefixes that identify gem items in 1.06 iteminfo.
-    /// "AbyssGear" is the engine-internal name for what's localized as
-    /// "gem" in-game; gems split into stat-modifier gems
-    /// (<c>Item_Stat_AbyssGear_*</c>) and skill-bestowing gems
-    /// (<c>Item_Skill_AbyssGear_*</c>). 100% of CRIMSON-DESERT-SAVE-EDITOR's
-    /// curated 189-entry gem list falls under one of these
-    /// two prefixes in the 1.06 baseline dump.
-    /// </summary>
-    public static readonly IReadOnlyList<string> GemStringKeyPrefixes =
-    [
-        "Item_Stat_AbyssGear_",
-        "Item_Skill_AbyssGear_",
-    ];
-
-    /// <summary>
     /// Non-zero while a <see cref="ISaveLoader.RunDeferred"/> batch is
     /// open. Inside one, a presence promotion leaves the promoted
     /// field's decoded byte range stale until the commit re-decodes, so
@@ -454,7 +439,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
         {
             if (cs.GemKeys is null || cs.GemKeys.Length == 0) continue;
             var label = string.IsNullOrWhiteSpace(cs.Label)
-                ? $"Custom Set ({cs.GemKeys.Length} gem{(cs.GemKeys.Length == 1 ? "" : "s")})"
+                ? UiText.Format("CustomSetUnnamed", "Custom Set ({0} gems)", cs.GemKeys.Length)
                 : cs.Label;
             AvailableGemSets.Add(GemSetOption.From(new GemSet(label, cs.GemKeys), _localization));
         }
@@ -574,7 +559,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
             StatusMessage = UiText.Format("SocketApplySetRolledBack",
                 "Apply Set: {0} — nothing written: {1} (code {2}).",
                 set.Label,
-                failedRow is null ? ex.Message : $"socket {failedRow.SocketIndex}: {rowError}",
+                failedRow is null ? ErrorText.Of(ex) : $"socket {failedRow.SocketIndex}: {rowError}",
                 ex is CrimsonSaveException cse ? cse.ErrorCode : 0);
             return;
         }
@@ -846,7 +831,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
         {
             if (ResolveGemEndurance(newGemKey) is not { } known)
             {
-                row.LastError = "iteminfo not loaded — gem durability unknown";
+                row.LastError = UiText.Get("SocketNoIteminfoRow", "Game data not loaded: gem durability unknown");
                 StatusMessage = UiText.Get("SocketNoIteminfo",
                     "Game data (iteminfo) isn't loaded, so a gem's durability can't be read. "
                     + "Point the editor at the game install and reopen this dialog — writing a "
@@ -913,8 +898,8 @@ public sealed partial class SocketEditorViewModel : ObservableObject
         {
             StatusMessage = UiText.Format("SocketApplyFailed",
                 "Apply failed ({0}, item {1}, socket {2}): {3}",
-                row.BagLabel, row.ItemName, row.SocketIndex, ex.Message);
-            row.LastError = ex.Message;
+                row.BagLabel, row.ItemName, row.SocketIndex, ErrorText.Of(ex));
+            row.LastError = ErrorText.Of(ex);
             if (opened)
             {
                 // The socket count did change; account for that write.
@@ -1003,8 +988,8 @@ public sealed partial class SocketEditorViewModel : ObservableObject
         {
             StatusMessage = UiText.Format("SocketClearFailed",
                 "Clear failed ({0}, item {1}, socket {2}): {3}",
-                row.BagLabel, row.ItemName, row.SocketIndex, ex.Message);
-            row.LastError = ex.Message;
+                row.BagLabel, row.ItemName, row.SocketIndex, ErrorText.Of(ex));
+            row.LastError = ErrorText.Of(ex);
             return;
         }
         var prevName = row.AppliedGemName ?? row.CurrentGemName;
@@ -1091,7 +1076,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
         {
             return false;
         }
-        row.LastError = "save changed elsewhere — reopen this dialog";
+        row.LastError = UiText.Get("SocketStaleRow", "The save changed elsewhere: reopen this window");
         StatusMessage = UiText.Get("SocketSnapshotStale",
             "The save was modified in another window since this list was built, so the "
             + "rows may no longer point at the items they name. Close and reopen "
@@ -1169,10 +1154,10 @@ public sealed partial class SocketEditorViewModel : ObservableObject
             // Hard-fail the whole edit: writing the gem anyway would
             // leave a filled socket outside the opened window, which is
             // exactly the shape the engine rejects.
-            row.LastError = ex.Message;
+            row.LastError = ErrorText.Of(ex);
             StatusMessage = UiText.Format("SocketOpenFailed",
                 "Could not open socket {0} on {1}: {2} (code {3}). Gem not written.",
-                row.SocketIndex, $"{row.BagLabel} · {row.ItemName}", ex.Message, ex.ErrorCode);
+                row.SocketIndex, $"{row.BagLabel} · {row.ItemName}", ErrorText.Of(ex), ex.ErrorCode);
             return false;
         }
         // Propagate to every row of the same item so subsequent edits

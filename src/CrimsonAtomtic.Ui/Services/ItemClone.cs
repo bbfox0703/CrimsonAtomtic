@@ -118,7 +118,7 @@ internal sealed class ItemClone
         catch (CrimsonSaveException ex)
         {
             return " " + UiText.Format("AddItemNewMarkFailed",
-                "(The item is added, but its \"new\" mark could not be set: {0}.)", ex.Message);
+                "(The item is added, but its \"new\" mark could not be set: {0}.)", ErrorText.Of(ex));
         }
     }
 

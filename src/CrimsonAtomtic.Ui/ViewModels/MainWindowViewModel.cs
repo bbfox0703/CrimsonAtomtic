@@ -687,7 +687,7 @@ public sealed partial class MainWindowViewModel(
     /// </summary>
     public string SelectedFieldMaxStackHintText =>
         TryGetSelectedFieldMaxStack(out var max)
-            ? $"max stack: {max:N0}"
+            ? UiText.Format("MaxStackHint", "max stack: {0:N0}", max)
             : string.Empty;
 
     /// <summary>
@@ -851,7 +851,7 @@ public sealed partial class MainWindowViewModel(
         {
             if (ReferenceEquals(SelectedBlock, requested))
             {
-                DetailsError = $"{ex.Message} (code {ex.ErrorCode})";
+                DetailsError = ErrorText.Of(ex);
             }
             return;
         }
@@ -942,7 +942,7 @@ public sealed partial class MainWindowViewModel(
         }
         catch (CrimsonSaveException ex)
         {
-            row.EditError = $"{ex.Message} (code {ex.ErrorCode})";
+            row.EditError = ErrorText.Of(ex);
             return;
         }
 
@@ -1017,7 +1017,7 @@ public sealed partial class MainWindowViewModel(
         }
         catch (CrimsonSaveException ex)
         {
-            row.EditError = $"{ex.Message} (code {ex.ErrorCode})";
+            row.EditError = ErrorText.Of(ex);
             return;
         }
         IsDirty = true;
@@ -1046,7 +1046,7 @@ public sealed partial class MainWindowViewModel(
         catch (CrimsonSaveException ex)
         {
             DetailsError = UiText.Format("RefreshAfterEditFailed",
-                "The edit was applied, but re-reading the block failed: {0}", ex.Message);
+                "The edit was applied, but re-reading the block failed: {0}", ErrorText.Of(ex));
         }
     }
 

@@ -1051,6 +1051,18 @@
   <sys:String x:Key="UnhandledErrorTitle">發生錯誤</sys:String>
   <sys:String x:Key="UnhandledErrorBody" xml:space="preserve">操作失敗：{0}&#10;&#10;編輯器仍在執行，你的變更仍在記憶體中。再試一次前，請先儲存或重新載入存檔。</sys:String>
   <sys:String x:Key="WriteGateBusy">另一項編輯仍在執行，請等它完成後再試。</sys:String>
+  <sys:String x:Key="ErrIo">無法讀取或寫入檔案。</sys:String>
+  <sys:String x:Key="ErrWrite">無法寫入存檔；原本的檔案沒有變動。</sys:String>
+  <sys:String x:Key="ErrNotASave">這不是 Crimson Desert 的存檔，或檔案已損毀。</sys:String>
+  <sys:String x:Key="ErrVersion">編輯器不支援這個檔案的版本。</sys:String>
+  <sys:String x:Key="ErrDecode">無法解讀資料；可能已損毀，或來自更新的遊戲版本。</sys:String>
+  <sys:String x:Key="ErrMoved">存檔裡找不到這筆資料；請重新開啟視窗再試一次。</sys:String>
+  <sys:String x:Key="ErrField">這個欄位的型別不符合此編輯需求。</sys:String>
+  <sys:String x:Key="ErrList">無法安全地修改這個清單：編輯器無法完整解讀其中的項目。</sys:String>
+  <sys:String x:Key="ErrMutation">這項編輯會讓存檔無法讀取，因此已拒絕。</sys:String>
+  <sys:String x:Key="ErrBatch">另一項編輯仍在進行中。</sys:String>
+  <sys:String x:Key="ErrHmac">這個存檔在開啟時未通過完整性檢查。</sys:String>
+  <sys:String x:Key="ErrCore">存檔核心回報錯誤。</sys:String>
 
   <!-- Faction node and Abyss gate state labels -->
   <sys:String x:Key="FactionStateUndiscovered">未發現</sys:String>
@@ -1087,4 +1099,60 @@
   <sys:String x:Key="PickerSaveFiles">存檔檔案</sys:String>
   <sys:String x:Key="PickerImageFiles">圖片檔案</sys:String>
   <sys:String x:Key="FieldAbsentHint">{0}（absent — 套用後變為 present；absent 不等於 0）</sys:String>
+
+  <!-- List counts, status lines and refusals built in code -->
+  <sys:String x:Key="ListShowingFirst">顯示 {1:N0} 筆中的前 {0:N0} 筆 — 輸入文字以篩選</sys:String>
+  <sys:String x:Key="ListMatchesCapped">{1:N0} 筆中有 {0:N0} 筆以上符合（已達上限）</sys:String>
+  <sys:String x:Key="ListMatches">{1:N0} 筆中有 {0:N0} 筆符合</sys:String>
+  <sys:String x:Key="CharInfoNotLoaded">尚未載入角色資料。</sys:String>
+  <sys:String x:Key="ItemInfoNotLoaded">尚未載入物品資料。</sys:String>
+  <sys:String x:Key="LocalizationNotLoaded">尚未載入在地化資料。</sys:String>
+  <sys:String x:Key="FindItemsNone">載入的存檔沒有任何背包物品。</sys:String>
+  <sys:String x:Key="FindItemsSnapshot">在其他視窗編輯後，請按「重新整理」更新清單。</sys:String>
+  <sys:String x:Key="CharRefsNone">找不到任何 CharacterKey 參照。</sys:String>
+  <sys:String x:Key="CharRefsTotal">共 {0:N0} 個參照。</sys:String>
+  <sys:String x:Key="CharRefsCapped">只顯示前 {0:N0} 個參照。</sys:String>
+  <sys:String x:Key="CustomSetName">自訂組合 {0}</sys:String>
+  <sys:String x:Key="CustomSetUnnamed">自訂組合（{0} 顆寶石）</sys:String>
+  <sys:String x:Key="SocketNoIteminfoRow">未載入遊戲資料：無法得知寶石耐久</sys:String>
+  <sys:String x:Key="SocketStaleRow">存檔已在別處變更：請重新開啟此視窗</sys:String>
+  <sys:String x:Key="SocketFilled">已鑲嵌</sys:String>
+  <sys:String x:Key="SocketFilledClosed">已鑲嵌（槽位原本關閉，下次編輯時開啟）</sys:String>
+  <sys:String x:Key="SocketOpen">開啟</sys:String>
+  <sys:String x:Key="SocketClosed">關閉（鑲嵌時開啟）</sys:String>
+  <sys:String x:Key="DyeLoading">正在載入可染色物品…</sys:String>
+  <sys:String x:Key="DyeNoGameData">未載入染色資料：請先設定遊戲安裝資料夾。</sys:String>
+  <sys:String x:Key="DyeNone">這個存檔沒有可染色的物品。</sys:String>
+  <sys:String x:Key="DyeCount">{0:N0} 件物品</sys:String>
+  <sys:String x:Key="DyeNoPending">沒有待套用的變更。</sys:String>
+  <sys:String x:Key="MaxStackHint">最大堆疊：{0:N0}</sys:String>
+  <sys:String x:Key="IconsInaccessible">圖示：無法存取快取資料夾</sys:String>
+  <sys:String x:Key="IconsEmpty">圖示：無（工具 → 從遊戲資料擷取圖示…）</sys:String>
+  <sys:String x:Key="IconsDecodeFailed">圖示：{0:N0} 個檔案，{1} 個無法解碼（{2}）</sys:String>
+  <sys:String x:Key="IconsCount">圖示：{0:N0} 個檔案</sys:String>
+  <sys:String x:Key="LocStatusNotLoaded">在地化：未載入</sys:String>
+  <sys:String x:Key="LocStatusEntries">{0:N0} 筆</sys:String>
+  <sys:String x:Key="LocStatusNoPaloc">缺少 PALOC</sys:String>
+  <sys:String x:Key="LocStatusItems">{0:N0} 件物品</sys:String>
+  <sys:String x:Key="LocStatus">在地化：{0}</sys:String>
+  <sys:String x:Key="GrantNoInventory">這個存檔沒有背包區塊。</sys:String>
+  <sys:String x:Key="GrantReadFailed">無法讀取背包：{0}</sys:String>
+  <sys:String x:Key="GrantNoContainers">背包沒有任何容器。</sys:String>
+  <sys:String x:Key="GrantNoContainer">這個存檔還沒有代碼 {0} 的容器。</sys:String>
+  <sys:String x:Key="GrantEmptyContainer">容器 {0} 是空的，沒有可複製的物品。請先在遊戲中放入任一物品再試。</sys:String>
+  <sys:String x:Key="GrantFailed">給予失敗：{0}</sys:String>
+  <sys:String x:Key="MountUseSigil">請進入遊戲，使用任務神器中的印記以完成解鎖。</sys:String>
+  <sys:String x:Key="MountUnsupported">不支援的解鎖方式：{0}。</sys:String>
+  <sys:String x:Key="DragonInsertFailed">無法加入飛龍：{0}</sys:String>
+  <sys:String x:Key="MapActiveChar">目前操作的角色：{0}</sys:String>
+  <sys:String x:Key="AbyssNoOwnerLevel">（無關卡名稱）</sys:String>
+  <sys:String x:Key="BackupWriteFailed">無法將備份寫入 {0}：{1}</sys:String>
+  <sys:String x:Key="ChallengeAlreadyComplete">已經完成</sys:String>
+  <sys:String x:Key="ChallengeClaimInGame">已完成：請在遊戲中領取獎勵</sys:String>
+  <sys:String x:Key="ChallengeMultiStep">多階段挑戰（{0}），此方式不支援</sys:String>
+  <sys:String x:Key="ChallengeNotPickedUp">尚未在遊戲中取得對應的神器</sys:String>
+  <sys:String x:Key="ChallengeUnexpectedData">存檔資料不符預期（{0}）</sys:String>
+  <sys:String x:Key="GemPickerPick">選用</sys:String>
+  <sys:String x:Key="GemPickerPickTip">將這顆寶石套用到選取的鑲嵌槽。</sys:String>
+  <sys:String x:Key="ItemPickerToBag">+ 背包</sys:String>
 </ResourceDictionary>

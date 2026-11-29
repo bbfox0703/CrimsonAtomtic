@@ -136,7 +136,7 @@
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto"
           ColumnSpacing="12" Margin="0,8,0,0">
       <TextBlock Grid.Column="0"
-                 Text="{Binding SnapshotInfoText}"
+                 Text="{DynamicResource FindItemsSnapshot}"
                  Opacity="0.6"
                  VerticalAlignment="Center" />
       <Button Grid.Column="1"

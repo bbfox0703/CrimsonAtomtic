@@ -234,7 +234,7 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
         catch (Exception ex) when (ex is CrimsonSaveException or InvalidOperationException)
         {
             StatusMessage = UiText.Format("DyeSlotAddFailed", "Could not add {0}: {1} (code {2})",
-                pick.DisplayLabel, ex.Message, ex is CrimsonSaveException cse ? cse.ErrorCode : 0);
+                pick.DisplayLabel, ErrorText.Of(ex), ex is CrimsonSaveException cse ? cse.ErrorCode : 0);
             LoadSlots();
             return;
         }
@@ -267,7 +267,7 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
         }
         catch (CrimsonSaveException ex)
         {
-            row.LastError = $"{ex.Message} (code {ex.ErrorCode})";
+            row.LastError = ErrorText.Of(ex);
             return;
         }
         IsDirty = true;
@@ -301,7 +301,7 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
         }
         catch (CrimsonSaveException ex)
         {
-            StatusMessage = UiText.Format("DyeReadFailed", "Failed to read item: {0}", ex.Message);
+            StatusMessage = UiText.Format("DyeReadFailed", "Failed to read item: {0}", ErrorText.Of(ex));
             return;
         }
 
@@ -522,7 +522,7 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
         }
         catch (CrimsonSaveException ex)
         {
-            errorMessage = $"{ex.Message} (code {ex.ErrorCode})";
+            errorMessage = ErrorText.Of(ex);
             return false;
         }
         return true;
@@ -821,7 +821,7 @@ public sealed partial class DyeSlotRow : ObservableObject
 
         if (writes.Count == 0)
         {
-            LastError = "No pending changes.";
+            LastError = UiText.Get("DyeNoPending", "No pending changes.");
             return;
         }
 
@@ -868,7 +868,7 @@ public sealed partial class DyeSlotRow : ObservableObject
         {
             _parent.ResyncSnapshot();
             LastError = UiText.Format("DyeApplyCommitFailed", "Commit failed: {0} (code {1}) — nothing applied.",
-                commitEx.Message, commitEx.ErrorCode);
+                ErrorText.Of(commitEx), commitEx.ErrorCode);
             return;
         }
         _parent.ResyncSnapshot();

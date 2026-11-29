@@ -414,7 +414,7 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
             stateHashFieldIdx,
             gimmickInfoKey,
             gimmickName,
-            string.IsNullOrEmpty(ownerLevelName) ? "(no owner-level name)" : ownerLevelName,
+            string.IsNullOrEmpty(ownerLevelName) ? UiText.Get("AbyssNoOwnerLevel", "(no level name)") : ownerLevelName,
             fieldGimmickSaveKey,
             stateHash,
             RegionOfLevel(ownerLevelName),
@@ -463,9 +463,9 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
         }
         catch (CrimsonSaveException ex)
         {
-            row.LastError = $"{ex.Message} (code {ex.ErrorCode})";
+            row.LastError = ErrorText.Of(ex);
             StatusMessage = UiText.Format("AbyssGateToggleFailed", "Toggle failed on {0} / {1}: {2}",
-                row.OwnerLevelName, row.GimmickName, ex.Message);
+                row.OwnerLevelName, row.GimmickName, ErrorText.Of(ex));
             return;
         }
         row.LastError = null;

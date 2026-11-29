@@ -245,9 +245,7 @@ public sealed partial class MainWindowViewModel
         catch (Exception ex) when (ex is CrimsonSaveException or IOException or UnauthorizedAccessException
                                        or InvalidOperationException)
         {
-            var reason = ex is CrimsonSaveException cse
-                ? $"{ex.Message} ({CrimsonErrorCode.Name(cse.ErrorCode)})"
-                : ex.Message;
+            var reason = ErrorText.Of(ex);
             BulkOpStatus = UiText.Format("SaveFailedStatus", "Save failed: {0}", reason);
             AppLog.Write("save", $"Write to {path} failed: {reason}");
             if (AlertRequested is { } alert)
@@ -408,7 +406,7 @@ public sealed partial class MainWindowViewModel
         catch (CrimsonSaveException ex)
         {
             BulkOpStatus = UiText.Format("SaveAsReloadFailed",
-                "Saved to {0}, but reopening it failed: {1}", destinationPath, ex.Message);
+                "Saved to {0}, but reopening it failed: {1}", destinationPath, ErrorText.Of(ex));
             if (AlertRequested is { } alert)
             {
                 await alert(UiText.Get("SaveFailedTitle", "Save failed"), BulkOpStatus);
@@ -530,7 +528,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            BulkOpStatus = UiText.Format("RestoreFailed", "Restore failed: {0}", ex.Message);
+            BulkOpStatus = UiText.Format("RestoreFailed", "Restore failed: {0}", ErrorText.Of(ex));
             return;
         }
 
@@ -545,7 +543,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (CrimsonSaveException ex)
         {
-            BulkOpStatus = UiText.Format("RestoreReloadFailed", "Restored, but reload failed: {0}", ex.Message);
+            BulkOpStatus = UiText.Format("RestoreReloadFailed", "Restored, but reload failed: {0}", ErrorText.Of(ex));
         }
     }
 }

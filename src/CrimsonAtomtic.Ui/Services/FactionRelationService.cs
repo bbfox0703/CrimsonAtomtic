@@ -182,7 +182,7 @@ public sealed class FactionRelationService(ISaveLoader loader)
         }
         catch (CrimsonSaveException ex)
         {
-            return new FactionRelationApplyResult(applied, ex.Message);
+            return new FactionRelationApplyResult(applied, ErrorText.Of(ex));
         }
         var groups = 0;
         try
@@ -209,7 +209,7 @@ public sealed class FactionRelationService(ISaveLoader loader)
         }
         catch (CrimsonSaveException ex)
         {
-            return new FactionRelationApplyResult(applied, ex.Message, groups);
+            return new FactionRelationApplyResult(applied, ErrorText.Of(ex), groups);
         }
         return new FactionRelationApplyResult(applied, null, groups);
     }

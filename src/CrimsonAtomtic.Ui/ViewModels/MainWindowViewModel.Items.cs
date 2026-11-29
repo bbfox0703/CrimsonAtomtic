@@ -110,7 +110,7 @@ public sealed partial class MainWindowViewModel
         }
         else
         {
-            BulkOpStatus = UiText.Format("RemoveFailed", "Remove failed: {0}", error.Message);
+            BulkOpStatus = UiText.Format("RemoveFailed", "Remove failed: {0}", ErrorText.Of(error));
         }
     }
 
@@ -250,11 +250,11 @@ public sealed partial class MainWindowViewModel
             }
             catch (InvalidOperationException ex)
             {
-                return (null, ex.Message, string.Empty);
+                return (null, ErrorText.Of(ex), string.Empty);
             }
             catch (CrimsonSaveException ex)
             {
-                return (null, $"{ex.Message} (code {ex.ErrorCode})", string.Empty);
+                return (null, ErrorText.Of(ex), string.Empty);
             }
         });
 
@@ -273,12 +273,12 @@ public sealed partial class MainWindowViewModel
         using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
         if (_loadedPath is null || Summary is not { Blocks: { } blocks })
         {
-            return (false, "No save loaded.");
+            return (false, UiText.Get("DialogNoSaveLoaded", "No save loaded."));
         }
         var invBlock = FindFirstBlockByClassName(blocks, SaveSchemaNames.InventorySaveData);
         if (invBlock is null)
         {
-            return (false, "No InventorySaveData block in this save.");
+            return (false, UiText.Get("GrantNoInventory", "This save has no inventory block."));
         }
         BlockDetails invDetails;
         try
@@ -287,13 +287,13 @@ public sealed partial class MainWindowViewModel
         }
         catch (CrimsonSaveException ex)
         {
-            return (false, $"Could not read inventory: {ex.Message}");
+            return (false, UiText.Format("GrantReadFailed", "Could not read the inventory: {0}", ErrorText.Of(ex)));
         }
 
         var invListField = FindFieldByName(invDetails, SaveSchemaNames.InventoryList);
         if (invListField?.Elements is not { Count: > 0 } containers)
         {
-            return (false, "Inventory has no _inventorylist containers.");
+            return (false, UiText.Get("GrantNoContainers", "The inventory has no containers."));
         }
         // Find the container element whose _inventoryKey matches.
         var containerIdx = -1;
@@ -312,8 +312,7 @@ public sealed partial class MainWindowViewModel
         if (containerIdx < 0)
         {
             return (false,
-                $"No inventory container with _inventoryKey={inventoryKey} in this save "
-                + "(it may be virtual / not yet materialised).");
+                UiText.Format("GrantNoContainer", "This save has no container with key {0} yet.", inventoryKey));
         }
         var container = containers[containerIdx];
         var itemListField = FindFieldByName(container, SaveSchemaNames.ItemList);
@@ -322,8 +321,7 @@ public sealed partial class MainWindowViewModel
             || itemListField.Elements is not { Count: > 0 } items)
         {
             return (false,
-                $"Container _inventoryKey={inventoryKey} has no item to use as a clone template "
-                + "(empty container). Pick up any item into it in-game first, then retry.");
+                UiText.Format("GrantEmptyContainer", "Container {0} is empty, so there is no item to copy. Put any item into it in-game first, then retry.", inventoryKey));
         }
 
         var blockIdx = invBlock.Index;
@@ -345,7 +343,7 @@ public sealed partial class MainWindowViewModel
 
         if (clone is null)
         {
-            return (false, $"Grant failed: {error}.");
+            return (false, UiText.Format("GrantFailed", "Grant failed: {0}", error ?? string.Empty));
         }
         IsDirty = true;
         var name = localization.LookupItemName(itemKey, LocalizationProvider.DefaultLanguage)

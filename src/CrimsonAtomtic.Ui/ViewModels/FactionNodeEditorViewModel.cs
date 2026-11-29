@@ -249,7 +249,7 @@ public sealed partial class FactionNodeEditorViewModel : ObservableObject
                     ? UiText.Format("FactionDonePartial", "Done: set {0} node(s) ({1} already at target).",
                         applied, picked.Count - applied)
                     : UiText.Format("FactionDoneAll", "Done: set {0} node(s).", applied))
-                : UiText.Format("FactionFailed", "Failed: {0}. Reload without writing to revert.", err.Message);
+                : UiText.Format("FactionFailed", "Failed: {0}. Reload without writing to revert.", ErrorText.Of(err));
 
             if (applied > 0)
             {
