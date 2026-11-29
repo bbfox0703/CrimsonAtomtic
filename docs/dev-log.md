@@ -28,6 +28,24 @@ read from the top.
 
 -----
 
+## 2026-11-29 (v2.06.03) — The code audit's fixes released
+
+- **What changes:** everything in the entries below down to 2026-11-28. Nine player-facing bullets in
+  each language: six for changes a player notices, and one each for performance, UI fixes, and
+  stability and bug fixes (the user's grouping for this release).
+- **Release:** `VerPatch` 2 → 3 (game still 2.06); PR #65; tag → `a782fd8` (PR #65 merge); CI run
+  `46220587118` (about 4 minutes); crimson-rs `414430d`; exe `2.6.3.36` (build number unchanged from
+  v2.06.02); zip 22,445,797 B, sha256
+  `34334262fb2ef1961cd14ac781ca7d1c18cb7a126d9152e05f5fff71129476e6`, equal to the asset's GitHub
+  digest and the run log. Body = the bilingual notes only. Published 2026-11-29T03:35:52Z, Latest.
+- **Not verified:** the zip was published without the download checks (file list, exe version,
+  launch); the run log reports four files and no `crimson_rs.dll`. The AOT build made locally from the
+  same `src/` was launched and driven. Nothing was loaded in the game.
+- **Tests:** the live suite, 585 green, at `7b1e527`; only the version number changed under `src/`
+  after it. CI: 585 green, with the live tests skipping.
+
+-----
+
 ## 2026-11-29 (no release) — Version 2.06.03, and the two prompts left to check in the app
 
 - **What changes:** `VerPatch` 2 → **3**, so the next release is **v2.06.03** (game still 2.06; paver

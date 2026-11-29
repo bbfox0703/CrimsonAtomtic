@@ -8,24 +8,15 @@
 > **[status-archive.md](status-archive.md)**. Look there only when you need
 > the history behind a decision.
 >
-> Last updated: **2026-11-27** — the editor is aligned to game **2.06**
-> (paver `2/6/0/0xe1bd9840`, `dlc_01` revision 11, Steam build 26949954,
-> live since 2026-11-27), and **v2.06.02 is tagged, built and PUBLISHED**
-> (2026-11-27T13:22:50Z, marked Latest): version bumped 2.6.1 → 2.6.2 in
-> PR #61, tag → `b9034bb` (PR #61 merge), CI run `46005852913` (3 m 44 s),
-> crimson-rs `0a551a6`, exe `2.6.2.36`, zip 22,155,661 B, sha256
-> `f850854b…08ffd` (equal to the asset's GitHub digest and the run log).
-> The downloaded zip was checked before publishing: its `.sha256` matches,
-> it holds the four expected files with no `crimson_rs.dll`, the exe's
-> ProductVersion ends in `b9034bb`, and it launches as
-> `CrimsonAtomtic v2.06.02.36`. It ships the dye editor (re-enabled, slot
-> add/remove, free colour), Known Dye Colours, the faction relation /
-> contribution / node editors, the Abyss gate location columns and Add Item
-> learning item knowledge (PRs #57–#60). v2.06.01 (2026-11-27T03:55:25Z) was
-> the plain 2.06 alignment. slot103 is restored to its 2026-11-15 original
-> and the test backups are deleted. **Next task: pick from the backlog**
-> (not yet checked in-game: dye slot add/remove, Add Item knowledge, the
-> Abyss gate columns, relation-group edits).
+> Last updated: **2026-11-29** — the editor is aligned to game **2.06**
+> (paver `2/6/0/0xe1bd9840`, `dlc_01` revision 11), and **v2.06.03 is
+> tagged, built and PUBLISHED** (2026-11-29T03:35:52Z, marked Latest): tag →
+> `a782fd8` (PR #65 merge), CI run `46220587118`, crimson-rs `414430d`, exe
+> `2.6.3.36`, zip 22,445,797 B, sha256 `34334262…76e6` (equal to the asset's
+> GitHub digest and the run log). The zip was not downloaded and checked
+> before publishing, and nothing in this release was loaded in the game. It
+> ships the 2026-11-28 code audit's fixes. **Next task: pick from the
+> backlog**, or check the items under "Not yet checked in-game" below.
 >
 > **History moved to [dev-log.md](dev-log.md) (2026-11-28):** the
 > per-version narratives that used to follow here (2.00 to 2.06) and the
@@ -33,14 +24,13 @@
 
 ## Current state
 
-As of 2026-11-28. What shipped, release by release, is in
+As of 2026-11-29. What shipped, release by release, is in
 [dev-log.md](dev-log.md).
 
-- **Release: v2.06.02 is the current Latest** (published
-  2026-11-27T13:22:50Z; tag → `b9034bb`, exe `2.6.2.36`; full record in the
-  dev log). `main` and `dev` matched at `a336412` (PR #63) before the dev-log
-  change. The csproj stamps `2.6.2`, so the next editor-only release is
-  **v2.06.03**; a game minor bump resets `VerPatch` to 1.
+- **Release: v2.06.03 is the current Latest** (published
+  2026-11-29T03:35:52Z; tag → `a782fd8`, exe `2.6.3.36`; full record in the
+  dev log). The csproj stamps `2.6.3`, so the next editor-only release is
+  **v2.06.04**; a game minor bump resets `VerPatch` to 1.
 - **Game: aligned to 2.06** (paver `2/6/0/0xe1bd9840`, `dlc_01` revision 11,
   Steam build 26949954). The compatibility gate is the `(major, minor)` pair
   plus a patch floor, all read from the crimson-rs C ABI, not hand-coded;
@@ -60,11 +50,11 @@ As of 2026-11-28. What shipped, release by release, is in
   `rollForward: disable`), ILCompiler pin 10.0.15. SkiaSharp 3.119.4, HarfBuzzSharp 8.3.1.5 and
   Tmds.DBus.Protocol 0.94.2 stay at the versions Avalonia 12.2 is built
   against; `Directory.Packages.props` says why.
-- **Health:** 585 C# and 51 Python tests green on 2026-11-29 (`dev`), against the live
+- **Health:** 585 C# and 53 Python tests green on 2026-11-29 (`dev`), against the live
   2.06 install, about 7.5 min for the C# suite; AOT publish without warnings.
 - **Code audit 2026-11-28:** fixed except what waits on data or an in-game check;
   the open rows are in [the control table](code-audit-2026-11-28-control.md).
-- **Not yet checked in-game:** dye slot add / remove, Add Item learning the
+- **Not yet checked in-game:** everything in v2.06.03; dye slot add / remove, Add Item learning the
   item's knowledge, the Abyss gate region / altitude columns, relation-group
   edits. slot103 is restored to its 2026-11-15 original, and no test backups
   remain.
