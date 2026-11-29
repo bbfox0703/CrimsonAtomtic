@@ -28,6 +28,20 @@ read from the top.
 
 -----
 
+## 2026-11-29 (no release) — Version 2.06.03, and the two prompts left to check in the app
+
+- **What changes:** `VerPatch` 2 → **3**, so the next release is **v2.06.03** (game still 2.06; paver
+  `2/6/0/0xe1bd9840`). crimson-rs stays at `414430d`: the three commits after it on its `main` touch
+  Python and docs only.
+- **Checked in the AOT build** (Windows UI Automation, a copy of slot102): with an unsaved edit, File →
+  Exit, the window's X and File → Open each ask first (B2-01); Save asks when the file's time changed
+  after it was opened, and declining leaves the document unsaved (B2-09); opening another save closes
+  the Sockets window; with nothing unsaved the editor closes without asking.
+- **Not verified:** restore over a slot with a newer `lobby.save`, and the prompts for a failed backup
+  and a damaged save (tests only). Nothing of the audit's work was loaded in the game.
+
+-----
+
 ## 2026-11-29 (no release) — Two uv traps made harmless
 
 - **What changes (for maintainers):** two ordinary commands did damage here, and a note in the docs was

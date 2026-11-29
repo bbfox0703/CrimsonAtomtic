@@ -81,7 +81,7 @@ Block [1](code-audit-2026-11-28-block1-interop.md) /
 
 | ID | 標題 | 嚴重度 | 確認 | 批次 | 狀態 | 修正 | 備註 |
 |---|---|---|---|---|---|---|---|
-| B2-01 | File → Exit 呼叫 `desktop.Shutdown()`，繞過未存檔提示 | bug | 確認 | P1 | 已修 | `09394d6` | desktop.Shutdown() 會忽略 e.Cancel；改走 Close()。需實機確認一次。 需實機確認一次。 |
+| B2-01 | File → Exit 呼叫 `desktop.Shutdown()`，繞過未存檔提示 | bug | 確認 | P1 | 已修 | `09394d6` | desktop.Shutdown() 會忽略 e.Cancel；改走 Close()。需實機確認一次。 需實機確認一次。 已在 AOT 版 app 內確認（離開、視窗 X、開啟）。 |
 | B2-02 | 開啟存檔、還原備份、Review→Discard 都經由 `LoadSave`，而 `LoadSave` 不檢查未存檔變更 | bug | 確認 | P1 | 已修 | `09394d6` | Open / Restore 前沒有未存檔確認；Review→Discard 是使用者自己選的，不算缺陷。 |
 | B2-03 | 非 modal 工具視窗在 Open / Save As / Restore 之後仍持有舊路徑與舊索引：讀舊檔、寫新文件 | bug | 確認 | P2 | 已修 | `30dd0ce` | 工具視窗用 Show(this)，Load / SaveAs 不關閉；與 B5-01、B4-01、B4-10、B5-02 一起用文件世代 token 修。 |
 | B2-04 | File → Save 直接綁定 `SaveCommand`：寫檔失敗會讓 process 崩潰並遺失所有編輯 | bug | 確認 | P1 | 已修 | `09394d6` | Save 失敗直接讓 process 崩潰；HMAC_UNVERIFIED（−28）讓這條更容易觸發。 |
@@ -89,7 +89,7 @@ Block [1](code-audit-2026-11-28-block1-interop.md) /
 | B2-06 | Add Dye 流程修改了存檔卻沒有寫 Journal，關閉時不會出現未存檔提示 | bug | 確認 | P1 | 已修 | `09394d6` | Add Dye 不記 Journal；根因是 B2-14 兩個 dirty 來源。 |
 | B2-07 | `CommitFieldEditAsync` / `MakeFieldAbsent`：mutation 成功後的重新讀取不在 try 內 | bug | 確認 | P4 | 已修 | `5127921` | mutation 後的重新讀取在 try 外，且早於 IsDirty / Journal。 |
 | B2-08 | 寫檔不是原子操作；備份失敗時仍照樣覆寫 | risk | 部分 | P1 | 已修 | `09394d6` | 上游已改為 temp + fsync + rename（半修）；C# 的「備份失敗仍照寫」與缺 OS 錯誤細節仍在。 |
-| B2-09 | 存檔前沒有偵測「載入後檔案已被外部修改」，也沒有偵測遊戲是否在執行；mtime 回填會掩蓋這件事 | risk | 確認 | P1 | 已修 | `09394d6` | 存檔前不檢查外部修改；mtime 回填會掩蓋。 需實機確認一次。 |
+| B2-09 | 存檔前沒有偵測「載入後檔案已被外部修改」，也沒有偵測遊戲是否在執行；mtime 回填會掩蓋這件事 | risk | 確認 | P1 | 已修 | `09394d6` | 存檔前不檢查外部修改；mtime 回填會掩蓋。 需實機確認一次。 已在 AOT 版 app 內確認。 |
 | B2-10 | mtime 保留使用本地時間 API；備份時間戳記也用本地時間 | risk | 部分 | P1 | 已修 | `09394d6` | 只有備份資料夾用本地時間命名、可能被錯刪是真的；mtime 來回轉換在同 process 內無損，未重現。 |
 | B2-11 | 還原 `Unknown` 平台的備份時，會寫進「最近使用的 launcher」的正式存檔樹 | risk | 確認 | P1 | 已修 | `09394d6` | Unknown 平台還原到 discovered[0]；註解也錯。 |
 | B2-12 | 還原不是原子操作，可能讓 `save.save` 與 `lobby.save` 不同步；目前狀態不會先備份 | risk | 確認 | P1 | 已修 | `09394d6` | 還原不是原子操作，殘留舊 lobby.save；不先備份是有寫明的設計，但仍改為先移到 PreRestore。 |
