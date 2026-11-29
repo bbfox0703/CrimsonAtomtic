@@ -35,7 +35,7 @@ Versions tested: 1.06.
 Example — build a real-case pack for MissionKey + QuestKey + QuestGaugeKey,
 which the other session can iterate over without re-running crimson_rs:
 
-    python tools/analyze/extract_keycases.py \\
+    uv run python tools/analyze/extract_keycases.py \\
         --save     "%LOCALAPPDATA%/Pearl Abyss/CD/save/<userid>/slot0/save.save" \\
         --catalogs out/analyze/2026-05-14_catalogs/ \\
         --type     MissionKey --type QuestKey --type QuestGaugeKey \\
@@ -47,14 +47,14 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections import defaultdict
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable, TextIO
+from typing import Any, TextIO
 
 # Make tools/ importable when run as a plain script.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from common.cli import require_args  # noqa: E402
+from common.cli import load_crimson_rs, require_args  # noqa: E402
 
 # PALOC type bytes we *know* a meaning for (status.md). Carrying them as a
 # fixed list — rather than dumping every byte we saw — keeps each row's
@@ -140,6 +140,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def load_iteminfo(path: Path) -> dict[int, str]:
+    """ItemKey -> string_key, skipping rows without a name.
+
+    An empty string_key is a row whose name was never read (a catalog
+    dumped without the table header), so it does not resolve the key.
+    """
     if not path.is_file():
         return {}
     out: dict[int, str] = {}
@@ -148,7 +153,7 @@ def load_iteminfo(path: Path) -> dict[int, str]:
             d = json.loads(line)
             k = d.get("key")
             s = d.get("string_key")
-            if isinstance(k, int) and isinstance(s, str):
+            if isinstance(k, int) and isinstance(s, str) and s:
                 out[k] = s
     return out
 
@@ -226,6 +231,21 @@ def iter_blocks(
                     )
 
 
+def sibling_value(f: dict) -> Any:
+    """What a sibling field shows: its scalar, a stub of a compound, or None for nothing."""
+    kind = f.get("kind")
+    if kind in SCALAR_KINDS:
+        return scalar_value(f)
+    if kind in ("object_list", "dynamic_array"):
+        count = f.get("count") or 0
+        return f"<{kind}, {count} elements>" if count else None
+    if kind == "object_locator":
+        child = f.get("child")
+        if isinstance(child, dict):
+            return f"<locator -> {child.get('class_name', '?')}>"
+    return None
+
+
 def collect_block_siblings(
     block: dict, exclude_field_index: int, max_siblings: int
 ) -> tuple[dict[str, Any], dict[str, str]]:
@@ -247,31 +267,11 @@ def collect_block_siblings(
     types: dict[str, str] = {}
     overflow = 0
     for idx, f in enumerate(block.get("fields", [])):
-        if idx == exclude_field_index:
-            continue
-        if not f.get("present"):
+        if idx == exclude_field_index or not f.get("present"):
             continue
         name = f.get("name") or f"#{idx}"
-        kind = f.get("kind")
         type_name = f.get("type_name") or ""
-        slot: Any = None
-        if kind in SCALAR_KINDS:
-            v = scalar_value(f)
-            if v is None:
-                continue
-            slot = v
-        elif kind == "object_list":
-            count = f.get("count") or 0
-            if count:
-                slot = f"<object_list, {count} elements>"
-        elif kind == "dynamic_array":
-            count = f.get("count") or 0
-            if count:
-                slot = f"<dynamic_array, {count} elements>"
-        elif kind == "object_locator":
-            child = f.get("child")
-            if isinstance(child, dict):
-                slot = f"<locator -> {child.get('class_name', '?')}>"
+        slot = sibling_value(f)
         if slot is None:
             continue
         if len(siblings) >= max_siblings:
@@ -404,17 +404,7 @@ def main() -> int:
     require_args(parser)
     args = parser.parse_args()
 
-    try:
-        import crimson_rs  # type: ignore[import-not-found]
-    except ImportError as e:
-        print(
-            "crimson_rs is not importable. "
-            "Run scripts\\setup_python_env.ps1 to install it from "
-            "vendor/crimson-rs.\n"
-            f"  underlying error: {e}",
-            file=sys.stderr,
-        )
-        return 1
+    crimson_rs = load_crimson_rs()
 
     if not args.save.is_file():
         print(f"not a file: {args.save}", file=sys.stderr)

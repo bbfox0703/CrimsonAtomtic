@@ -1,4 +1,3 @@
-using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 
@@ -11,7 +10,7 @@ namespace CrimsonAtomtic.Ui.Views;
 /// surface area. ~30 lines of code-behind covers it.
 ///
 /// Use via <see cref="ShowAsync"/>: it sets the message, opens
-/// modally over <paramref name="owner"/>, and resolves to
+/// modally over the owner, and resolves to
 /// <c>true</c> when the user picks Yes / <c>false</c> for No (or
 /// closes the window any other way — close = No).
 /// </summary>
@@ -50,7 +49,7 @@ public sealed partial class ConfirmDialog : Window
         var dlg = new ConfirmDialog { Title = title };
         dlg.MessageText.Text = message;
         dlg.NoButton.IsVisible = false;
-        dlg.YesButton.Content = "OK";
+        dlg.YesButton.Content = Services.UiText.Get("DialogOk", "OK");
         await dlg.ShowDialog<bool>(owner);
     }
 

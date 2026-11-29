@@ -35,24 +35,27 @@ public sealed class App : Application
             {
                 loader.Dispose();
                 localization.Dispose();
+                AppSettingsStore.Flush(TimeSpan.FromSeconds(2));
             };
 
+            // Only the Windows platform layer exists; another OS is refused
+            // up front instead of failing deep in a Windows path.
+            if (!OperatingSystem.IsWindows())
+            {
+                throw new PlatformNotSupportedException("CrimsonAtomtic runs on Windows only for now.");
+            }
             var paths = new WindowsPlatformPaths();
+            AppLog.Current = new FileAppLog(paths.LogDirectory);
+            AppLog.Write("app", $"Started {typeof(App).Assembly.GetName().Version}");
 
             // Best-effort localization bootstrap. Failure (no game install
             // detected, PAZ extraction error, PALOC parse error) leaves
             // the provider in a "not loaded" state — the editor still
             // functions, just without localized name resolution.
-            localization.TryBootstrapFromGameRoot(paths.GameInstallRoot);
-
-            // Apply the user's previously-saved secondary-language pick
-            // (if any). The provider silently rejects unknown codes so a
-            // stale settings file from a pre-discovery build degrades.
-            var settings = AppSettingsStore.Load(paths.LocalAppDataDirectory);
-            if (!string.IsNullOrEmpty(settings.SecondaryLanguage))
-            {
-                localization.SecondaryLanguage = settings.SecondaryLanguage;
-            }
+            // The bootstrap itself runs once the window is open (see Opened
+            // below), so the window appears at once and shows that game data
+            // is loading.
+            var settings = AppSettingsStore.Current(paths.LocalAppDataDirectory);
 
             // UI language wiring. Resolve effective code from settings
             // (explicit pick wins) + OS UI culture (auto-detect fallback)
@@ -93,8 +96,6 @@ public sealed class App : Application
             // resolved on-demand per CharacterKey when a dialog asks
             // for one (mercenary list is small enough that batching
             // isn't worth it).
-            localization.ConfigurePortraitProvider(
-                CrimsonAtomtic.Ui.Services.PortraitProvider.ResolveRoot(paths.LocalAppDataDirectory));
 
             // Backup service: pure file-system orchestrator, no native deps.
             // Lives for the app lifetime alongside the loader so the same
@@ -109,6 +110,26 @@ public sealed class App : Application
             // Cross-restart placement: load last-session position / size /
             // maximized state and apply BEFORE the window is shown (validation
             // against the monitors present this session happens on Opened).
+            // An exception no handler caught (an async void handler, a
+            // fire-and-forget task) is shown instead of ending the process.
+            AppErrors.Sink = ex => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                ConfirmDialog.ShowAlertAsync(mainWindow,
+                    UiText.Get("UnhandledErrorTitle", "Something went wrong"),
+                    UiText.Format("UnhandledErrorBody",
+                        "An operation failed: {0}\n\nThe editor kept running; your edits are still in memory. "
+                        + "Save them, or reload the save, before trying again.",
+                        ex.Message)).SafeFireAndForget(_ => { }));
+            Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
+            {
+                e.Handled = true;
+                AppErrors.Report(e.Exception);
+            };
+            TaskScheduler.UnobservedTaskException += (_, e) =>
+            {
+                e.SetObserved();
+                AppErrors.Report(e.Exception);
+            };
+
             mainWindow.AttachWindowState(
                 new CrimsonAtomtic.Ui.Services.WindowStateStore(paths.LocalAppDataDirectory));
 
@@ -126,6 +147,22 @@ public sealed class App : Application
             var startupSettings = settings;
             mainWindow.Opened += async (_, _) =>
             {
+                // Bootstrap with the window disabled: nothing can look a name
+                // up while tables load and DLC rows merge into them, which
+                // crimson-rs does not allow alongside lookups. The saved
+                // secondary language is applied after it (an unknown code
+                // is ignored), then the portrait cache keyed on the install.
+                var mainVm = (MainWindowViewModel)mainWindow.DataContext!;
+                await mainVm.LoadGameDataAsync(() =>
+                {
+                    localization.TryBootstrapFromGameRoot(paths.GameInstallRoot);
+                    if (!string.IsNullOrEmpty(startupSettings.SecondaryLanguage))
+                    {
+                        localization.SecondaryLanguage = startupSettings.SecondaryLanguage;
+                    }
+                    return localization.ConfigurePortraitProvider(
+                        CrimsonAtomtic.Ui.Services.PortraitProvider.ResolveRoot(paths.LocalAppDataDirectory));
+                });
                 var versionOk = await GameVersionMismatchDialog.ShowIfMismatchedAsync(
                     mainWindow, localization.GameDataVersion);
                 if (!versionOk)

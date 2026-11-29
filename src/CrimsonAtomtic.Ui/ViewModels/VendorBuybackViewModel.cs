@@ -35,22 +35,22 @@ namespace CrimsonAtomtic.Ui.ViewModels;
 public sealed partial class VendorBuybackViewModel : ObservableObject
 {
     /// <summary>Top-level class carrying the per-store buyback lists.</summary>
-    private const string StoreSaveDataClass = "StoreSaveData";
+    private const string StoreSaveDataClass = SaveSchemaNames.StoreSaveData;
 
     /// <summary>Field name of the object-list of stores on the singleton.</summary>
-    private const string StoreListFieldName = "_storeDataList";
+    private const string StoreListFieldName = SaveSchemaNames.StoreDataList;
 
     /// <summary>Field name of the per-store buyback object-list.</summary>
-    private const string BuybackListFieldName = "_storeSoldItemDataList";
+    private const string BuybackListFieldName = SaveSchemaNames.StoreSoldItemDataList;
 
     /// <summary>Per-store scalar identifying which store this is.</summary>
-    private const string StoreKeyFieldName = "_storeKey";
+    private const string StoreKeyFieldName = SaveSchemaNames.StoreKey;
 
     /// <summary>Per-item scalars on each <c>ItemSaveData</c> element.</summary>
     private const string ItemKeyFieldName    = "_itemKey";
-    private const string StackCountFieldName = "_stackCount";
+    private const string StackCountFieldName = SaveSchemaNames.StackCount;
     private const string EnduranceFieldName  = "_endurance";
-    private const string TimePushedFieldName = "_timeWhenPushItem";
+    private const string TimePushedFieldName = SaveSchemaNames.TimeWhenPushItem;
 
     private readonly ISaveLoader _loader;
     private readonly LocalizationProvider _localization;
@@ -117,7 +117,10 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
         _localization = localization;
         _journal = journal;
         _savePath = savePath;
+        _guard = new SnapshotGuard(loader);
     }
+
+    private readonly SnapshotGuard _guard;
 
     /// <summary>
     /// Build a fresh VM against the loaded save. Returns <c>null</c>
@@ -138,6 +141,7 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(blocks);
 
         var vm = new VendorBuybackViewModel(loader, localization, journal, savePath);
+        var unreadable = 0;
         foreach (var b in blocks)
         {
             if (!string.Equals(b.ClassName, StoreSaveDataClass, StringComparison.Ordinal))
@@ -151,6 +155,7 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
             }
             catch (CrimsonSaveException)
             {
+                unreadable++;
                 continue;
             }
             vm.CollectFromStoreBlock(top, b.Index);
@@ -171,7 +176,8 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
         var distinctStores = new HashSet<uint>();
         foreach (var r in vm._allItems) distinctStores.Add(r.StoreKey);
         vm.StatusMessage = UiText.Format("BuybackHeaderStatus",
-            "{0} sold item(s) across {1} store(s).", vm._allItems.Count, distinctStores.Count);
+            "{0} sold item(s) across {1} store(s).", vm._allItems.Count, distinctStores.Count)
+            + (unreadable > 0 ? UiText.Format("ScanSkippedBlocks", " ({0} block(s) could not be read and were left out.)", unreadable) : string.Empty);
         return vm;
     }
 
@@ -202,7 +208,7 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
             {
                 if (string.Equals(f.Name, StoreKeyFieldName, StringComparison.Ordinal)
                     && f.Present
-                    && TryParseScalarUInt(f.Value, out var sk)
+                    && SaveFieldValues.TryParseUInt(f.Value, out var sk)
                     && sk <= uint.MaxValue)
                 {
                     storeKey = (uint)sk;
@@ -231,27 +237,27 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
                 {
                     if (!f.Present) continue;
                     if (string.Equals(f.Name, ItemKeyFieldName, StringComparison.Ordinal)
-                        && TryParseScalarUInt(f.Value, out var ik) && ik <= uint.MaxValue)
+                        && SaveFieldValues.TryParseUInt(f.Value, out var ik) && ik <= uint.MaxValue)
                     {
                         itemKey = (uint)ik;
                     }
                     else if (string.Equals(f.Name, StackCountFieldName, StringComparison.Ordinal)
-                             && TryParseScalarUInt(f.Value, out var sc))
+                             && SaveFieldValues.TryParseUInt(f.Value, out var sc))
                     {
                         stackCount = sc;
                     }
                     else if (string.Equals(f.Name, EnduranceFieldName, StringComparison.Ordinal)
-                             && TryParseScalarUInt(f.Value, out var ed))
+                             && SaveFieldValues.TryParseUInt(f.Value, out var ed))
                     {
                         endurance = ed;
                     }
                     else if (string.Equals(f.Name, TimePushedFieldName, StringComparison.Ordinal)
-                             && TryParseScalarUInt(f.Value, out var ta))
+                             && SaveFieldValues.TryParseUInt(f.Value, out var ta))
                     {
                         soldAt = ta;
                     }
                 }
-                var (nameEn, nameSec) = ResolveItemNames(itemKey);
+                var (nameEn, nameSec) = _localization.ItemNames(itemKey);
                 var row = new VendorBuybackRow(
                     parent: this,
                     blockIndex: blockIdx,
@@ -278,18 +284,6 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
         return string.IsNullOrEmpty(name)
             ? $"Store {storeKey}"
             : name;
-    }
-
-    private (string English, string? Secondary) ResolveItemNames(uint itemKey)
-    {
-        var en = _localization.LookupItemName(itemKey, LocalizationProvider.DefaultLanguage)
-                 ?? _localization.ItemInfoStringKey(itemKey)
-                 ?? itemKey.ToString(CultureInfo.InvariantCulture);
-        var secondaryLang = _localization.SecondaryLanguage;
-        string? sec = string.IsNullOrEmpty(secondaryLang)
-            ? null
-            : _localization.LookupItemName(itemKey, secondaryLang);
-        return (en, sec);
     }
 
     private void ApplyFilter()
@@ -335,22 +329,50 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
     /// removed one (list-shift contract — without this, a follow-up
     /// remove on a sibling would target the wrong element).
     /// </summary>
-    internal void ApplyRemove(VendorBuybackRow row)
+    internal async Task ApplyRemoveAsync(VendorBuybackRow row)
     {
+        if (WriteGate.IsBusy)
+        {
+            row.LastError = StatusMessage = UiText.Get("WriteGateBusy", "Another edit is still running; try again when it finishes.");
+            return;
+        }
+        if (_guard.IsStale)
+        {
+            row.LastError = UiText.Get("BuybackSnapshotStaleRow", "save changed elsewhere — reopen this dialog");
+            StatusMessage = UiText.Get("BuybackSnapshotStale",
+                "The save was changed in another window since this list was built, so a row may "
+                + "point at a different entry now. Close and reopen Vendor Buyback before removing.");
+            return;
+        }
         var path = new[] { new PathStep(row.StoreListFieldIdx, row.StoreElementIdx) };
+        // The game never writes an empty buyback list: a store with nothing
+        // sold has the list absent, so removing the last entry clears it.
+        var isLast = !_allItems.Any(r => r != row && r.BlockIndex == row.BlockIndex
+                                         && r.StoreElementIdx == row.StoreElementIdx);
         try
         {
-            _loader.ListRemoveElement(
-                row.BlockIndex, path,
-                (int)row.BuybackListFieldIdx,
-                (int)row.BuybackElementIdx);
+            await WriteGate.RunAsync(() =>
+            {
+                if (isLast)
+                {
+                    _loader.SetObjectListPresent(row.BlockIndex, path, (int)row.BuybackListFieldIdx, makePresent: false);
+                }
+                else
+                {
+                    _loader.ListRemoveElement(
+                        row.BlockIndex, path,
+                        (int)row.BuybackListFieldIdx,
+                        (int)row.BuybackElementIdx);
+                }
+            });
         }
         catch (CrimsonSaveException ex)
         {
-            row.LastError = $"{ex.Message} (code {ex.ErrorCode})";
-            StatusMessage = UiText.Format("BuybackRemoveFailed", "Remove failed: {0}", ex.Message);
+            row.LastError = ErrorText.Of(ex);
+            StatusMessage = UiText.Format("BuybackRemoveFailed", "Remove failed: {0}", ErrorText.Of(ex));
             return;
         }
+        _guard.Resync();
         // Shift down every sibling at index > removed.
         var sameStoreSiblings = new List<VendorBuybackRow>();
         var removedIdx = row.BuybackElementIdx;
@@ -381,20 +403,6 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
         OnPropertyChanged(nameof(FilterCountText));
     }
 
-    private static bool TryParseScalarUInt(string formatted, out ulong value)
-    {
-        value = 0;
-        if (!ScalarFieldEditing.TryParse(formatted, out var rawText, out var tag))
-        {
-            return false;
-        }
-        if (tag is not ("u8" or "u16" or "u32" or "u64"))
-        {
-            return false;
-        }
-        return ulong.TryParse(rawText, NumberStyles.Integer,
-                              CultureInfo.InvariantCulture, out value);
-    }
 }
 
 /// <summary>
@@ -497,7 +505,7 @@ public sealed partial class VendorBuybackRow : ObservableObject
     }
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
-    private void Remove() => _parent.ApplyRemove(this);
+    private Task RemoveAsync() => _parent.ApplyRemoveAsync(this);
 
     /// <summary>
     /// Jump to this sold item's ItemSaveData in the main window's

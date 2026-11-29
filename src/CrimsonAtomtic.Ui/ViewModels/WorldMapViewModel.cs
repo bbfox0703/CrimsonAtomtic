@@ -106,7 +106,7 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
     public bool HasMap => Basemap is not null;
 
     public string BasemapPathLabel => string.IsNullOrEmpty(BasemapPath)
-        ? "(no map selected)"
+        ? UiText.Get("WorldMapNoMap", "(no map selected)")
         : BasemapPath!;
 
     /// <summary>
@@ -154,6 +154,19 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty]
     private string _cursorCoordsText = string.Empty;
+
+    /// <summary>
+    /// Build the map with the basemap picked last time. A basemap file that
+    /// is gone opens the map without one.
+    /// </summary>
+    public static async Task<WorldMapViewModel> CreateAsync(
+        ISaveLoader loader, IPlatformPaths paths, LocalizationProvider localization)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        var saved = AppSettingsStore.Current(paths.LocalAppDataDirectory).WorldMapPath;
+        var bitmap = await Task.Run(() => WorldMapBasemapService.TryLoad(saved));
+        return new WorldMapViewModel(loader, paths, localization, bitmap, bitmap is null ? null : saved);
+    }
 
     public WorldMapViewModel(
         ISaveLoader loader,
@@ -215,8 +228,8 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
                     (englishName, secondaryName) = ResolveNamePair(
                         localization, "CharacterKey", rawKey);
                     nameDisplay = FormatNamePair(englishName, secondaryName)
-                                  ?? "Active char";
-                    nameDisplay = "Active char — " + nameDisplay;
+                                  ?? string.Empty;
+                    nameDisplay = UiText.Format("MapActiveChar", "Active character: {0}", nameDisplay);
                     break;
                 case PositionKind.Mercenary:
                     rawKey = rec.CharacterKey;
@@ -266,33 +279,17 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Resolve <paramref name="typeName"/> + <paramref name="key"/> into
-    /// English + secondary names by re-using the LocalizationProvider's
-    /// public resolver. Returns <c>(null, null)</c> when the catalog
-    /// isn't loaded or the key has no entry.
+    /// Resolve <paramref name="typeName"/> + <paramref name="key"/> into its
+    /// English and secondary names. (null, null) when the catalog isn't
+    /// loaded or the key has no entry.
     /// </summary>
     private static (string? English, string? Secondary) ResolveNamePair(
         LocalizationProvider localization, string typeName, uint key)
     {
         if (key == 0) return (null, null);
-        // ResolveByFieldTypeName returns the pre-formatted "English / Secondary"
-        // (or just one side, or empty). For filter matching we want the
-        // raw per-language strings, not the joined display form. Re-derive
-        // by calling each language separately via the existing low-level
-        // PALOC + table-driven entry points the provider exposes.
-        //
-        // Simpler approach for now: split the formatted result back. The
-        // formatter joins with " / " so a single split works for the
-        // bilingual case. Single-language results have no " / " and land
-        // entirely in English.
-        var combined = localization.ResolveByFieldTypeName(typeName, key);
-        if (string.IsNullOrEmpty(combined)) return (null, null);
-        var sep = combined.IndexOf(" / ", StringComparison.Ordinal);
-        if (sep < 0)
-        {
-            return (combined, null);
-        }
-        return (combined[..sep], combined[(sep + 3)..]);
+        var (english, secondary) = localization.ResolveByFieldTypeNamePair(typeName, key);
+        return (string.IsNullOrEmpty(english) ? null : english,
+                string.IsNullOrEmpty(secondary) ? null : secondary);
     }
 
     /// <summary>
@@ -317,9 +314,10 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
     /// so the dialog auto-loads it on next launch. Called by the view's
     /// "Pick Map…" handler after the file picker resolves.
     /// </summary>
-    public void SetBasemap(string path)
+    public async Task SetBasemapAsync(string path)
     {
-        var bitmap = WorldMapBasemapService.TryLoad(path);
+        // Decoding a full-size map image takes a moment; off the UI thread.
+        var bitmap = await Task.Run(() => WorldMapBasemapService.TryLoad(path));
         if (bitmap is null)
         {
             return;
@@ -353,10 +351,7 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
 
     private void PersistPathToSettings(string path)
     {
-        var existing = AppSettingsStore.Load(_paths.LocalAppDataDirectory);
-        AppSettingsStore.TrySave(
-            _paths.LocalAppDataDirectory,
-            existing with { WorldMapPath = path });
+        AppSettingsStore.UpdateAsync(_paths.LocalAppDataDirectory, s => s with { WorldMapPath = path }).SafeFireAndForget();
     }
 
     /// <summary>

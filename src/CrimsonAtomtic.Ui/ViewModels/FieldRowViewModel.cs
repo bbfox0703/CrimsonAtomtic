@@ -49,10 +49,9 @@ public sealed partial class FieldRowViewModel : ObservableObject
 
         // Three editable shapes:
         //   1. Present scalar — parse "raw <tag>" from row.Value.
-        //   2. Absent scalar (schema fixed_prefix / fixed_suffix, MetaKind 0
-        //      or 2) — Rust erases the underlying kind to Absent on the
-        //      JSON side, so we infer the editable tag from the schema
-        //      TypeName instead. Apply routes to SetScalarFieldPresent.
+        //   2. Absent scalar — its Value carries no tag, so the type comes
+        //      from row.ScalarTag, the schema's own. Apply routes to
+        //      SetScalarFieldPresent.
         //   3. Everything else — locators, lists, vectors, bytes — not
         //      reachable through this textbox; IsEditable stays false.
         if (ScalarFieldEditing.IsScalarKind(row.Kind)
@@ -83,15 +82,14 @@ public sealed partial class FieldRowViewModel : ObservableObject
             }
         }
         else if (!row.Present
-            && (row.MetaKind == 0 || row.MetaKind == 2)
-            && ScalarFieldEditing.TryInferTypeTagFromSchema(row.TypeName, row.MetaSize, out var inferredTag)
-            && ScalarFieldEditing.SupportedTypeTags.Contains(inferredTag))
+            && row.ScalarTag is { } schemaTag
+            && ScalarFieldEditing.SupportedTypeTags.Contains(schemaTag))
         {
             // Absent scalar — schema knows the shape, just no value yet.
             // The edit panel opens empty; the user types a value, hits
             // Apply, and CommitFieldEdit routes the call through the
             // SetScalarFieldPresent path because Present is still false.
-            _typeTag = inferredTag;
+            _typeTag = schemaTag;
             _committedRawText = string.Empty;
             _rawText = string.Empty;
             IsEditable = true;
@@ -170,7 +168,7 @@ public sealed partial class FieldRowViewModel : ObservableObject
     /// <summary>
     /// Commit a fresh decoded view of this row (from a re-fetch after
     /// mutation). Updates DisplayValue and resets the edit baseline so the
-    /// edit textbox no longer reads as "dirty".
+    /// edit textbox reads as clean.
     /// </summary>
     public void ApplyCommittedValue(DecodedFieldRow fresh)
     {

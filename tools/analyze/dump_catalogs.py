@@ -8,6 +8,7 @@ from each entry's decimal-encoded u64 string_key).
 
 Outputs (under `--out <dir>`):
     iteminfo.jsonl              one row per item, full `parse_iteminfo_from_bytes` dict
+                                (body + header, so `string_key` is filled in)
     paloc_<lang>.jsonl          one row per PALOC entry; columns include
                                 `unk_id`, raw `string_key` string, derived
                                 `key` (upper 32 bits), `type_byte` (lower 8
@@ -19,18 +20,20 @@ substrate the user asked for: "given an unknown Key value, does any catalog
 recognise it? does it collide with a known namespace's value range?".
 
 Skipped from this v1 (still useful, but additional work):
-- `stringinfo.pabgb` — no Python binding yet; needs an upstream PR adding
-  one. Lives at `0008/gamedata/binary__/client/bin/stringinfo.pabgb`.
-- `skill.pabgb` + `skill.pabgh` — `parse_skillinfo_from_bytes` exists but
+- `stringinfo` — no Python binding yet; needs an upstream PR adding one.
+  Lives in group 0008 next to iteminfo (`common.gamedata_layout` resolves
+  the directory: `gamedata/binarystaticinfo__/bin/stringinfo.staticinfobody`
+  since 2.01).
+- `skill` body + header — `parse_skillinfo_from_bytes` exists but
   the dict shape is more involved; add when the user picks up the
   `skill_info` bridge follow-up (#4 in docs/status.md).
 
-Versions tested: 1.06.
+Versions tested: 1.06, 2.06.
 
 Example — dump English PALOC + iteminfo, then ask duckdb which Keys in the
 save resolve to a known item name:
 
-    python tools/analyze/dump_catalogs.py \\
+    uv run python tools/analyze/dump_catalogs.py \\
         --game-dir "D:/SteamLibrary/steamapps/common/Crimson Desert" \\
         --out out/analyze/2026-05-14_catalogs/
 
@@ -56,13 +59,15 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any
 
 # Make tools/ importable when run as a plain script.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from common.cli import require_args  # noqa: E402
+from common.cli import load_crimson_rs, require_args  # noqa: E402
 from common.gamedata_layout import (  # noqa: E402
     GAMEDATA_GROUP,
     paloc_files,
@@ -93,6 +98,8 @@ LANG_TO_GROUP: dict[str, str] = {
 CATALOG_CHOICES = ("iteminfo", "paloc")
 
 ITEMINFO_TABLE = "iteminfo"
+
+U64_MAX = 0xFFFF_FFFF_FFFF_FFFF
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -173,7 +180,7 @@ def split_paloc_string_key(string_key: str) -> tuple[int | None, int | None, int
         n = int(string_key)
     except ValueError:
         return None, None, None
-    if n < 0 or n > 0xFFFF_FFFF_FFFF_FFFF:
+    if not 0 <= n <= U64_MAX:
         return None, None, None
     key = (n >> 32) & 0xFFFF_FFFF
     mid = (n >> 8) & 0xFF_FFFF
@@ -194,7 +201,19 @@ def dump_iteminfo(crimson_rs: Any, game_dir: Path, out_path: Path, force: bool) 
     raw = crimson_rs.extract_file(
         str(game_dir), GAMEDATA_GROUP, layout.dir, layout.body(ITEMINFO_TABLE)
     )
-    items = crimson_rs.parse_iteminfo_from_bytes(raw)
+    # Since 2.06 each row's string_key lives in the header; a body parsed
+    # without it comes back with every string_key empty.
+    header = crimson_rs.extract_file(
+        str(game_dir), GAMEDATA_GROUP, layout.dir, layout.header(ITEMINFO_TABLE)
+    )
+    items = crimson_rs.parse_iteminfo_from_bytes(raw, header)
+    if items and not any(item.get("string_key") for item in items):
+        print(
+            f"iteminfo parsed {len(items):,} rows but none has a string_key; "
+            "refusing to write a catalog that resolves no names.",
+            file=sys.stderr,
+        )
+        return -1
     out_path.parent.mkdir(parents=True, exist_ok=True)
     written = 0
     with out_path.open("w", encoding="utf-8") as f:
@@ -264,22 +283,28 @@ def dump_paloc(
     return written
 
 
+def run_dump(out_path: Path, unit: str, dump: Callable[[], int]) -> bool:
+    """Run one catalog's dump and report it; False when it wrote nothing.
+
+    `dump` prints its own reason when it returns a negative count.
+    """
+    try:
+        written = dump()
+    except LookupError as e:
+        print(e, file=sys.stderr)
+        return False
+    if written < 0:
+        return False
+    print(f"wrote {out_path}: {written:,} {unit}", file=sys.stderr)
+    return True
+
+
 def main() -> int:
     parser = build_parser()
     require_args(parser)
     args = parser.parse_args()
 
-    try:
-        import crimson_rs  # type: ignore[import-not-found]
-    except ImportError as e:
-        print(
-            "crimson_rs is not importable. "
-            "Run scripts\\setup_python_env.ps1 to install it from "
-            "vendor/crimson-rs.\n"
-            f"  underlying error: {e}",
-            file=sys.stderr,
-        )
-        return 1
+    crimson_rs = load_crimson_rs()
 
     game_dir = resolve_game_dir(args.game_dir)
     if game_dir is None:
@@ -299,28 +324,23 @@ def main() -> int:
 
     args.out.mkdir(parents=True, exist_ok=True)
 
-    rc = 0
+    ok = True
     if "iteminfo" in catalogs:
         out_path = args.out / "iteminfo.jsonl"
-        n = dump_iteminfo(crimson_rs, game_dir, out_path, args.force)
-        if n < 0:
-            rc = 1
-        else:
-            print(f"wrote {out_path}: {n:,} items", file=sys.stderr)
+        ok &= run_dump(
+            out_path, "items",
+            partial(dump_iteminfo, crimson_rs, game_dir, out_path, args.force),
+        )
 
     if "paloc" in catalogs:
         for lang in languages:
-            out_path = args.out / f"paloc_{lang}.jsonl"
-            n = dump_paloc(crimson_rs, game_dir, lang, out_path, args.force)
-            if n < 0:
-                rc = 1
-            else:
-                print(
-                    f"wrote {out_path}: {n:,} entries (lang={lang})",
-                    file=sys.stderr,
-                )
+            paloc_path = args.out / f"paloc_{lang}.jsonl"
+            ok &= run_dump(
+                paloc_path, f"entries (lang={lang})",
+                partial(dump_paloc, crimson_rs, game_dir, lang, paloc_path, args.force),
+            )
 
-    return rc
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

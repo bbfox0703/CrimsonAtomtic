@@ -73,85 +73,6 @@ public static class ScalarFieldEditing
         kind == "fixed_prefix" || kind == "fixed_suffix";
 
     /// <summary>
-    /// Derive an editable type tag from a row's schema <c>TypeName</c>
-    /// even when the field is absent (no <c>"&lt;tag&gt;"</c> in its
-    /// formatted value to parse). The Rust side erases the underlying
-    /// scalar kind to <c>FieldKind::Absent</c> on absent rows, so
-    /// promote-an-absent-field flows can't lean on
-    /// <see cref="TryParse"/>; this helper fills the gap.
-    /// </summary>
-    /// <remarks>
-    /// Handles primitive aliases (<c>uint64</c> ↔ <c>u64</c>, <c>float</c>
-    /// ↔ <c>f32</c>, …) and the schema's <c>*Key</c> typedefs (all of
-    /// which are 4-byte u32 in 1.06: ItemKey, MissionKey, QuestKey,
-    /// StageKey, KnowledgeKey, FactionKey, CharacterKey, …).
-    /// <para>
-    /// <b>Composite scalar support (2026-05-17)</b>: <c>float3</c>,
-    /// <c>float4</c>, <c>quaternion</c>, and <c>uint4</c> resolve to
-    /// the composite tags (<c>f32x3</c> / <c>f32x4</c> / <c>u32x4</c>)
-    /// so absent → present promotion flows can drive them through a
-    /// single bracketed-textbox input — matches the display format
-    /// (<c>"[1.5, 2.0, 3.0]"</c>) the typed read side emits.
-    /// </para>
-    /// </remarks>
-    public static bool TryInferTypeTagFromSchema(string typeName, int metaSize, out string typeTag)
-    {
-        typeTag = string.Empty;
-        if (string.IsNullOrEmpty(typeName))
-        {
-            return false;
-        }
-        switch (typeName)
-        {
-            case "bool":                          typeTag = "bool"; return true;
-            case "uint8":  case "u8":  case "byte":  typeTag = "u8";  return true;
-            case "uint16": case "u16":               typeTag = "u16"; return true;
-            case "uint32": case "u32":               typeTag = "u32"; return true;
-            case "uint64": case "u64":               typeTag = "u64"; return true;
-            case "int8":   case "i8":  case "sbyte": typeTag = "i8";  return true;
-            case "int16":  case "i16":               typeTag = "i16"; return true;
-            case "int32":  case "i32":               typeTag = "i32"; return true;
-            case "int64":  case "i64":               typeTag = "i64"; return true;
-            case "float":  case "f32": case "single": typeTag = "f32"; return true;
-            case "double": case "f64":               typeTag = "f64"; return true;
-        }
-        // Composite typed-scalar typedefs (size-gated). Pearl Abyss's
-        // schema names vary across patch versions; accept the common
-        // variants. The metaSize gate keeps a future patch that
-        // changes the size from being misclassified.
-        if (metaSize == 12 && typeName.Equals("float3", StringComparison.Ordinal))
-        {
-            typeTag = "f32x3";
-            return true;
-        }
-        if (metaSize == 16
-            && (typeName.Equals("float4", StringComparison.Ordinal)
-                || typeName.Equals("Quaternion", StringComparison.Ordinal)
-                || typeName.Equals("quaternion", StringComparison.Ordinal)))
-        {
-            typeTag = "f32x4";
-            return true;
-        }
-        if (metaSize == 16
-            && (typeName.Equals("uint4", StringComparison.Ordinal)
-                || typeName.Equals("SceneObjectUuid", StringComparison.Ordinal)))
-        {
-            typeTag = "u32x4";
-            return true;
-        }
-        // Schema typedef heuristic: every `*Key` typedef in 1.06 is a
-        // 4-byte u32 (ItemKey, MissionKey, FactionKey, etc.). We gate
-        // on metaSize so a future patch that introduces a wider key
-        // type doesn't get misclassified silently.
-        if (metaSize == 4 && typeName.EndsWith("Key", StringComparison.Ordinal))
-        {
-            typeTag = "u32";
-            return true;
-        }
-        return false;
-    }
-
-    /// <summary>
     /// Split <paramref name="formatted"/> ("123 &lt;u32&gt;") into the raw
     /// stringified value ("123") and the lowercase type tag ("u32"). Returns
     /// false when the input doesn't carry the expected trailing tag.
@@ -293,25 +214,31 @@ public static class ScalarFieldEditing
                 return false;
 
             case "f32":
-                if (float.TryParse(trimmed, NumberStyles.Float, ci, out var f32))
+                // Finite only: NaN, infinity and a value past the f32 range
+                // (which parses as infinity) are never written into a save.
+                if (float.TryParse(trimmed, NumberStyles.Float, ci, out var f32) && float.IsFinite(f32))
                 {
                     var buf = new byte[4];
                     BinaryPrimitives.WriteSingleLittleEndian(buf, f32);
                     bytes = buf;
                     return true;
                 }
-                error = $"Value '{trimmed}' is not a valid f32.";
+                error = float.TryParse(trimmed, NumberStyles.Float, ci, out _)
+                    ? $"Value '{trimmed}' is not a finite f32."
+                    : $"Value '{trimmed}' is not a valid f32.";
                 return false;
 
             case "f64":
-                if (double.TryParse(trimmed, NumberStyles.Float, ci, out var f64))
+                if (double.TryParse(trimmed, NumberStyles.Float, ci, out var f64) && double.IsFinite(f64))
                 {
                     var buf = new byte[8];
                     BinaryPrimitives.WriteDoubleLittleEndian(buf, f64);
                     bytes = buf;
                     return true;
                 }
-                error = $"Value '{trimmed}' is not a valid f64.";
+                error = double.TryParse(trimmed, NumberStyles.Float, ci, out _)
+                    ? $"Value '{trimmed}' is not a finite f64."
+                    : $"Value '{trimmed}' is not a valid f64.";
                 return false;
 
             case "f32x3": return TryEncodeFloatVec(trimmed, expectedCount: 3, out bytes, out error);
@@ -346,6 +273,11 @@ public static class ScalarFieldEditing
             if (!float.TryParse(parts[i], NumberStyles.Float, ci, out var f))
             {
                 error = $"Component {i} ('{parts[i]}') is not a valid f32.";
+                return false;
+            }
+            if (!float.IsFinite(f))
+            {
+                error = $"Component {i} ('{parts[i]}') is not a finite f32.";
                 return false;
             }
             BinaryPrimitives.WriteSingleLittleEndian(buf.AsSpan(i * 4), f);

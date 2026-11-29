@@ -1,37 +1,51 @@
 namespace CrimsonAtomtic.RustInterop;
 
 /// <summary>
-/// <see cref="IPazExtractor"/> backed by the crimson-rs C ABI's
-/// <c>crimson_paz_extract_file</c>. Stateless — every call re-reads
-/// the PAMT from disk. Fine for the "extract PALOC once at app
-/// startup" use case driving this surface; a batched / cached variant
-/// belongs in a future PR if anyone needs to pull many files in a
-/// loop.
+/// <see cref="IPazExtractor"/> over the crimson-rs open-PAMT handles. A
+/// pack group's manifest is megabytes, and reading and parsing it for every
+/// file would dominate pulling dozens of tables or thousands of icons, so
+/// the last few manifests stay open. Safe to call from several threads.
 /// </summary>
-public sealed class NativePazExtractor : IPazExtractor
+/// <remarks>
+/// An open manifest is reused while its file keeps the same length and
+/// last-write time, so a game patch applied while the editor runs is picked
+/// up by the next call. Handles hold no file open.
+/// </remarks>
+public sealed class NativePazExtractor : IPazExtractor, IDisposable
 {
+    /// <summary>
+    /// Open manifests kept. Work on the game data alternates between a few
+    /// groups (the base tables, a DLC's, one language, the icons).
+    /// </summary>
+    private const int MaxOpen = 4;
+
+    private sealed record Open(string PamtPath, long Length, DateTime WrittenUtc, CrimsonPazHandle Handle);
+
+    private readonly object _gate = new();
+
+    /// <summary>Most recently used last.</summary>
+    private readonly List<Open> _open = [];
+
+    private bool _disposed;
+
     public byte[] ExtractFile(string pamtPath, string directory, string fileName)
     {
         ArgumentException.ThrowIfNullOrEmpty(pamtPath);
         ArgumentNullException.ThrowIfNull(directory);
         ArgumentException.ThrowIfNullOrEmpty(fileName);
 
-        // Two-call shape: first call queries the uncompressed size into
-        // `required`, second call fills the freshly-sized buffer.
+        using var lease = Rent(pamtPath);
         unsafe
         {
-            nuint required = 0;
-            int rc = NativeMethods.PazExtractFile(
-                pamtPath, directory, fileName,
-                null, 0, out required);
+            int rc = NativeMethods.PazHandleExtractFile(
+                lease.Handle, directory, fileName, null, 0, out var required);
             if (rc != NativeMethods.BUFFER_TOO_SMALL && rc != NativeMethods.OK)
             {
                 throw new CrimsonSaveException(rc,
-                    $"crimson_paz_extract_file({pamtPath}, {directory}, {fileName}) " +
+                    $"crimson_paz_handle_extract_file({pamtPath}, {directory}, {fileName}) " +
                     $"size query failed: {ErrorName(rc)}");
             }
-            // Even for a zero-byte file we still get required == 0; the
-            // C ABI writes 0 bytes and returns OK. Handle the edge cleanly.
+            // A zero-byte file is OK with required == 0.
             if (required == 0)
             {
                 return [];
@@ -39,14 +53,13 @@ public sealed class NativePazExtractor : IPazExtractor
             var buf = new byte[required];
             fixed (byte* p = buf)
             {
-                rc = NativeMethods.PazExtractFile(
-                    pamtPath, directory, fileName,
-                    p, (nuint)buf.Length, out _);
+                rc = NativeMethods.PazHandleExtractFile(
+                    lease.Handle, directory, fileName, p, (nuint)buf.Length, out _);
             }
             if (rc != NativeMethods.OK)
             {
                 throw new CrimsonSaveException(rc,
-                    $"crimson_paz_extract_file({pamtPath}, {directory}, {fileName}) " +
+                    $"crimson_paz_handle_extract_file({pamtPath}, {directory}, {fileName}) " +
                     $"fill failed: {ErrorName(rc)}");
             }
             return buf;
@@ -94,11 +107,11 @@ public sealed class NativePazExtractor : IPazExtractor
     {
         ArgumentException.ThrowIfNullOrEmpty(pamtPath);
         ArgumentNullException.ThrowIfNull(directory);
+        using var lease = Rent(pamtPath);
         unsafe
         {
-            nuint count = 0;
-            int rc = NativeMethods.PazListDir(
-                pamtPath, directory, null, 0, out count);
+            int rc = NativeMethods.PazHandleListDir(
+                lease.Handle, directory, null, 0, out var count);
             if (rc == NativeMethods.OK && count == 0)
             {
                 return Array.Empty<PazFileEntry>();
@@ -112,8 +125,8 @@ public sealed class NativePazExtractor : IPazExtractor
             var buf = new PazFileEntry[(int)count];
             fixed (PazFileEntry* p = buf)
             {
-                rc = NativeMethods.PazListDir(
-                    pamtPath, directory, p, count, out _);
+                rc = NativeMethods.PazHandleListDir(
+                    lease.Handle, directory, p, count, out _);
             }
             if (rc != NativeMethods.OK)
             {
@@ -125,17 +138,84 @@ public sealed class NativePazExtractor : IPazExtractor
         }
     }
 
-    private static string ErrorName(int code) => code switch
+    public void Dispose()
     {
-        NativeMethods.OK                    => "OK",
-        NativeMethods.NULL_ARG              => "NULL_ARG",
-        NativeMethods.INVALID_PATH          => "INVALID_PATH",
-        NativeMethods.IO                    => "IO",
-        NativeMethods.BODY_PARSE            => "BODY_PARSE",
-        NativeMethods.OUT_OF_RANGE          => "OUT_OF_RANGE",
-        NativeMethods.BUFFER_TOO_SMALL      => "BUFFER_TOO_SMALL",
-        NativeMethods.NOT_FOUND             => "NOT_FOUND",
-        NativeMethods.PANIC                 => "PANIC",
-        _                                   => $"UNKNOWN({code})",
-    };
+        lock (_gate)
+        {
+            _disposed = true;
+            foreach (var o in _open)
+            {
+                o.Handle.Dispose();
+            }
+            _open.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Borrow the open manifest for <paramref name="pamtPath"/>, opening it
+    /// when it is not cached or its file changed.
+    /// </summary>
+    private Lease Rent(string pamtPath)
+    {
+        var file = new FileInfo(pamtPath);
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            var i = _open.FindIndex(o => string.Equals(o.PamtPath, pamtPath, StringComparison.Ordinal));
+            if (i >= 0)
+            {
+                var hit = _open[i];
+                _open.RemoveAt(i);
+                if (file.Exists && file.Length == hit.Length && file.LastWriteTimeUtc == hit.WrittenUtc)
+                {
+                    _open.Add(hit);
+                    return new Lease(hit.Handle);
+                }
+                hit.Handle.Dispose();
+            }
+            var rc = NativeMethods.PazOpen(pamtPath, out var raw);
+            if (rc != NativeMethods.OK)
+            {
+                throw new CrimsonSaveException(rc, $"crimson_paz_open({pamtPath}) failed: {ErrorName(rc)}");
+            }
+            var handle = OwnedHandle.Own<CrimsonPazHandle>(raw);
+            if (_open.Count >= MaxOpen)
+            {
+                _open[0].Handle.Dispose();
+                _open.RemoveAt(0);
+            }
+            if (file.Exists)
+            {
+                _open.Add(new Open(pamtPath, file.Length, file.LastWriteTimeUtc, handle));
+            }
+            return new Lease(handle);
+        }
+    }
+
+    /// <summary>
+    /// Keeps a handle alive across a call: another thread may evict it from
+    /// the cache meanwhile, and the native side is released only once the
+    /// last lease ends.
+    /// </summary>
+    private readonly ref struct Lease
+    {
+        public Lease(CrimsonPazHandle handle)
+        {
+            Handle = handle;
+            var added = false;
+            handle.DangerousAddRef(ref added);
+        }
+
+        public CrimsonPazHandle Handle { get; }
+
+        public void Dispose() => Handle.DangerousRelease();
+    }
+
+    private static string ErrorName(int code) => CrimsonErrorCode.Name(code);
+}
+
+/// <summary>One parsed PAMT, owned (<c>crimson_paz_open</c>).</summary>
+internal sealed class CrimsonPazHandle : OwnedHandle
+{
+    private protected override void Free(IntPtr ptr) => NativeMethods.PazClose(ptr);
 }

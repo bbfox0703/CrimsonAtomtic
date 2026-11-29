@@ -1,6 +1,4 @@
-using System;
 using System.Diagnostics;
-using System.Threading.Tasks;
 
 namespace CrimsonAtomtic.Ui.Services;
 
@@ -46,7 +44,7 @@ public static class TaskExtensions
             }
             else
             {
-                Trace.TraceError($"Fire-and-forget task faulted: {ex}");
+                AppErrors.Report(ex);
             }
         }
 #pragma warning restore CA1031

@@ -8,7 +8,7 @@ namespace CrimsonAtomtic.Ui.Services;
 /// Maps a <c>uint</c> ItemKey to its <see cref="Bitmap"/> from the
 /// active <see cref="IconProvider"/>, or <c>null</c> when no icon is
 /// available. Wired in XAML as a singleton converter on
-/// <see cref="DataGridTemplateColumn"/> Image bindings so each
+/// <c>DataGridTemplateColumn</c> Image bindings so each
 /// virtualized row resolves its icon lazily — Avalonia's DataGrid
 /// only materialises visible rows, so we only ever pay for what the
 /// user actually sees.

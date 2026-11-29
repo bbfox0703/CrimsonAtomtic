@@ -127,7 +127,7 @@ public sealed class ContributionServiceTests
         var list = inv.Fields.Single(f => f.Name == "_inventorylist");
         var item = list.Elements![(int)added.ItemPath![0].ElementIndex]
             .Fields.Single(f => f.Name == "_itemList").Elements![(int)added.ItemPath[1].ElementIndex];
-        Assert.Equal(ContributionService.TransferredItemKey(added.ItemKey), U(item, "_transferredItemKey"));
+        Assert.Equal(ItemClone.TransferredItemKey(added.ItemKey), U(item, "_transferredItemKey"));
         var itemNo = U(item, "_itemNo");
         var all = list.Elements!
             .SelectMany(c => c.Fields.Single(f => f.Name == "_itemList").Elements ?? [])

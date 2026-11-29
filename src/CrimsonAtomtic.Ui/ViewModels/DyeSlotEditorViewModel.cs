@@ -29,13 +29,14 @@ namespace CrimsonAtomtic.Ui.ViewModels;
 public sealed partial class DyeSlotEditorViewModel : ObservableObject
 {
     /// <summary>Class name of each element of <c>_itemDyeDataList</c>.</summary>
-    public const string DyeElementClass = "ItemDyeSaveData";
+    public const string DyeElementClass = SaveSchemaNames.ItemDyeSaveData;
 
     private readonly ISaveLoader _loader;
     private readonly LocalizationProvider _localization;
     private readonly ChangeJournal _journal;
     private readonly string _savePath;
     private readonly DyeEditorItemRow _itemRow;
+    private readonly SnapshotGuard _guard;
 
     [ObservableProperty]
     private string? _statusMessage;
@@ -79,6 +80,7 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
         _journal = journal;
         _savePath = savePath;
         _itemRow = itemRow;
+        _guard = new SnapshotGuard(loader);
 
         HeaderText = UiText.Format("DyeSlotEditorHeader", "Dye slots — {0}", itemRow.ItemName);
         SubHeaderText = UiText.Format("DyeSlotEditorSubHeader", "Bag: {0}   ItemKey: {1}",
@@ -132,6 +134,7 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
         finally
         {
             BuildAddableSlots();
+            _guard.Resync();
         }
     }
 
@@ -143,10 +146,7 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
         foreach (var n in _localization.LookupDyeSlotNumbers(_itemRow.ItemKey) ?? [])
         {
             if (used.Contains(n)) continue;
-            var material = _localization.DescribeDyeSlot(_itemRow.ItemKey, n);
-            AddableSlots.Add(new DyeSlotPickerOption(n, string.IsNullOrEmpty(material)
-                ? string.Format(CultureInfo.InvariantCulture, "Slot {0}", n)
-                : string.Format(CultureInfo.InvariantCulture, "Slot {0} ({1})", n, material)));
+            AddableSlots.Add(DyeSlotPickerOption.For(_itemRow.ItemKey, n, _localization));
         }
         SelectedAddSlot = AddableSlots.FirstOrDefault();
         OnPropertyChanged(nameof(HasAddableSlots));
@@ -163,40 +163,53 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
     /// rows are dropped.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanAddSlot))]
-    private void AddSlot()
+    private async Task AddSlotAsync()
     {
         if (SelectedAddSlot is not { } pick) return;
+        if (RejectIfStale()) return;
         var itemPath = _itemRow.BuildPathToItem();
         var listField = (int)_itemRow.DyeListFieldIndex;
         var index = Slots.Count;
         var newPath = itemPath.Append(new PathStep((uint)listField, (uint)index)).ToArray();
+        // One batch: create the element (from a sibling's template, or by
+        // cloning element 0), set its slot and clear the copied values. Any
+        // failure throws, which rolls the batch back, so no half-made or
+        // duplicated element stays behind.
+        var materialising = false;
         try
         {
-            if (index == 0)
+            await WriteGate.RunAsync(() => _loader.RunDeferred(() =>
             {
-                // Template comes from a sibling item; all fields absent.
-                _loader.SetObjectListPresent(_itemRow.BlockIndex, itemPath, listField, makePresent: true);
-            }
-            else
-            {
-                _loader.ListCloneElement(_itemRow.BlockIndex, itemPath, listField, sourceIndex: 0, destinationIndex: index);
-            }
-            if (LoadElement(index) is not { } element)
-            {
-                StatusMessage = UiText.Get("DyeItemNotFound", "Item not found (schema drift?).");
-                return;
-            }
-            _loader.RunDeferred(() =>
-            {
+                if (index == 0)
+                {
+                    materialising = true;
+                    _loader.SetObjectListPresent(_itemRow.BlockIndex, itemPath, listField, makePresent: true);
+                    materialising = false;
+                }
+                else
+                {
+                    _loader.ListCloneElement(_itemRow.BlockIndex, itemPath, listField, sourceIndex: 0, destinationIndex: index);
+                }
+                var element = LoadElement(index)
+                    ?? throw new InvalidOperationException(UiText.Get("DyeItemNotFound", "Item not found (schema drift?)."));
+                var slotSet = false;
                 foreach (var f in element.Fields)
                 {
-                    if (f.Name == "_dyeSlotNo")
+                    if (f.Name == SaveSchemaNames.DyeSlotNo)
                     {
-                        if (f.Present)
+                        // The game stores dye slot 0 as an absent _dyeSlotNo.
+                        if (pick.SlotIndex == 0)
+                        {
+                            if (f.Present)
+                                _loader.SetScalarFieldPresent(_itemRow.BlockIndex, newPath, f.FieldIndex,
+                                    makePresent: false, initialBytes: ReadOnlySpan<byte>.Empty);
+                        }
+                        else if (f.Present)
                             _loader.SetScalarField(_itemRow.BlockIndex, newPath, f.FieldIndex, [(byte)pick.SlotIndex]);
                         else
                             _loader.SetScalarFieldPresent(_itemRow.BlockIndex, newPath, f.FieldIndex,
                                 makePresent: true, initialBytes: [(byte)pick.SlotIndex]);
+                        slotSet = true;
                     }
                     else if (f.Present && f.Kind != "object_list" && f.Kind != "object_locator")
                     {
@@ -204,19 +217,26 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
                             makePresent: false, initialBytes: ReadOnlySpan<byte>.Empty);
                     }
                 }
-            });
+                if (!slotSet)
+                {
+                    throw new InvalidOperationException(UiText.Get("DyeSlotFieldMissing",
+                        "The new dye element has no _dyeSlotNo field, so its slot cannot be set."));
+                }
+            }));
         }
-        catch (CrimsonSaveException ex) when (ex.ErrorCode == -16 && index == 0)
+        catch (CrimsonSaveException ex) when (materialising && ex.ErrorCode == CrimsonErrorCode.NotFound)
         {
             StatusMessage = UiText.Get("DyeEditorAddNoTemplateBody",
                 "Dye one item in-game first to establish a template.");
+            _guard.Resync();
             return;
         }
-        catch (CrimsonSaveException ex)
+        catch (Exception ex) when (ex is CrimsonSaveException or InvalidOperationException)
         {
-            StatusMessage = UiText.Format("DyeSlotAddFailed", "Could not add {0}: {1} (code {2})",
-                pick.DisplayLabel, ex.Message, ex.ErrorCode);
+            // The reload sets its own status.
             LoadSlots();
+            StatusMessage = UiText.Format("DyeSlotAddFailed", "Could not add {0}: {1} (code {2})",
+                pick.DisplayLabel, ErrorText.Of(ex), ex is CrimsonSaveException cse ? cse.ErrorCode : 0);
             return;
         }
         IsDirty = true;
@@ -230,24 +250,29 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
     /// Remove one dye element. Removing the last one makes the list absent,
     /// which is how the game stores an undyed item. Reloads the rows.
     /// </summary>
-    internal void RemoveSlot(DyeSlotRow row)
+    internal async Task RemoveSlotAsync(DyeSlotRow row)
     {
+        if (RejectIfStale()) return;
         var itemPath = _itemRow.BuildPathToItem();
         var listField = (int)_itemRow.DyeListFieldIndex;
+        var isLast = Slots.Count == 1;
         try
         {
-            if (Slots.Count == 1)
+            await WriteGate.RunAsync(() =>
             {
-                _loader.SetObjectListPresent(_itemRow.BlockIndex, itemPath, listField, makePresent: false);
-            }
-            else
-            {
-                _loader.ListRemoveElement(_itemRow.BlockIndex, itemPath, listField, row.SlotIndex);
-            }
+                if (isLast)
+                {
+                    _loader.SetObjectListPresent(_itemRow.BlockIndex, itemPath, listField, makePresent: false);
+                }
+                else
+                {
+                    _loader.ListRemoveElement(_itemRow.BlockIndex, itemPath, listField, row.SlotIndex);
+                }
+            });
         }
         catch (CrimsonSaveException ex)
         {
-            row.LastError = $"{ex.Message} (code {ex.ErrorCode})";
+            row.LastError = ErrorText.Of(ex);
             return;
         }
         IsDirty = true;
@@ -281,7 +306,7 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
         }
         catch (CrimsonSaveException ex)
         {
-            StatusMessage = UiText.Format("DyeReadFailed", "Failed to read item: {0}", ex.Message);
+            StatusMessage = UiText.Format("DyeReadFailed", "Failed to read item: {0}", ErrorText.Of(ex));
             return;
         }
 
@@ -336,14 +361,14 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
         {
             switch (f.Name)
             {
-                case "_dyeSlotNo":            ix.SlotNo = f.FieldIndex; break;
-                case "_dyeColorR":            ix.R = f.FieldIndex; break;
-                case "_dyeColorG":            ix.G = f.FieldIndex; break;
-                case "_dyeColorB":            ix.B = f.FieldIndex; break;
-                case "_dyeColorA":            ix.A = f.FieldIndex; break;
-                case "_grimeOpacity":         ix.Grime = f.FieldIndex; break;
-                case "_dyeColorGroupInfoKey": ix.ColorGroup = f.FieldIndex; break;
-                case "_texturePalleteKey":    ix.Material = f.FieldIndex; break;
+                case SaveSchemaNames.DyeSlotNo:            ix.SlotNo = f.FieldIndex; break;
+                case SaveSchemaNames.DyeColorR:            ix.R = f.FieldIndex; break;
+                case SaveSchemaNames.DyeColorG:            ix.G = f.FieldIndex; break;
+                case SaveSchemaNames.DyeColorB:            ix.B = f.FieldIndex; break;
+                case SaveSchemaNames.DyeColorA:            ix.A = f.FieldIndex; break;
+                case SaveSchemaNames.GrimeOpacity:         ix.Grime = f.FieldIndex; break;
+                case SaveSchemaNames.DyeColorGroupInfoKey: ix.ColorGroup = f.FieldIndex; break;
+                case SaveSchemaNames.TexturePalleteKey:    ix.Material = f.FieldIndex; break;
                 case "_disableSymbol":        ix.DisableSymbol = f.FieldIndex; break;
             }
         }
@@ -418,7 +443,31 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
     /// pass-through so the loader instance itself stays private to
     /// the parent VM.
     /// </summary>
-    internal void LoaderRunDeferred(Action body) => _loader.RunDeferred(body);
+    internal Task WriteBatchAsync(Action body) => WriteGate.RunAsync(() => _loader.RunDeferred(body));
+
+    /// <summary>
+    /// Refuse a write when the save changed in another window since these
+    /// rows were read: the item path may now name a different item.
+    /// </summary>
+    internal bool RejectIfStale()
+    {
+        if (WriteGate.IsBusy)
+        {
+            StatusMessage = UiText.Get("WriteGateBusy", "Another edit is still running; try again when it finishes.");
+            return true;
+        }
+        if (!_guard.IsStale)
+        {
+            return false;
+        }
+        StatusMessage = UiText.Get("DyeSnapshotStale",
+            "The save was changed in another window since this editor opened, so its rows may "
+            + "point at a different item now. Close and reopen it before editing.");
+        return true;
+    }
+
+    /// <summary>Re-baseline the snapshot after this editor's own write.</summary>
+    internal void ResyncSnapshot() => _guard.Resync();
 
     /// <summary>
     /// Raised when a row's "Pick…" button is clicked. The hosting
@@ -450,40 +499,28 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
     /// absent → present when needed via <c>SetScalarFieldPresent</c>;
     /// otherwise patches in place via <c>SetScalarField</c>.
     /// </summary>
-    internal bool TryWriteScalar(int slotIndex, int scalarFieldIndex,
-                                 bool wasPresent, ReadOnlySpan<byte> bytes,
-                                 out string errorMessage)
+    internal void WriteScalar(int slotIndex, int scalarFieldIndex, bool wasPresent, ReadOnlySpan<byte> bytes)
     {
-        errorMessage = string.Empty;
         // Path = item-path + (dyeList, slotIdx). Item-path is the
         // first/second-step pair the row carries (inventory descent or
         // equipment descent, transparent to this writer).
-        var itemPath = _itemRow.BuildPathToItem();
-        var path = new PathStep[itemPath.Length + 1];
-        Array.Copy(itemPath, path, itemPath.Length);
-        path[^1] = new PathStep(_itemRow.DyeListFieldIndex, (uint)slotIndex);
-        try
+        PathStep[] path = [.. _itemRow.BuildPathToItem(), new PathStep(_itemRow.DyeListFieldIndex, (uint)slotIndex)];
+        if (wasPresent)
         {
-            if (!wasPresent)
-            {
-                _loader.SetScalarFieldPresent(
-                    _itemRow.BlockIndex, path, scalarFieldIndex,
-                    makePresent: true, initialBytes: bytes);
-            }
-            else
-            {
-                _loader.SetScalarField(
-                    _itemRow.BlockIndex, path, scalarFieldIndex, bytes);
-            }
+            _loader.SetScalarField(_itemRow.BlockIndex, path, scalarFieldIndex, bytes);
         }
-        catch (CrimsonSaveException ex)
+        else
         {
-            errorMessage = $"{ex.Message} (code {ex.ErrorCode})";
-            return false;
+            _loader.SetScalarFieldPresent(
+                _itemRow.BlockIndex, path, scalarFieldIndex, makePresent: true, initialBytes: bytes);
         }
-        IsDirty = true;
-        return true;
     }
+
+    /// <summary>
+    /// Mark the editor dirty once a row's Apply batch has committed; a
+    /// rolled-back batch changed nothing.
+    /// </summary>
+    internal void MarkApplied() => IsDirty = true;
 }
 
 /// <summary>Field-index cache for one ItemDyeSaveData element.</summary>
@@ -515,12 +552,15 @@ public sealed partial class DyeSlotRow : ObservableObject
 {
     private readonly DyeSlotEditorViewModel _parent;
     private readonly DyeFieldIndices _fields;
-    private readonly bool _origRPresent, _origGPresent, _origBPresent, _origAPresent;
-    private readonly bool _origGrimePresent, _origColorGroupPresent, _origMaterialPresent;
-    private readonly byte _origR, _origG, _origB, _origA;
-    private readonly sbyte _origGrime;
-    private readonly uint _origColorGroupKey;
-    private readonly ushort _origMaterialKey;
+    // What the save holds for this slot: set when the row is built and
+    // moved to the applied values after each committed Apply, so the next
+    // Apply writes only what changed since.
+    private bool _origRPresent, _origGPresent, _origBPresent, _origAPresent;
+    private bool _origGrimePresent, _origColorGroupPresent, _origMaterialPresent;
+    private byte _origR, _origG, _origB, _origA;
+    private sbyte _origGrime;
+    private uint _origColorGroupKey;
+    private ushort _origMaterialKey;
 
     public int SlotIndex { get; }
     public sbyte SlotNo { get; }
@@ -597,8 +637,8 @@ public sealed partial class DyeSlotRow : ObservableObject
         _fields = fields;
         SlotIndex = slotIndex;
         SlotNo = slotNo;
-        // An absent _dyeSlotNo reads as dye slot 0 (crimson-rs PR #122).
-        SlotLabel = $"Slot {(slotNo >= 0 ? slotNo : 0)}";
+        // An absent _dyeSlotNo reads as dye slot 0.
+        SlotLabel = UiText.Format("DyeSlotPickerSlotLabel", "Slot {0}", slotNo >= 0 ? slotNo : 0);
         MaterialLayers = materialLayers;
         _r = r; _g = g; _b = b; _a = a; _grime = grime;
         _origR = r; _origG = g; _origB = b; _origA = a; _origGrime = grime;
@@ -633,28 +673,28 @@ public sealed partial class DyeSlotRow : ObservableObject
         {
             switch (f.Name)
             {
-                case "_dyeSlotNo":
+                case SaveSchemaNames.DyeSlotNo:
                     if (f.Present && TryParseI8(f.Value, out var sn)) slotNo = sn;
                     break;
-                case "_dyeColorR":
+                case SaveSchemaNames.DyeColorR:
                     if (f.Present && TryParseU8(f.Value, out var rv)) { r = rv; rPres = true; }
                     break;
-                case "_dyeColorG":
+                case SaveSchemaNames.DyeColorG:
                     if (f.Present && TryParseU8(f.Value, out var gv)) { g = gv; gPres = true; }
                     break;
-                case "_dyeColorB":
+                case SaveSchemaNames.DyeColorB:
                     if (f.Present && TryParseU8(f.Value, out var bv)) { b = bv; bPres = true; }
                     break;
-                case "_dyeColorA":
+                case SaveSchemaNames.DyeColorA:
                     if (f.Present && TryParseU8(f.Value, out var av)) { a = av; aPres = true; }
                     break;
-                case "_grimeOpacity":
+                case SaveSchemaNames.GrimeOpacity:
                     if (f.Present && TryParseI8(f.Value, out var grv)) { grime = grv; grimePres = true; }
                     break;
-                case "_dyeColorGroupInfoKey":
+                case SaveSchemaNames.DyeColorGroupInfoKey:
                     if (f.Present && TryParseU32(f.Value, out var cgv)) { colorGroupKey = cgv; cgPres = true; }
                     break;
-                case "_texturePalleteKey":
+                case SaveSchemaNames.TexturePalleteKey:
                     if (f.Present && TryParseU16(f.Value, out var mkv)) { materialKey = mkv; matPres = true; }
                     break;
             }
@@ -677,7 +717,7 @@ public sealed partial class DyeSlotRow : ObservableObject
             }
         }
         // Gamedata material hint. _dyeSlotNo is the prefab's dye slot
-        // number (crimson-rs PR #122), and an absent field reads as 0.
+        // number, and an absent field reads as 0.
         var materialLayers =
             localization.DescribeDyeSlot(itemRow.ItemKey, slotNo >= 0 ? slotNo : 0)
             ?? string.Empty;
@@ -696,9 +736,9 @@ public sealed partial class DyeSlotRow : ObservableObject
     [RelayCommand]
     private void RequestPickColor() => _parent.RequestPickColor(this);
 
-    /// <summary>Remove this dye slot from the item (see <see cref="DyeSlotEditorViewModel.RemoveSlot"/>).</summary>
+    /// <summary>Remove this dye slot from the item (see <see cref="DyeSlotEditorViewModel.RemoveSlotAsync"/>).</summary>
     [RelayCommand]
-    private void Remove() => _parent.RemoveSlot(this);
+    private Task RemoveAsync() => _parent.RemoveSlotAsync(this);
 
     /// <summary>
     /// Called by the editor window's code-behind after the modal
@@ -721,20 +761,37 @@ public sealed partial class DyeSlotRow : ObservableObject
     }
 
     [RelayCommand]
-    private void Apply()
+    private async Task ApplyAsync()
     {
         LastError = null;
+        if (_parent.RejectIfStale())
+        {
+            LastError = UiText.Get("DyeSnapshotStaleRow", "The save changed in another window; reopen this editor.");
+            return;
+        }
         var writes = new List<(int FieldIdx, bool WasPresent, byte[] Bytes, string Label)>();
 
-        if (_fields.R >= 0 && (R != _origR || !_origRPresent))
+        // Only what the user changed is written: an absent field stays absent
+        // (the game leaves _grimeOpacity absent on every dye it writes, and
+        // absent is not the same as 0).
+        if (_fields.R >= 0 && R != _origR)
             writes.Add((_fields.R, _origRPresent, [R], "R"));
-        if (_fields.G >= 0 && (G != _origG || !_origGPresent))
+        if (_fields.G >= 0 && G != _origG)
             writes.Add((_fields.G, _origGPresent, [G], "G"));
-        if (_fields.B >= 0 && (B != _origB || !_origBPresent))
+        if (_fields.B >= 0 && B != _origB)
             writes.Add((_fields.B, _origBPresent, [B], "B"));
-        if (_fields.A >= 0 && (A != _origA || !_origAPresent))
+        var colourWritten = writes.Count > 0;
+        if (_fields.A >= 0 && A != _origA)
+        {
             writes.Add((_fields.A, _origAPresent, [A], "A"));
-        if (_fields.Grime >= 0 && (Grime != _origGrime || !_origGrimePresent))
+        }
+        else if (_fields.A >= 0 && colourWritten && !_origAPresent)
+        {
+            // A colour the game writes always carries alpha 255.
+            A = 255;
+            writes.Add((_fields.A, false, [255], "A"));
+        }
+        if (_fields.Grime >= 0 && Grime != _origGrime)
             writes.Add((_fields.Grime, _origGrimePresent, [(byte)Grime], "Grime"));
 
         if (_fields.ColorGroup >= 0 && SelectedColorGroup is { } cg
@@ -752,61 +809,72 @@ public sealed partial class DyeSlotRow : ObservableObject
 
         if (writes.Count == 0)
         {
-            LastError = "No pending changes.";
+            LastError = UiText.Get("DyeNoPending", "No pending changes.");
             return;
         }
 
-        var appliedLabels = new List<string>(writes.Count);
-        // Wrap the per-Apply writes in a deferred-redecode batch (see
-        // vendor/crimson-rs/docs/save-deferred-redecode.md). Up to 7
-        // scalar mutations land per Apply; any absent→present
-        // transition (SetScalarFieldPresent) is length-changing and
-        // would otherwise trigger one full body re-decode per call
-        // (~25ms on a 5MB body). With the batch every write stays in
-        // the in-memory tree and the trailing commit does ONE encode +
-        // parse + decode pass.
-        //
-        // TryWriteScalar catches CrimsonSaveException internally,
-        // surfaces the error via the out parameter, and we break out of
-        // the foreach on first failure. RunDeferred sees the normal
-        // return and commits whatever already landed (matches the
-        // pre-batch partial-success behaviour where the writes that
-        // succeeded before the failure stayed). A commit-time
-        // MUTATION_INVALID is caught at the outer level and surfaced.
+        // One batch: the first write that fails throws out of it, which rolls
+        // back the ones before it too. The fields can be edited while it
+        // runs, so what it wrote is kept aside.
+        var sent = new Values(R, G, B, A, Grime, SelectedColorGroup, SelectedMaterial);
+        var appliedLabels = writes.Select(w => w.Label).ToList();
+        string? writing = null;
         try
         {
-            _parent.LoaderRunDeferred(() =>
+            await _parent.WriteBatchAsync(() =>
             {
                 foreach (var w in writes)
                 {
-                    if (!_parent.TryWriteScalar(SlotIndex, w.FieldIdx, w.WasPresent, w.Bytes,
-                                                out var err))
-                    {
-                        LastError = $"{w.Label}: {err}";
-                        return;
-                    }
-                    appliedLabels.Add(w.Label);
+                    writing = w.Label;
+                    _parent.WriteScalar(SlotIndex, w.FieldIdx, w.WasPresent, w.Bytes);
                 }
+                writing = null;
             });
         }
-        catch (CrimsonSaveException commitEx)
+        catch (CrimsonSaveException ex)
         {
-            LastError = $"Commit failed: {commitEx.Message} (code {commitEx.ErrorCode}). "
-                + "Reload the save without writing to revert.";
+            _parent.ResyncSnapshot();
+            LastError = writing is not null
+                ? UiText.Format("DyeApplyRolledBack", "{0} — nothing applied.", $"{writing}: {ErrorText.Of(ex)}")
+                : UiText.Format("DyeApplyCommitFailed", "Commit failed: {0} (code {1}) — nothing applied.",
+                    ErrorText.Of(ex), ex.ErrorCode);
             return;
         }
-        if (LastError is not null && appliedLabels.Count == 0)
-        {
-            // First write failed pre-commit — LastError already set to
-            // "<Label>: <err>". Leave it as-is.
-            return;
-        }
+        _parent.ResyncSnapshot();
+        _parent.MarkApplied();
+        Rebaseline(writes.Select(w => w.FieldIdx).ToHashSet(), sent);
         // Single per-slot journal entry aggregates which scalars
         // flipped, so the user's change list reads "Edited dye on
         // Robe slot 1 (R,G,B,Material)" not 4 separate lines.
         _parent.LogSlotApplied(this, appliedLabels);
-        LastError = $"Applied: {string.Join(", ", appliedLabels)}.";
+        LastError = UiText.Format("DyeApplied", "Applied: {0}.", string.Join(", ", appliedLabels));
     }
+
+    /// <summary>
+    /// After a committed Apply, take the written values as the save's, so
+    /// changing a field back to its earlier value writes it again.
+    /// </summary>
+    private void Rebaseline(HashSet<int> written, Values sent)
+    {
+        if (written.Contains(_fields.R)) { _origR = sent.R; _origRPresent = true; }
+        if (written.Contains(_fields.G)) { _origG = sent.G; _origGPresent = true; }
+        if (written.Contains(_fields.B)) { _origB = sent.B; _origBPresent = true; }
+        if (written.Contains(_fields.A)) { _origA = sent.A; _origAPresent = true; }
+        if (written.Contains(_fields.Grime)) { _origGrime = sent.Grime; _origGrimePresent = true; }
+        if (written.Contains(_fields.ColorGroup) && sent.ColorGroup is { } cg)
+        {
+            _origColorGroupKey = cg.Key;
+            _origColorGroupPresent = true;
+        }
+        if (written.Contains(_fields.Material) && sent.Material is { } mat)
+        {
+            _origMaterialKey = (ushort)mat.Key;
+            _origMaterialPresent = true;
+        }
+    }
+
+    private readonly record struct Values(
+        byte R, byte G, byte B, byte A, sbyte Grime, DyeColorGroupOption? ColorGroup, DyeMaterialOption? Material);
 
     // ── Helpers: parse pre-formatted "<value> <tag>" scalar strings ──────────
 
@@ -850,8 +918,8 @@ public sealed record DyeMaterialOption(uint Key, string PrimaryMaterialName, int
 
 /// <summary>
 /// Dropdown option for the dye theme (<c>_dyeColorGroupInfoKey</c>): the
-/// game's theme name ("Hernandian Dye / 埃爾南德染劑 (Her)", crimson-rs
-/// PR #125) when the PALOC has it, else the internal name.
+/// game's theme name ("Hernandian Dye / 埃爾南德染劑 (Her)") when the
+/// PALOC has it, else the internal name.
 /// </summary>
 public sealed record DyeColorGroupOption(uint Key, string Name, string? DisplayName = null)
 {

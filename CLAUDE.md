@@ -40,19 +40,19 @@ auto-detection. Cross-platform goal: Windows (must), Linux, macOS.
 
 - **App / UI**: Avalonia UI 12 on .NET 10, published as Native AOT trimmed binary
 - **Native core**: Rust — [`vendor/crimson-rs`](vendor/crimson-rs/) with PyO3 (for tools) **and** C ABI (for the AOT app)
-- **Tooling**: Python 3.12+ under [`tools/`](tools/) — extraction, diff, inspect, analyze
+- **Tooling**: Python 3.12 (always through `uv run`, never a bare `python` / `pip`: [docs/dev-workflow.md](docs/dev-workflow.md#python)) under [`tools/`](tools/) — extraction, diff, inspect, analyze
 - **Tests**: xUnit 3 (C#), pytest (Python), `cargo test` (Rust)
 
 ## Mandatory rules
 
-1. **Language**: code, comments, UI strings in English. In-game item names use game-data language (see [docs/ui-design.md](docs/ui-design.md)).
+1. **Language**: code and comments in English. UI strings live in `Resources/Strings/` in en / ja / zh-TW, every key in all three. In-game item names use game-data language (see [docs/ui-design.md](docs/ui-design.md)).
 2. **Single instance**: UI uses a Mutex.
 3. **Async everywhere**: all I/O, IPC, alerts are async.
 4. **Platform abstraction**: any OS-specific call (P/Invoke, registry, OS commands) goes through an interface in the `Core` project. `Core` itself contains no platform-specific code.
 5. **AOT-safe C#**: no reflection-based APIs. Source generators only (`[JsonSerializable]`, `[ObservableProperty]`, etc.).
 6. **Logs**: `%LOCALAPPDATA%\CrimsonAtomtic\Logs\<category>\<process>\`. 4-file rotation, 8 MB max each. Root `Logs/` has only subfolders, no loose files.
 7. **Magic strings**: one centralised file per project, well-commented.
-8. **Vendor deps**: cloned into [`vendor/`](vendor/), never git submodules. `vendor/<name>/` is **read-only** — any change to `crimson-rs` is committed at the source repo `D:\Github\crimson-rs` first, then mirrored in via [`vendor/update_vendors.ps1`](vendor/update_vendors.ps1) (which does `reset --hard origin/main` and silently wipes any local edits). See [`vendor/README.md`](vendor/README.md).
+8. **Vendor deps**: cloned into [`vendor/`](vendor/), never git submodules. `vendor/<name>/` is **read-only** — any change to `crimson-rs` is committed at the source repo `D:\Github\crimson-rs` first, then mirrored in via [`vendor/update_vendors.ps1`](vendor/update_vendors.ps1) (`reset --hard origin/main`: it refuses a clone holding local changes or commits, and `-Force` discards them). It writes the commit to `vendor/crimson-rs.ref`, which CI builds. See [`vendor/README.md`](vendor/README.md).
 9. **Python tools**: every `.py` prints usage + exits with code 2 when called with no args. No side effects at import time. See [tools/CLAUDE.md](tools/CLAUDE.md).
 10. **No derived data committed**: if file B is generated from A, only A is committed. B is in `.gitignore` and the generator is documented in the relevant `README.md`. See [docs/data-policy.md](docs/data-policy.md).
 11. **`CRIMSON-DESERT-SAVE-EDITOR` is one-time-mining only**: `D:\Github\CRIMSON-DESERT-SAVE-EDITOR` may be mined once for images / parser ideas; the new project must not depend on it going forward. The only ongoing external dependency is `vendor/crimson-rs`.
@@ -64,6 +64,7 @@ auto-detection. Cross-platform goal: Windows (must), Linux, macOS.
 - **Refactoring**: when asked to refactor/rename, change the code (move files, update imports, rename classes) — not just docs.
 - **Debugging**: verify a fix against the actual bytes / data structure it touches, not the expected shape.
 - **PRs**: before `gh pr create`, run `git status` and `git log --oneline -5`; resolve any divergence.
+- **Code comments**: say why, never restate the code; no history, line numbers, audit / PR ids, enumerations to keep in sync, unenforced "only" claims or plan wording — [docs/code-comments.md](docs/code-comments.md), gated by `CommentRulesTests`.
 - **Push target**: `origin` only — never `upstream` or any remote the user does not own.
 - **Images**: if either side of an image is over 2,000 px, view a downscaled copy (an oversized image ends the session).
 

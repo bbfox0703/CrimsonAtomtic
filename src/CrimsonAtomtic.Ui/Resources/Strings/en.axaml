@@ -297,7 +297,7 @@
   <sys:String x:Key="SaConfirmBody" xml:space="preserve">Mark {0} challenge(s) complete using Pattern B v1?&#10;&#10;Per-challenge writes: FAR tracker _state ← 5 + _completedTime stamped + visible tag added; X_2 sub-mission entry cloned from FAR (when missing). Catalog row + adjacent twin: UNTOUCHED — the engine fills those at reward pickup.&#10;&#10;Achievements still require in-game completion. Backed up at %LOCALAPPDATA%\CrimsonAtomtic\Backups\ before write; File → Restore from Backup… rolls back.&#10;&#10;Proceed?</sys:String>
   <sys:String x:Key="SaApplying">Applying Pattern B v1 to {0} challenge(s)…</sys:String>
   <sys:String x:Key="SaDone">Done: completed {0} of {1} challenge(s) via Pattern B v1.</sys:String>
-  <sys:String x:Key="SaFailed">Failed at 0x{0} after {1}/{2}: {3}. Save state is partial — reload without writing to revert.</sys:String>
+  <sys:String x:Key="SaFailed">Failed at 0x{0}: {3}. The {1} of {2} challenge(s) before it are complete; nothing of it was written.</sys:String>
   <sys:String x:Key="FactionNodeWindowTitle">Edit Faction Nodes</sys:String>
   <sys:String x:Key="FactionNodeHeader">Discover or set the state of faction strongholds. Tick rows, pick a target state, then Set selected — or use Discover all to set every undiscovered node to Active. State only; the catalog/world reconciles other fields. Saves to the file on next File → Save.</sys:String>
   <sys:String x:Key="FactionNodeSearchHint">Filter by place name, internal name, key, or state…</sys:String>
@@ -383,7 +383,6 @@
   <!-- Add-Item status messages. -->
   <sys:String x:Key="AddItemStatusOpenBag">Open a bag first (drill into _inventorylist[N]._itemList).</sys:String>
   <sys:String x:Key="AddItemStatusWrongList">This list holds {0}, not ItemSaveData. Add unsupported here.</sys:String>
-  <sys:String x:Key="AddItemStatusMissingFields">Source element missing one of _itemKey / _stackCount / _slotNo / _itemNo — bag layout incompatible with the clone-and-patch strategy.</sys:String>
   <sys:String x:Key="AddItemStatusProgress">Adding item {0} (template: {1})…</sys:String>
   <sys:String x:Key="AddItemStatusSuccess">Added item {0} from {1} (qty {2}, slot {3}, itemNo {4}).</sys:String>
   <sys:String x:Key="AddItemStatusFailed">Add failed: {0}</sys:String>
@@ -628,6 +627,14 @@
        when the pending edits change the body length. -->
   <sys:String x:Key="StructuralEditWarningTitle">Structural edit — may not load</sys:String>
   <sys:String x:Key="StructuralEditWarningBody" xml:space="preserve">This save has length-changing (structural) edits, such as completing a sealed abyss artifact challenge or adding/removing list items.&#10;&#10;The data is written correctly, but Crimson Desert's own save loader has a bug that can make some heavily-progressed saves crash on load after such an edit. In-place edits (item counts, states, gate/flag toggles) are safe.&#10;&#10;A backup of the original is kept. Save anyway?</sys:String>
+  <sys:String x:Key="HmacRewrapWarningTitle">Save failed its integrity check</sys:String>
+  <sys:String x:Key="HmacRewrapWarningBody" xml:space="preserve">This save's HMAC did not verify when it was opened: the file may be damaged or edited by another tool.&#10;&#10;Saving re-signs it, so the game will accept whatever it now contains. A backup of the original is kept. Save anyway?</sys:String>
+  <sys:String x:Key="DyeSlotPickerSlotLabel">Slot {0}</sys:String>
+  <sys:String x:Key="DyeSlotAdded">Added {0}. Pick its colour, then Apply.</sys:String>
+  <sys:String x:Key="DyeSlotAddFailed">Could not add {0}: {1} (code {2})</sys:String>
+  <sys:String x:Key="DyeSlotRemoved">Removed {0}.</sys:String>
+  <sys:String x:Key="JournalDyeSlotAdded">Added dye {0} to {1}</sys:String>
+  <sys:String x:Key="JournalDyeSlotRemoved">Removed dye {0} from {1}</sys:String>
 
   <!-- Sealed-artifact "Mark Challenge Complete" confirm dialog. Detail is a
        format string: {0}=challenge key, {1}=internal name, {2}=twin key,
@@ -640,7 +647,7 @@
   <sys:String x:Key="MarkChallengeFollowUpExists" xml:space="preserve">  • X_2 sub-mission entry already exists; skipped insert.&#10;</sys:String>
   <sys:String x:Key="MarkChallengeFollowUpNew" xml:space="preserve">  • NEW MissionStateData entry appended (cloned from FAR tracker, _key + _branchedTime patched to the X_2 sub-mission shape).&#10;</sys:String>
   <sys:String x:Key="MarkChallengeConfirmDetail" xml:space="preserve">Mark this challenge as completed using the Pattern B v1 recipe?&#10;&#10;  Challenge key: {0}&#10;  Internal name: {1}&#10;  Adjacent visibility twin key: {2}&#10;  FAR tracker: idx {3}, key {4}&#10;  X_2 sub-mission to {5}: key {6} ({7})&#10;&#10;What this writes:&#10;  • FAR tracker _state ← 5 + _completedTime stamped.&#10;  • FAR tracker _usedTagList: {8} → {9} entries (adds visible magic tag).&#10;{10}  • Catalog row + adjacent twin: UNTOUCHED. Engine handles those at reward pickup.&#10;&#10;</sys:String>
-  <sys:String x:Key="MarkChallengeConfirmWarnings" xml:space="preserve">[!! HOLD THE MATCHING ARTIFACT] Confirm that the Sealed Abyss Artifact for THIS specific challenge is currently in your inventory. The button only enables when you hold at least one SA artifact (any variant), but the in-game reward-claim flow on next reload only completes if the matching artifact for this challenge is in your bag. Pattern B v1 on its own is not enough — the artifact pickup is the engine's gating signal.&#10;&#10;[!! VERIFIED ON Shield II / Spear I / Hooves II / Slash III IN SLOT102] Pattern B v1 is reverse-engineered from the engine's natural Hooves II completion (slot102 → live slot103 transition). The recipe writes the pre-claim state and lets the engine finish bookkeeping on next load. Earlier patterns that tried to write the post-claim state directly all corrupted the in-game UI. CONFIRM YOUR SAVE IS BACKED UP before proceeding (auto-backup at %LOCALAPPDATA%\CrimsonAtomtic\Backups\ — File → Restore from Backup… can roll back).&#10;&#10;[!! WILL AFFECT GAME PROGRESSION] Forcing the FAR tracker to state=5 tells the engine the challenge is complete; downstream content / NPC dialogues that depend on this challenge being done will trigger.&#10;&#10;[!! ACHIEVEMENTS WILL NOT UNLOCK] Steam / platform achievements only fire on a real in-game completion. Marking via file edit will not trigger the achievement, and once the challenge is in this state the engine won't re-fire it on subsequent legitimate completion. Do not use this for challenges you intend to complete legitimately later.&#10;&#10;Proceed?</sys:String>
+  <sys:String x:Key="MarkChallengeConfirmWarnings" xml:space="preserve">[!! HOLD THE MATCHING ARTIFACT] Confirm that the Sealed Abyss Artifact for THIS specific challenge is currently in your inventory. The editor does not check your inventory, and the in-game reward-claim flow on next reload only completes if the matching artifact for this challenge is in your bag. Pattern B v1 on its own is not enough — the artifact pickup is the engine's gating signal.&#10;&#10;[!! VERIFIED ON Shield II / Spear I / Hooves II / Slash III IN SLOT102] Pattern B v1 is reverse-engineered from the engine's natural Hooves II completion (slot102 → live slot103 transition). The recipe writes the pre-claim state and lets the engine finish bookkeeping on next load. Earlier patterns that tried to write the post-claim state directly all corrupted the in-game UI. CONFIRM YOUR SAVE IS BACKED UP before proceeding (auto-backup at %LOCALAPPDATA%\CrimsonAtomtic\Backups\ — File → Restore from Backup… can roll back).&#10;&#10;[!! WILL AFFECT GAME PROGRESSION] Forcing the FAR tracker to state=5 tells the engine the challenge is complete; downstream content / NPC dialogues that depend on this challenge being done will trigger.&#10;&#10;[!! ACHIEVEMENTS WILL NOT UNLOCK] Steam / platform achievements only fire on a real in-game completion. Marking via file edit will not trigger the achievement, and once the challenge is in this state the engine won't re-fire it on subsequent legitimate completion. Do not use this for challenges you intend to complete legitimately later.&#10;&#10;Proceed?</sys:String>
   <sys:String x:Key="MarkChallengeCancelled">Mark cancelled.</sys:String>
 
   <sys:String x:Key="ConfirmDialogYes">Yes</sys:String>
@@ -658,14 +665,14 @@
   <sys:String x:Key="ItemPickerAddToBagTip">Add this item to the inventory list the main window is currently showing. Open a bag (drill into _inventorylist[N]._itemList) first; otherwise the click reports the requirement in the status bar.</sys:String>
   <sys:String x:Key="MenuRestoreFromBackup">Restore from Backup…</sys:String>
   <sys:String x:Key="RestoreFromBackupTitle">Restore from Backup</sys:String>
-  <sys:String x:Key="RestoreFromBackupColumnHint">Click "Restore" on a row to overwrite the live save with that snapshot. The current state is NOT backed up — backups are only taken when you Save in the editor.</sys:String>
+  <sys:String x:Key="RestoreFromBackupColumnHint">Click "Restore" on a row to put that snapshot back. The slot's current files are moved to a pre-restore snapshot first, listed here as "(before a restore)".</sys:String>
   <sys:String x:Key="RestoreColSlot">Slot (user / name)</sys:String>
   <sys:String x:Key="RestoreColTimestamp">Backup taken</sys:String>
   <sys:String x:Key="RestoreColFiles">Files</sys:String>
   <sys:String x:Key="RestoreColSize">Size</sys:String>
   <sys:String x:Key="RestoreColAction">Action</sys:String>
   <sys:String x:Key="RestoreButton">⤺ Restore</sys:String>
-  <sys:String x:Key="RestoreButtonTip">Overwrite the live save with this backup. The current state is NOT backed up first — Save it in the editor beforehand if you want to keep it.</sys:String>
+  <sys:String x:Key="RestoreButtonTip">Put this backup back in its slot. The slot's current files are kept as a pre-restore snapshot.</sys:String>
   <sys:String x:Key="EditPanelNestedReadOnly">Editing nested fields is not yet supported. Use Back to return to the top-level block.</sys:String>
   <sys:String x:Key="ElementsColIcon">Icon</sys:String>
   <sys:String x:Key="ElementsColIndex">#</sys:String>
@@ -722,7 +729,7 @@
   <sys:String x:Key="JournalMarkOne">Marked challenge {0} ({1}) complete (Pattern B v1)</sys:String>
   <sys:String x:Key="MarkDoneExisting">Marked {0} ({1}) complete via Pattern B v1 — FAR tracker idx {2} flipped (X_2 sub-mission already existed).</sys:String>
   <sys:String x:Key="MarkDoneNew">Marked {0} ({1}) complete via Pattern B v1 — FAR tracker idx {2} flipped, X_2 sub-mission entry created at idx {3}.</sys:String>
-  <sys:String x:Key="MarkFailedGeneric">Mark failed: {0}. Save state may be partial — reload without writing to revert.</sys:String>
+  <sys:String x:Key="MarkFailedGeneric">Mark failed: {0}. Nothing was changed.</sys:String>
   <sys:String x:Key="BulkMarkProgress">Applying Pattern B v1: {0} / {1}…</sys:String>
   <sys:String x:Key="BulkMarkProgressKey">Applying Pattern B v1: {0} / {1} — challenge 0x{2}</sys:String>
   <sys:String x:Key="JournalBulkMark">Bulk-completed {0} Sealed Abyss Artifact challenge(s) (Pattern B v1)</sys:String>
@@ -853,15 +860,24 @@
   <!-- Backup / restore status. -->
   <sys:String x:Key="BackupOk">Backup: {0} @ {1} ({2:N0} B).</sys:String>
   <sys:String x:Key="BackupOkPruned">Backup: {0} @ {1} ({2:N0} B, pruned {3}).</sys:String>
-  <sys:String x:Key="BackupFailed">⚠ Backup failed (save still wrote): {0}</sys:String>
   <sys:String x:Key="RestoreNoHook">Restore needs a confirm dialog hook — UI bug, file an issue.</sys:String>
   <sys:String x:Key="RestoreNoRoot">Restore failed: no {0} save root is detected on this machine. The launcher that wrote the original save may not be installed here.</sys:String>
   <sys:String x:Key="RestoreConfirmTitle">Restore from backup?</sys:String>
-  <sys:String x:Key="RestoreConfirmBody" xml:space="preserve">Restore {0} from backup taken at {1}?&#10;&#10;Platform: {2}&#10;Files: {3} ({4:N0} bytes)&#10;Target: {5}&#10;&#10;This overwrites the current save in that slot. The current state is NOT backed up — backups are only taken when you Save in the editor.</sys:String>
+  <sys:String x:Key="RestoreConfirmBody" xml:space="preserve">Restore {0} from backup taken at {1}?&#10;&#10;Platform: {2}&#10;Files: {3} ({4:N0} bytes)&#10;Target: {5}&#10;&#10;The slot's current files are moved to a pre-restore snapshot first, which this list shows.</sys:String>
   <sys:String x:Key="RestoreCancelled">Restore cancelled.</sys:String>
   <sys:String x:Key="RestoreFailed">Restore failed: {0}</sys:String>
   <sys:String x:Key="RestoreDone">Restored {0} from {1}.</sys:String>
   <sys:String x:Key="RestoreReloadFailed">Restored, but reload failed: {0}</sys:String>
+  <sys:String x:Key="ExternalChangeBody" xml:space="preserve">{0} was written by something else after it was opened (the game, or another tool).&#10;&#10;Saving replaces that version with this editor's copy. A backup of the current file is kept. Overwrite it?</sys:String>
+  <sys:String x:Key="ExternalChangeTitle">Save changed on disk</sys:String>
+  <sys:String x:Key="SaveAsReloadFailed">Saved to {0}, but reopening it failed: {1}</sys:String>
+  <sys:String x:Key="SaveFailedStatus">Save failed: {0}</sys:String>
+  <sys:String x:Key="BackupFailedBody" xml:space="preserve">The backup of the file about to be overwritten could not be written:&#10;{0}&#10;&#10;Write the save anyway, without a backup?</sys:String>
+  <sys:String x:Key="BackupFailedTitle">Backup failed</sys:String>
+  <sys:String x:Key="BackupFailedStatus">⚠ Backup failed: {0}</sys:String>
+  <sys:String x:Key="RestoreRowPreRestore">(before a restore)</sys:String>
+  <sys:String x:Key="RestoreRowSlot">{0}: {1} / {2}</sys:String>
+  <sys:String x:Key="RestoreNoSource">Restore failed: this backup does not record the folder it came from. Copy its files back by hand from the backup folder.</sys:String>
 
   <!-- Field-detail navigation error. -->
   <sys:String x:Key="DetailsErrorBlockNotFound">Block #{0} not found in current save.</sys:String>
@@ -909,7 +925,7 @@
   <sys:String x:Key="GemSetsHeader">Up to 3 custom sets, each with up to 5 gems. Empty key cells are skipped at Save.</sys:String>
   <sys:String x:Key="GemSetsInvalidKey">Set {0}: "{1}" isn't a valid ItemKey (decimal u32). Save aborted.</sys:String>
   <sys:String x:Key="GemSetsSaveFailed">Save failed (couldn't write settings.json). Custom sets not persisted.</sys:String>
-  <sys:String x:Key="GemSetsSaved">Saved {0} custom set definition(s). Close and reopen the Sockets editor to use them in the Apply Set toolbar.</sys:String>
+  <sys:String x:Key="GemSetsSaved">Saved {0} custom set definition(s). They are in the Apply Set list now.</sys:String>
 
   <!-- Rename-mercenary dialog. -->
   <sys:String x:Key="JournalCatRenameMercenary">Rename Mercenary</sys:String>
@@ -994,4 +1010,163 @@
   <sys:String x:Key="SocketHeaderStatus">{0} slot(s) across {1} item(s) ({2} filled).</sys:String>
   <sys:String x:Key="SocketGemSetsRefreshed">Custom gem sets refreshed — {0} set(s) available in the Apply-Set dropdown.</sys:String>
 
+  <!-- Write safety, stale-list and validation messages -->
+  <sys:String x:Key="AbsentZeroTitle">Write a present zero?</sys:String>
+  <sys:String x:Key="AbsentZeroBody" xml:space="preserve">{0} is absent. The game stores this field's default by leaving it absent, which is not the same as a present 0.&#10;&#10;Write a present 0 anyway?</sys:String>
+  <sys:String x:Key="MakeAbsentTitle">Make this field absent?</sys:String>
+  <sys:String x:Key="MakeAbsentBody" xml:space="preserve">Removes {0} from the save; the game then reads its default. Some fields must be present for the game to load the save (an item's key, for example).&#10;&#10;Make it absent?</sys:String>
+  <sys:String x:Key="AddItemNewMarkFailed">(The item is added, but its "new" mark could not be set: {0}.)</sys:String>
+  <sys:String x:Key="ItemCloneMissingField">The item to copy has no {0}, so a new item cannot be made from it.</sys:String>
+  <sys:String x:Key="ItemCloneNoSlot">The container has no free slot number left.</sys:String>
+  <sys:String x:Key="AddItemNoKnowledgeList">The save has no knowledge list, so the item's knowledge could not be learned.</sys:String>
+  <sys:String x:Key="BulkMarkFailedWhole">Bulk Mark stopped at challenge {0}: {3}. The {1} of {2} challenge(s) before it are complete; nothing of challenge {0} was written.</sys:String>
+  <sys:String x:Key="BuybackSnapshotStale">The save was changed in another window since this list was built, so a row may point at a different entry now. Close and reopen Vendor Buyback before removing.</sys:String>
+  <sys:String x:Key="BuybackSnapshotStaleRow">save changed elsewhere — reopen this dialog</sys:String>
+  <sys:String x:Key="ContribStale">The save changed since this list was built, so it has been rebuilt. Enter the amounts again.</sys:String>
+  <sys:String x:Key="DyeApplyCommitFailed">Commit failed: {0} (code {1}) — nothing applied.</sys:String>
+  <sys:String x:Key="DyeApplyRolledBack">{0} — nothing applied.</sys:String>
+  <sys:String x:Key="DyeListRefreshedTitle">List refreshed</sys:String>
+  <sys:String x:Key="DyeListRefreshedBody">The save changed since this list was built, so it has been rebuilt. Pick the item again.</sys:String>
+  <sys:String x:Key="DyePickNeedsTheme">Pick a dye theme for this slot first; the palette comes from it.</sys:String>
+  <sys:String x:Key="DyeSlotFieldMissing">The new dye element has no _dyeSlotNo field, so its slot cannot be set.</sys:String>
+  <sys:String x:Key="DyeSnapshotStale">The save was changed in another window since this editor opened, so its rows may point at a different item now. Close and reopen it before editing.</sys:String>
+  <sys:String x:Key="DyeSnapshotStaleRow">The save changed in another window; reopen this editor.</sys:String>
+  <sys:String x:Key="FillStale">The save changed while the confirmation was open, so nothing was filled. Run Fill again.</sys:String>
+  <sys:String x:Key="GemSetsHeaderPositions">Up to 3 custom sets, each with up to 5 gems; the n-th cell goes into socket n. An empty cell leaves that socket as it is.</sys:String>
+  <sys:String x:Key="GemSetsNotAGem">Set {0}: {1} is not a gem; a socket only holds gems. Save aborted.</sys:String>
+  <sys:String x:Key="JournalSocketOpened">Opened socket {1} on {0}</sys:String>
+  <sys:String x:Key="SocketOpenedDone">Opened socket {1} on {0}.</sys:String>
+  <sys:String x:Key="LocalizationLoadFailures">{0} table(s) failed to load</sys:String>
+  <sys:String x:Key="MarkFailedWatermark">Mark failed: a quest block could not be read, so the completion time cannot be placed after the existing ones.</sys:String>
+  <sys:String x:Key="RefreshAfterEditFailed">The edit was applied, but re-reading the block failed: {0}</sys:String>
+  <sys:String x:Key="RenameMercClearUnsupported">Clearing a custom name is not supported: the game stores "no custom name" as an absent field, which this editor cannot write.</sys:String>
+  <sys:String x:Key="RenameMercTooLong">The name is {0} bytes in UTF-8; at most {1} are written.</sys:String>
+  <sys:String x:Key="RenameMercUnchanged">The name is unchanged; nothing written.</sys:String>
+  <sys:String x:Key="SaStale">The save changed since this list was built, so it has been rebuilt. Check the ticks and run again.</sys:String>
+  <sys:String x:Key="ValueNone">(none)</sys:String>
+  <sys:String x:Key="CountOf">{0:N0} of {1:N0}</sys:String>
+  <sys:String x:Key="ElementCount">{0:N0} element(s)</sys:String>
+  <sys:String x:Key="ElementCountFiltered">{0:N0} of {1:N0} element(s)</sys:String>
+  <sys:String x:Key="UnknownReason">(unknown reason)</sys:String>
+  <sys:String x:Key="SocketEmpty">(empty)</sys:String>
+  <sys:String x:Key="SocketCountAll">{0:N0} slot(s).</sys:String>
+  <sys:String x:Key="SocketCountShown">{0:N0} of {1:N0} slot(s) shown.</sys:String>
+  <sys:String x:Key="SocketTargetName">{0} · {1} ({2} slots)</sys:String>
+  <sys:String x:Key="SocketNamed">socket {0}: {1}</sys:String>
+  <sys:String x:Key="DyeApplied">Applied: {0}.</sys:String>
+  <sys:String x:Key="SocketEditorWindowTitle">Edit Item Sockets</sys:String>
+  <sys:String x:Key="RenameMercenaryWindowTitle">Rename Mercenary</sys:String>
+  <sys:String x:Key="CharacterRefsWindowTitle">Browse Character References</sys:String>
+  <sys:String x:Key="SaveChangedMeanwhile">The save was changed in another window meanwhile. Nothing was written; try again.</sys:String>
+  <sys:String x:Key="RowMoved">The save changed and this entry is no longer where it was. Nothing was written; reopen this window.</sys:String>
+  <sys:String x:Key="ScanSkippedBlocks"> ({0} block(s) could not be read and were left out.)</sys:String>
+  <sys:String x:Key="SocketApplySetRolledBack">Apply Set: {0} — nothing written: {1} (code {2}).</sys:String>
+  <sys:String x:Key="SocketNotAGem">{0} is not a gem.</sys:String>
+  <sys:String x:Key="UnhandledErrorTitle">Something went wrong</sys:String>
+  <sys:String x:Key="UnhandledErrorBody" xml:space="preserve">An operation failed: {0}&#10;&#10;The editor kept running; your edits are still in memory. Save them, or reload the save, before trying again.</sys:String>
+  <sys:String x:Key="WriteGateBusy">Another edit is still running; try again when it finishes.</sys:String>
+  <sys:String x:Key="ErrIo">The file could not be read or written.</sys:String>
+  <sys:String x:Key="ErrWrite">The save could not be written; the old file is unchanged.</sys:String>
+  <sys:String x:Key="ErrNotASave">The file is not a Crimson Desert save, or it is damaged.</sys:String>
+  <sys:String x:Key="ErrVersion">The file comes from a version the editor does not support.</sys:String>
+  <sys:String x:Key="ErrDecode">The data could not be decoded; it may be damaged or from a newer game version.</sys:String>
+  <sys:String x:Key="ErrMoved">The save does not have that entry where the editor looked; reopen the window and try again.</sys:String>
+  <sys:String x:Key="ErrField">The field does not have the type this edit needs.</sys:String>
+  <sys:String x:Key="ErrList">This list cannot be changed safely: the editor does not fully understand its entries.</sys:String>
+  <sys:String x:Key="ErrMutation">The edit would leave the save unreadable, so it was refused.</sys:String>
+  <sys:String x:Key="ErrBatch">Another edit is still running.</sys:String>
+  <sys:String x:Key="ErrHmac">The save failed its integrity check when it was opened.</sys:String>
+  <sys:String x:Key="ErrCore">The save core reported an error.</sys:String>
+
+  <!-- Faction node and Abyss gate state labels -->
+  <sys:String x:Key="FactionStateUndiscovered">Undiscovered</sys:String>
+  <sys:String x:Key="FactionStateDiscovered">Discovered</sys:String>
+  <sys:String x:Key="FactionStateActive">Active</sys:String>
+  <sys:String x:Key="FactionStateConquered">Conquered</sys:String>
+  <sys:String x:Key="FactionStateLost">Lost</sys:String>
+  <sys:String x:Key="AbyssGateStateLocked">Locked (untouched)</sys:String>
+  <sys:String x:Key="AbyssGateStateUnlocked">Unlocked (activated)</sys:String>
+  <sys:String x:Key="AbyssGateStateIdle">Idle (scenery)</sys:String>
+  <sys:String x:Key="AbyssGateStateUnknown">Unknown (0x{0:X8})</sys:String>
+
+  <!-- Labels the view models build -->
+  <sys:String x:Key="SourceEquipped">Equipped</sys:String>
+  <sys:String x:Key="SourceQuickUseReserve">Quick-Use Reserve</sys:String>
+  <sys:String x:Key="SourceInventory">Inventory</sys:String>
+  <sys:String x:Key="ValueUnknown">&lt;unknown&gt;</sys:String>
+  <sys:String x:Key="ValueUnresolved">&lt;unresolved&gt;</sys:String>
+  <sys:String x:Key="FillStackButton">Fill stack</sys:String>
+  <sys:String x:Key="FillStacksButton">Fill stacks</sys:String>
+  <sys:String x:Key="KnowledgeLearned">Learned</sys:String>
+  <sys:String x:Key="KnowledgeNotLearned">Not learned</sys:String>
+  <sys:String x:Key="KnowledgeCategoryAll">All</sys:String>
+  <sys:String x:Key="WorldMapNoMap">(no map selected)</sys:String>
+  <sys:String x:Key="HmacVerified">verified</sys:String>
+  <sys:String x:Key="HmacFailed">FAILED</sys:String>
+  <sys:String x:Key="DialogOk">OK</sys:String>
+  <sys:String x:Key="FontSizeDefault14">14 (default)</sys:String>
+
+  <!-- File dialogs and field hints -->
+  <sys:String x:Key="PickerOpenSaveTitle">Open Crimson Desert save</sys:String>
+  <sys:String x:Key="PickerSaveAsTitle">Save Crimson Desert save as…</sys:String>
+  <sys:String x:Key="PickerInstallFolderTitle">Select Crimson Desert install folder</sys:String>
+  <sys:String x:Key="PickerSaveFiles">Save files</sys:String>
+  <sys:String x:Key="PickerImageFiles">Image files</sys:String>
+  <sys:String x:Key="FieldAbsentHint">{0} (absent — Apply makes it present; absent is not 0)</sys:String>
+
+  <!-- List counts, status lines and refusals built in code -->
+  <sys:String x:Key="ListShowingFirst">Showing first {0:N0} of {1:N0} — type to filter.</sys:String>
+  <sys:String x:Key="ListMatchesCapped">{0:N0}+ matches (capped) of {1:N0}.</sys:String>
+  <sys:String x:Key="ListMatches">{0:N0} matches of {1:N0}.</sys:String>
+  <sys:String x:Key="CharInfoNotLoaded">Character info not loaded.</sys:String>
+  <sys:String x:Key="ItemInfoNotLoaded">Item info not loaded.</sys:String>
+  <sys:String x:Key="LocalizationNotLoaded">Localization not loaded.</sys:String>
+  <sys:String x:Key="FindItemsNone">The loaded save has no inventory items.</sys:String>
+  <sys:String x:Key="FindItemsSnapshot">Click Refresh after editing elsewhere to re-list.</sys:String>
+  <sys:String x:Key="CharRefsNone">No CharacterKey references found.</sys:String>
+  <sys:String x:Key="CharRefsTotal">{0:N0} reference(s) total.</sys:String>
+  <sys:String x:Key="CharRefsCapped">Showing the first {0:N0} references only.</sys:String>
+  <sys:String x:Key="CustomSetName">Custom Set {0}</sys:String>
+  <sys:String x:Key="CustomSetUnnamed">Custom Set ({0} gems)</sys:String>
+  <sys:String x:Key="SocketNoIteminfoRow">Game data not loaded: gem durability unknown</sys:String>
+  <sys:String x:Key="SocketStaleRow">The save changed elsewhere: reopen this window</sys:String>
+  <sys:String x:Key="SocketFilled">Filled</sys:String>
+  <sys:String x:Key="SocketFilledClosed">Filled (slot was closed; opens on the next edit)</sys:String>
+  <sys:String x:Key="SocketOpen">Open</sys:String>
+  <sys:String x:Key="SocketClosed">Closed (opens on Fill)</sys:String>
+  <sys:String x:Key="DyeLoading">Loading dyeable items…</sys:String>
+  <sys:String x:Key="DyeNoGameData">Dye game data not loaded: set the game install folder first.</sys:String>
+  <sys:String x:Key="DyeNone">No dyeable items found in this save.</sys:String>
+  <sys:String x:Key="DyeCount">{0:N0} item(s).</sys:String>
+  <sys:String x:Key="DyeNoPending">No pending changes.</sys:String>
+  <sys:String x:Key="MaxStackHint">max stack: {0:N0}</sys:String>
+  <sys:String x:Key="IconsInaccessible">Icons: cache folder inaccessible</sys:String>
+  <sys:String x:Key="IconsEmpty">Icons: none (Tools → Extract Icons from Game Data…)</sys:String>
+  <sys:String x:Key="IconsDecodeFailed">Icons: {0:N0} files, {1} could not be decoded ({2})</sys:String>
+  <sys:String x:Key="IconsCount">Icons: {0:N0} files</sys:String>
+  <sys:String x:Key="LocStatusNotLoaded">Localization: not loaded</sys:String>
+  <sys:String x:Key="LocStatusEntries">{0:N0} entries</sys:String>
+  <sys:String x:Key="LocStatusNoPaloc">PALOC missing</sys:String>
+  <sys:String x:Key="LocStatusItems">{0:N0} items</sys:String>
+  <sys:String x:Key="LocStatus">Localization: {0}</sys:String>
+  <sys:String x:Key="GrantNoInventory">This save has no inventory block.</sys:String>
+  <sys:String x:Key="GrantReadFailed">Could not read the inventory: {0}</sys:String>
+  <sys:String x:Key="GrantNoContainers">The inventory has no containers.</sys:String>
+  <sys:String x:Key="GrantNoContainer">This save has no container with key {0} yet.</sys:String>
+  <sys:String x:Key="GrantEmptyContainer">Container {0} is empty, so there is no item to copy. Put any item into it in-game first, then retry.</sys:String>
+  <sys:String x:Key="GrantFailed">Grant failed: {0}</sys:String>
+  <sys:String x:Key="MountUseSigil">Load the game and use the sigil from Quest Artifacts to finish the unlock.</sys:String>
+  <sys:String x:Key="MountUnsupported">Unsupported unlock kind: {0}.</sys:String>
+  <sys:String x:Key="DragonInsertFailed">The dragon could not be inserted: {0}</sys:String>
+  <sys:String x:Key="MapActiveChar">Active character: {0}</sys:String>
+  <sys:String x:Key="AbyssNoOwnerLevel">(no level name)</sys:String>
+  <sys:String x:Key="BackupWriteFailed">The backup could not be written to {0}: {1}</sys:String>
+  <sys:String x:Key="ChallengeAlreadyComplete">already complete</sys:String>
+  <sys:String x:Key="ChallengeClaimInGame">already completed: claim the reward in-game</sys:String>
+  <sys:String x:Key="ChallengeMultiStep">a multi-step challenge ({0}), which this recipe does not cover</sys:String>
+  <sys:String x:Key="ChallengeNotPickedUp">its artifact has not been picked up in-game yet</sys:String>
+  <sys:String x:Key="ChallengeUnexpectedData">unexpected save data ({0})</sys:String>
+  <sys:String x:Key="GemPickerPick">Pick</sys:String>
+  <sys:String x:Key="GemPickerPickTip">Apply this gem to the selected socket.</sys:String>
+  <sys:String x:Key="ItemPickerToBag">+ Bag</sys:String>
 </ResourceDictionary>

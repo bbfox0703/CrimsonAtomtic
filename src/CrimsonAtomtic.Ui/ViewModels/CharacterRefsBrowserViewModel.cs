@@ -79,10 +79,10 @@ public sealed partial class CharacterRefsBrowserViewModel : ObservableObject
     {
         get
         {
-            if (TotalRows == 0) return "No CharacterKey references found.";
+            if (TotalRows == 0) return UiText.Get("CharRefsNone", "No CharacterKey references found.");
             if (string.IsNullOrWhiteSpace(SearchText))
-                return $"{TotalRows:N0} reference(s) total.";
-            return $"{Rows.Count:N0} of {TotalRows:N0} reference(s) match.";
+                return UiText.Format("CharRefsTotal", "{0:N0} reference(s) total.", TotalRows);
+            return UiText.Format("ListMatches", "{0:N0} matches of {1:N0}.", Rows.Count, TotalRows);
         }
     }
 
@@ -114,7 +114,7 @@ public sealed partial class CharacterRefsBrowserViewModel : ObservableObject
         catch (CrimsonSaveException ex)
         {
             StatusMessage = UiText.Format("CharRefsEnumFailed",
-                "Failed to enumerate CharacterKey refs: {0} (code {1})", ex.Message, ex.ErrorCode);
+                "Failed to enumerate CharacterKey refs: {0} (code {1})", ErrorText.Of(ex), ex.ErrorCode);
             return;
         }
 
@@ -127,14 +127,14 @@ public sealed partial class CharacterRefsBrowserViewModel : ObservableObject
                 break;
             }
             var className = rec.BlockIndex < (uint)blockClassNames.Length
-                ? blockClassNames[(int)rec.BlockIndex] ?? "<unknown>"
-                : "<unknown>";
+                ? blockClassNames[(int)rec.BlockIndex] ?? UiText.Get("ValueUnknown", "<unknown>")
+                : UiText.Get("ValueUnknown", "<unknown>");
 
             var key = rec.CharacterKey;
             var nameEn = localization.LookupCharacterDisplayName(
                              key, LocalizationProvider.DefaultLanguage)
                          ?? localization.LookupCharacterInternalName(key)
-                         ?? "<unresolved>";
+                         ?? UiText.Get("ValueUnresolved", "<unresolved>");
             var nameSec = SecondaryLanguage is null
                 ? null
                 : localization.LookupCharacterDisplayName(key, SecondaryLanguage);
@@ -158,8 +158,8 @@ public sealed partial class CharacterRefsBrowserViewModel : ObservableObject
         });
 
         StatusMessage = capped
-            ? $"Showing first {MaxRows:N0} references (cap hit — schema drift?)."
-            : $"{_allRows.Count:N0} CharacterKey reference(s) total.";
+            ? UiText.Format("CharRefsCapped", "Showing the first {0:N0} references only.", MaxRows)
+            : UiText.Format("CharRefsTotal", "{0:N0} reference(s) total.", _allRows.Count);
         ApplyFilter();
     }
 

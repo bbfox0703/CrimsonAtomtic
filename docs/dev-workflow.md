@@ -21,7 +21,8 @@
   does not own, even when told just "push"; if a flow seems to need another
   remote, stop and ask. (crimson-rs is a fork of `potter420/crimson-rs`; see
   its `scripts/setup-fork-guards.ps1`.)
-- `build_number.txt` changes on every `build.ps1` run. Commit it on its own
+- `build_number.txt` goes up after every successful `build.ps1` build (a failed one leaves it).
+  Commit it on its own
   (`build: bump build number to N`) when the user asks.
 
 ## Switching machines
@@ -57,6 +58,29 @@ editor needs a new C ABI or an RE answer from the game data:
 4. Then `.\vendor\update_vendors.ps1`, `.\scripts\build_rust.ps1`, and
    `.\scripts\setup_python_env.ps1`. CI builds crimson-rs from GitHub `main`,
    so a release must not ship against an unmerged local change.
+
+## Python
+
+There is no system Python on the dev PC: `uv` manages every environment
+(Python 3.12). The repo root is the uv project (`pyproject.toml`, `uv.lock`,
+`.python-version`).
+
+- Run a script with `uv run python <script.py>`; a package needed once goes in
+  with `uv run --with <pkg> python <script.py>`. Never call `python`,
+  `python3` or `pip` directly.
+- Dependencies change through `uv add` (`uv add --dev` for a dev tool) and land
+  in `uv.lock`, which is committed. Add one only when a script imports it.
+- Build `crimson_rs` with `scripts/setup_python_env.ps1`, not with
+  `uv run maturin develop`: from the repo root that finds no crate, and inside
+  `vendor/crimson-rs` uv takes the clone for the project: it makes a second
+  `.venv` there, and a `uv.lock` that stops `vendor/update_vendors.ps1` as a
+  local change. Neither harms the C ABI DLL: `.cargo/config.toml` gives every
+  build that does not set `CARGO_TARGET_DIR` a target directory of its own.
+- `crimson_rs` is not a listed dependency, so a plain `uv sync` uninstalls it
+  from `.venv`. The tools still work (`load_crimson_rs()` finds the vendor
+  clone's copy); `uv sync --inexact` keeps it, and the script puts it back.
+- Lua: none is installed on the system (5.4 was removed). Scripts for Cheat
+  Engine run in its own Lua; a separate interpreter must be 5.3.
 
 ## Running tests
 
@@ -153,7 +177,7 @@ Then call `LoadSaveCommand.Execute(copy)`, run the internal flow (for example
   This project's textures (world map SDF chunks, colormaps) routinely exceed
   the limit.
 - **Multi-line edits**: anchored replacements across files go in a Python
-  script in the session scratchpad, run with `.venv\Scripts\python.exe -I`,
+  script in the session scratchpad, run with `uv run python -I`,
   using a helper that asserts each anchor occurs once and keeps the file's
   CRLF/LF. Large inline Bash heredocs holding C#/XAML failed several times
   with "unexpected EOF". `sed -i` is fine for one-line ASCII changes.

@@ -1,33 +1,10 @@
-using System.Collections.Generic;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 
-namespace CrimsonAtomtic.Ui.Services;
+using CrimsonAtomtic.Core;
 
-/// <summary>
-/// Outcome of the most recent <see cref="UiLanguageService.Apply"/>
-/// call. Surfaces silent failures the menu code-path can route to the
-/// status bar / a dialog.
-/// </summary>
-public enum ApplyOutcome
-{
-    /// <summary><see cref="UiLanguageService.Apply"/> hasn't been called yet.</summary>
-    NotYetCalled,
-    /// <summary>The target dictionary was reordered to the active (last) position.</summary>
-    Swapped,
-    /// <summary>The target dictionary was already at the active position — no reorder needed.</summary>
-    AlreadyActive,
-    /// <summary>The supplied language code isn't in <see cref="UiLanguageService.SupportedCodes"/>.</summary>
-    UnsupportedCode,
-    /// <summary>
-    /// No matching <see cref="Avalonia.Markup.Xaml.Styling.ResourceInclude"/>
-    /// was found in <c>Application.Resources.MergedDictionaries</c> —
-    /// either the App.axaml declaration is missing the language, or the
-    /// avares:// URI matching couldn't identify the entry (AOT regression).
-    /// </summary>
-    DictionaryNotFound,
-}
+namespace CrimsonAtomtic.Ui.Services;
 
 /// <summary>
 /// Runtime UI-language switcher. Owns the active language code and the
@@ -35,7 +12,7 @@ public enum ApplyOutcome
 /// <c>App.Resources.MergedDictionaries</c> at runtime. AXAML bindings
 /// must use <c>DynamicResource</c> (not <c>StaticResource</c>) so they
 /// re-evaluate against the new dictionary; code-behind callers that
-/// already use <see cref="Application.FindResource(object)"/> pick up
+/// already use <c>FindResource</c> pick up
 /// the change automatically (FindResource is re-evaluated on each call).
 /// </summary>
 public sealed class UiLanguageService
@@ -62,10 +39,9 @@ public sealed class UiLanguageService
     /// construction time, keyed by language code. Once populated,
     /// <see cref="Apply"/> doesn't need to re-parse URIs — it works
     /// purely by indexing this map and rebuilding the MergedDictionaries
-    /// collection with a <c>Clear() + Add()</c> pattern (the only
-    /// reordering shape Avalonia 11.3.12 propagates as a
-    /// <c>ResourcesChanged</c> event the visual tree picks up — verified
-    /// against the working AOBMaker pattern).
+    /// collection with <c>Clear() + Add()</c>, the reordering that makes
+    /// Avalonia raise a <c>ResourcesChanged</c> the visual tree picks up
+    /// (see <see cref="Apply"/>).
     /// </summary>
     private readonly Dictionary<string, IResourceProvider> _dictByCode =
         new(System.StringComparer.OrdinalIgnoreCase);
@@ -78,17 +54,9 @@ public sealed class UiLanguageService
     }
 
     /// <summary>
-    /// Walk <c>App.Resources.MergedDictionaries</c> ONCE at construction
-    /// time and capture each language dictionary's
-    /// <see cref="IResourceProvider"/> by code. After this, every
-    /// <see cref="Apply"/> call is positional — no URI re-parsing per
-    /// swap, no AOT-fragile <c>AbsolutePath</c> dependency in the hot
-    /// path.
-    /// </summary>
-    /// <summary>
     /// Marker key each shipped language dictionary carries with the
-    /// language's own code as its value. The XAML compiler in Avalonia
-    /// 11.3 inlines <c>&lt;ResourceInclude&gt;</c> targets directly as
+    /// language's own code as its value. Avalonia's XAML compiler
+    /// inlines <c>&lt;ResourceInclude&gt;</c> targets directly as
     /// <c>Avalonia.Controls.ResourceDictionary</c> instances, which
     /// don't expose the original Source URI — so we can't identify
     /// each merged dictionary by its file path. Probing this marker
@@ -98,6 +66,14 @@ public sealed class UiLanguageService
     /// </summary>
     private const string LangCodeMarkerKey = "__UiLangCode__";
 
+    /// <summary>
+    /// Walk <c>App.Resources.MergedDictionaries</c> ONCE at construction
+    /// time and capture each language dictionary's
+    /// <see cref="IResourceProvider"/> by code. After this, every
+    /// <see cref="Apply"/> call is positional — no URI re-parsing per
+    /// swap, no AOT-fragile <c>AbsolutePath</c> dependency in the hot
+    /// path.
+    /// </summary>
     private void SnapshotDictionaries()
     {
         var merged = _app.Resources.MergedDictionaries;
@@ -123,15 +99,6 @@ public sealed class UiLanguageService
     public string Current { get; private set; }
 
     /// <summary>
-    /// Diagnostic value capturing the outcome of the most recent
-    /// <see cref="Apply"/> call. Surfaces silent failures (e.g. the
-    /// target dictionary wasn't found in <c>App.Resources.MergedDictionaries</c>)
-    /// so the menu code-path can route them to the status bar / a
-    /// dialog instead of failing without a trace.
-    /// </summary>
-    public ApplyOutcome LastApplyOutcome { get; private set; } = ApplyOutcome.NotYetCalled;
-
-    /// <summary>
     /// Resolves the effective language code for this launch. The user's
     /// explicit pick (<paramref name="settingsUiLanguage"/>) wins when it
     /// names a supported code; otherwise the OS UI culture is folded into
@@ -146,22 +113,7 @@ public sealed class UiLanguageService
     /// </remarks>
     public static string ResolveActive(string? settingsUiLanguage, CultureInfo currentCulture)
     {
-        // Explicit user pick takes precedence — only honored when it
-        // names one of the shipped resource dictionaries. Anything else
-        // (typo, dictionary we no longer ship, legacy code) falls
-        // through to auto-detect so the app stays usable.
-        if (!string.IsNullOrEmpty(settingsUiLanguage))
-        {
-            foreach (var supported in SupportedCodes)
-            {
-                if (string.Equals(supported, settingsUiLanguage, System.StringComparison.OrdinalIgnoreCase))
-                {
-                    return supported;
-                }
-            }
-        }
-
-        return DetectFromCulture(currentCulture);
+        return SupportedCode(settingsUiLanguage) ?? DetectFromCulture(currentCulture);
     }
 
     /// <summary>
@@ -174,17 +126,7 @@ public sealed class UiLanguageService
     /// </summary>
     public static string ResolveActiveFromOs(string? settingsUiLanguage)
     {
-        if (!string.IsNullOrEmpty(settingsUiLanguage))
-        {
-            foreach (var supported in SupportedCodes)
-            {
-                if (string.Equals(supported, settingsUiLanguage, System.StringComparison.OrdinalIgnoreCase))
-                {
-                    return supported;
-                }
-            }
-        }
-        return DetectFromOsUiLanguage(CultureInfo.CurrentUICulture);
+        return SupportedCode(settingsUiLanguage) ?? DetectFromOsUiLanguage(CultureInfo.CurrentUICulture);
     }
 
     /// <summary>
@@ -229,77 +171,43 @@ public sealed class UiLanguageService
     }
 
     /// <summary>
-    /// Detect the supported UI language code from the Windows OS UI
-    /// language directly, bypassing .NET's <c>CultureInfo</c> facade.
-    /// This is the AOT-friendly + <c>InvariantGlobalization</c>-safe
-    /// alternative to <see cref="DetectFromCulture"/> — it P/Invokes
-    /// the Win32 <c>GetUserDefaultUILanguage</c> which returns a 16-bit
-    /// LCID independent of .NET's globalization configuration.
+    /// Where the OS UI language comes from; the platform's own
+    /// <see cref="IOsUiLanguage"/> unless a test sets another.
     /// </summary>
-    /// <remarks>
-    /// LCID layout (Microsoft docs): low 10 bits = primary language,
-    /// next 6 bits = sublanguage. We classify on those two fields:
-    /// <list type="bullet">
-    ///   <item>primary 0x11 (Japanese) → <see cref="CodeJa"/></item>
-    ///   <item>primary 0x04 (Chinese) with sublanguage in
-    ///     {1 (zh-TW), 3 (zh-HK), 5 (zh-MO)} → <see cref="CodeZhTw"/>.
-    ///     We don't ship a Simplified Chinese dictionary so
-    ///     sublanguages 2 (zh-CN) / 4 (zh-SG) fall through.</item>
-    ///   <item>anything else → <see cref="DefaultCode"/></item>
-    /// </list>
-    /// When the P/Invoke fails or returns 0, falls back to
-    /// <see cref="DetectFromCulture"/> against <paramref name="cultureFallback"/>
-    /// — useful for headless tests where the Win32 API isn't available
-    /// (the test passes a synthetic <see cref="CultureInfo"/>).
-    /// </remarks>
+    public static IOsUiLanguage OsLanguage { get; set; } = Platform.OsUiLanguage.ForCurrentOs();
+
+    /// <summary>
+    /// The supported UI language for the OS UI language
+    /// (<see cref="OsLanguage"/>), or, when the OS does not say, for
+    /// <paramref name="cultureFallback"/>.
+    /// </summary>
     public static string DetectFromOsUiLanguage(CultureInfo cultureFallback)
     {
-        ushort lcid;
-        try
-        {
-            lcid = NativeMethods.GetUserDefaultUILanguage();
-        }
-        catch
-        {
-            // Non-Windows platform or P/Invoke load failure — defer to
-            // the .NET culture-based detector.
-            return DetectFromCulture(cultureFallback);
-        }
-        if (lcid == 0)
-        {
-            return DetectFromCulture(cultureFallback);
-        }
-
-        int primary = lcid & 0x3FF;
-        int sub = (lcid >> 10) & 0x3F;
-
-        if (primary == 0x11) return CodeJa;              // Japanese
-        if (primary == 0x04 && (sub == 1 || sub == 3 || sub == 5))
-        {
-            return CodeZhTw;                              // Traditional Chinese (TW/HK/MO)
-        }
-        return DefaultCode;
+        var tag = OsLanguage.PreferredLanguageTag();
+        return string.IsNullOrEmpty(tag) ? DetectFromCulture(cultureFallback) : DetectFromTag(tag);
     }
 
-    private static class NativeMethods
+    /// <summary>
+    /// Fold a language tag (<c>ja-JP</c>, <c>zh-TW</c>, <c>zh-Hant</c>, …) into a
+    /// supported code: Japanese, Traditional Chinese (TW / HK / MO / Hant), or
+    /// English for everything else, Simplified Chinese included.
+    /// </summary>
+    public static string DetectFromTag(string tag)
     {
-        // Win32 GetUserDefaultUILanguage — returns LCID of the user's
-        // preferred UI language. Independent of .NET's CultureInfo +
-        // InvariantGlobalization, so it's the only reliable signal for
-        // OS UI language in an InvariantGlobalization build.
-        //
-        // Using DllImport instead of the source-generated LibraryImport
-        // because the latter requires <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-        // on the project, which CrimsonAtomtic.Ui doesn't have. AOT
-        // marshalling for a parameterless ushort-returning function is
-        // trivial — DllImport handles it fine without warnings.
-        [System.Runtime.InteropServices.DllImport(
-            "kernel32.dll",
-            EntryPoint = "GetUserDefaultUILanguage",
-            ExactSpelling = true)]
-        [System.Runtime.InteropServices.DefaultDllImportSearchPaths(
-            System.Runtime.InteropServices.DllImportSearchPath.System32)]
-        internal static extern ushort GetUserDefaultUILanguage();
+        ArgumentNullException.ThrowIfNull(tag);
+        if (tag.StartsWith("ja", StringComparison.OrdinalIgnoreCase))
+        {
+            return CodeJa;
+        }
+        if (tag.StartsWith("zh", StringComparison.OrdinalIgnoreCase)
+            && (tag.Contains("TW", StringComparison.OrdinalIgnoreCase)
+                || tag.Contains("HK", StringComparison.OrdinalIgnoreCase)
+                || tag.Contains("MO", StringComparison.OrdinalIgnoreCase)
+                || tag.Contains("Hant", StringComparison.OrdinalIgnoreCase)))
+        {
+            return CodeZhTw;
+        }
+        return DefaultCode;
     }
 
     /// <summary>
@@ -324,33 +232,27 @@ public sealed class UiLanguageService
     {
         if (!IsSupported(languageCode))
         {
-            LastApplyOutcome = ApplyOutcome.UnsupportedCode;
             return;
         }
 
         if (!_dictByCode.TryGetValue(languageCode, out var active))
         {
-            // Snapshot didn't capture this code at construction.
-            LastApplyOutcome = ApplyOutcome.DictionaryNotFound;
+            // App.axaml does not declare this language's dictionary, or it
+            // lacks the marker key: the UI stays on the current language.
+            AppLog.Write("app", $"UI language {languageCode}: no resource dictionary found.");
             return;
         }
 
         var merged = _app.Resources.MergedDictionaries;
 
-        // Rebuild via Clear() + Add() — the AOBMaker-proven pattern.
+        // Rebuild via Clear() + Add(), not an in-place RemoveAt + Add.
         //
-        // Why not RemoveAt + Add (the previous broken approach): in
-        // Avalonia 11.3.12, ResourceDictionary's MergedDictionaries is
-        // an AvaloniaList whose ForEachItem callbacks only manage
-        // AddOwner / RemoveOwner on per-item add / remove. An in-place
-        // RemoveAt + Add of the SAME item instance does NOT propagate
-        // a ResourcesChanged event the visual tree picks up, so
-        // DynamicResource bindings never re-evaluate and the UI keeps
-        // rendering the pre-swap language. Verified against
-        // https://github.com/AvaloniaUI/Avalonia/blob/release/11.3.12/src/Avalonia.Base/Controls/ResourceDictionary.cs
-        // and cross-checked against the working AOBMaker pattern at
-        // D:\Github\AOBMaker\src\AOBMaker.UI\I18n\Lang.cs
-        // (Lang.ApplyLanguageOrder).
+        // ResourceDictionary.MergedDictionaries is an AvaloniaList whose
+        // ForEachItem callbacks only AddOwner / RemoveOwner on per-item add
+        // and remove (src/Avalonia.Base/Controls/ResourceDictionary.cs,
+        // the same in 11.3.12 and 12.2.0). Moving the SAME instance in place
+        // raises no ResourcesChanged the visual tree picks up, so
+        // DynamicResource bindings keep the old language.
         //
         // Clear() + sequential Add() fires the right cascade: every Add
         // re-AddOwner's the dictionary on the host, which re-emits the
@@ -370,50 +272,16 @@ public sealed class UiLanguageService
         merged.Add(active);
 
         Current = languageCode;
-        LastApplyOutcome = ApplyOutcome.Swapped;
-    }
-
-    /// <summary>
-    /// Decides whether a <see cref="System.Uri"/> Source points at the
-    /// resource dictionary identified by <paramref name="filenameSegment"/>
-    /// (e.g. <c>/en.axaml</c>) or <paramref name="fullPathSegment"/>
-    /// (e.g. <c>/Resources/Strings/en.axaml</c>).
-    /// </summary>
-    /// <remarks>
-    /// Pure function, exposed for direct unit-testing — see
-    /// <c>UiLanguageServiceTests.MatchesUri_*</c>. Three URI-string
-    /// surfaces are consulted in order: <see cref="System.Uri.OriginalString"/>
-    /// (always-set verbatim form), <see cref="System.Uri.ToString"/>
-    /// (canonical form), and <see cref="System.Uri.AbsolutePath"/>
-    /// (parsed path component — empty in AOT-trimmed publishes for
-    /// custom schemes like avares://). The first non-empty match wins.
-    /// </remarks>
-    public static bool MatchesUri(System.Uri src, string filenameSegment, string fullPathSegment)
-    {
-        return EndsWithAny(src.OriginalString, filenameSegment, fullPathSegment)
-            || EndsWithAny(src.ToString(), filenameSegment, fullPathSegment)
-            || EndsWithAny(src.AbsolutePath, filenameSegment, fullPathSegment);
-
-        static bool EndsWithAny(string s, string a, string b) =>
-            !string.IsNullOrEmpty(s) && (
-                s.EndsWith(a, System.StringComparison.OrdinalIgnoreCase) ||
-                s.EndsWith(b, System.StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>True when <paramref name="code"/> matches one of <see cref="SupportedCodes"/> (case-insensitive).</summary>
-    public static bool IsSupported(string? code)
-    {
-        if (string.IsNullOrEmpty(code))
-        {
-            return false;
-        }
-        foreach (var supported in SupportedCodes)
-        {
-            if (string.Equals(supported, code, System.StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-        return false;
-    }
+    public static bool IsSupported(string? code) => SupportedCode(code) is not null;
+
+    /// <summary>
+    /// The shipped spelling of <paramref name="code"/>, or null for a typo, a
+    /// legacy code or a language without a dictionary: those fall through to
+    /// auto-detect, so a settings file cannot lock the app out of its UI.
+    /// </summary>
+    private static string? SupportedCode(string? code) =>
+        SupportedCodes.FirstOrDefault(s => string.Equals(s, code, System.StringComparison.OrdinalIgnoreCase));
 }

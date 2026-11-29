@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 
@@ -13,8 +11,8 @@ namespace CrimsonAtomtic.Ui.Services;
 /// here — free of Avalonia <c>Window</c> coupling beyond the plain <see cref="PixelPoint"/>
 /// struct and the <see cref="WindowState"/> enum — so it is unit-testable without a
 /// headless UI. <see cref="ManagedWindowRestore"/> drives it from a live window's
-/// events; <see cref="Views.MainWindow"/> keeps its own equivalent (intertwined with
-/// cross-restart persistence) and is intentionally not migrated.
+/// events; <see cref="Views.MainWindow"/> drives it itself, because it also restores and
+/// validates a placement from the last session.
 ///
 /// The deferred-commit dance (Width/Height arrive BEFORE WindowState during a maximize
 /// on Windows) is the caller's responsibility: it stashes geometry via
@@ -83,6 +81,15 @@ public sealed class WindowRestoreState
         _pendW = w;
         _pendH = h;
         Seeded = true;
+    }
+
+    /// <summary>Start from a size alone, for a window whose position is not known yet.</summary>
+    public void SeedSize(double w, double h)
+    {
+        _normalW = w;
+        _normalH = h;
+        _pendW = w;
+        _pendH = h;
     }
 
     /// <summary>Stash a new top-left seen while the window is Normal (commit later).

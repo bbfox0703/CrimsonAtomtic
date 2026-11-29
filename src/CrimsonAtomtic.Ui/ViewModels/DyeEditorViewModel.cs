@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CrimsonAtomtic.RustInterop;
 using CrimsonAtomtic.SaveModel;
@@ -14,9 +13,8 @@ namespace CrimsonAtomtic.Ui.ViewModels;
 /// dye (+ Add action). Slot counts come from the
 /// <c>partprefabdyeslotinfo</c> gamedata table via
 /// <see cref="LocalizationProvider.LookupDyeSlotCount"/>, so the Add
-/// flow can present a real slot picker instead of forcing every new
-/// element onto slot 0 (the soundness bug that pulled the original
-/// + Add UX back out in commit 5b107d4).
+/// flow presents a real slot picker: putting every new element on slot 0
+/// writes dye the item does not have.
 /// </summary>
 public sealed partial class DyeEditorViewModel : ObservableObject
 {
@@ -29,26 +27,32 @@ public sealed partial class DyeEditorViewModel : ObservableObject
     /// this is field index 14 in 1.07 — but we look up by name so a
     /// patch that reorders fields doesn't break us.
     /// </summary>
-    public const string DyeListFieldName = "_itemDyeDataList";
+    public const string DyeListFieldName = SaveSchemaNames.ItemDyeDataList;
 
-    private const string ItemKeyFieldName = "_itemKey";
+    private const string ItemKeyFieldName = SaveSchemaNames.ItemKey;
 
     private readonly ISaveLoader _loader;
     private readonly LocalizationProvider _localization;
+    private readonly ChangeJournal _journal;
     private readonly string _savePath;
     private List<DyeEditorItemRow> _allRows = new();
+    private readonly SnapshotGuard _guard;
 
     public DyeEditorViewModel(
         ISaveLoader loader,
         LocalizationProvider localization,
+        ChangeJournal journal,
         string savePath)
     {
         ArgumentNullException.ThrowIfNull(loader);
         ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(journal);
         ArgumentException.ThrowIfNullOrEmpty(savePath);
         _loader = loader;
         _localization = localization;
+        _journal = journal;
         _savePath = savePath;
+        _guard = new SnapshotGuard(loader);
         SecondaryLanguage = localization.SecondaryLanguage;
         IsLoading = true;
     }
@@ -71,15 +75,14 @@ public sealed partial class DyeEditorViewModel : ObservableObject
     {
         get
         {
-            if (IsLoading) return "Loading dyeable items…";
+            if (IsLoading) return UiText.Get("DyeLoading", "Loading dyeable items…");
             if (!_localization.HasDyeGamedata)
             {
-                return "Dye gamedata not loaded — no game install configured. "
-                    + "Material / color-group dropdowns will be unavailable.";
+                return UiText.Get("DyeNoGameData", "Dye game data not loaded: set the game install folder first.");
             }
-            if (TotalRows == 0) return "No dyeable items found in this save.";
-            if (string.IsNullOrEmpty(SearchText)) return $"{Items.Count:N0} item(s).";
-            return $"{Items.Count:N0} matches of {TotalRows:N0}.";
+            if (TotalRows == 0) return UiText.Get("DyeNone", "No dyeable items found in this save.");
+            if (string.IsNullOrEmpty(SearchText)) return UiText.Format("DyeCount", "{0:N0} item(s).", Items.Count);
+            return UiText.Format("ListMatches", "{0:N0} matches of {1:N0}.", Items.Count, TotalRows);
         }
     }
 
@@ -93,9 +96,8 @@ public sealed partial class DyeEditorViewModel : ObservableObject
 
     /// <summary>
     /// Raised when the user clicks a row's "+ Add" button (un-dyed
-    /// equipped item, slot count resolvable). The hosting MainWindow
-    /// drives the slot picker + the
-    /// <see cref="ISaveLoader.SetObjectListPresent"/> mutation.
+    /// equipped item, slot count resolvable). The hosting MainWindow asks
+    /// for the slot and calls <see cref="AddDyeAsync"/>.
     /// </summary>
     public event Action<DyeEditorItemRow>? AddDyeRequested;
 
@@ -104,6 +106,88 @@ public sealed partial class DyeEditorViewModel : ObservableObject
 
     public void NotifyChildApplied() => IsDirty = true;
 
+    /// <summary>
+    /// True when the save changed since the rows were scanned, so a row's
+    /// item path may name a different item; refresh before acting on a row.
+    /// </summary>
+    public bool IsStale => _guard.IsStale;
+
+    /// <summary>
+    /// Give an un-dyed item its first dye element, on dye slot
+    /// <paramref name="slotNo"/>. Returns null on success, else the title and
+    /// text of what went wrong. One batch: any failure throws out of it,
+    /// which rolls everything back, so an item never keeps a dye element on
+    /// the wrong slot.
+    /// </summary>
+    public async Task<(string Title, string Body)?> AddDyeAsync(DyeEditorItemRow row, int slotNo)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        var failed = UiText.Get("DyeEditorAddFailedTitle", "Could not add dye");
+        if (WriteGate.IsBusy)
+        {
+            return (failed, UiText.Get("WriteGateBusy", "Another edit is still running; try again when it finishes."));
+        }
+        var materialising = false;
+        try
+        {
+            await WriteGate.RunAsync(() => _loader.RunDeferred(() =>
+            {
+                materialising = true;
+                _loader.SetObjectListPresent(
+                    row.BlockIndex, row.BuildPathToItem(), (int)row.DyeListFieldIndex, makePresent: true);
+                materialising = false;
+
+                PathStep[] element = [.. row.BuildPathToItem(), new PathStep(row.DyeListFieldIndex, 0u)];
+                if (FindDyeSlotNoField(row, element) is not int slotNoField)
+                {
+                    throw new InvalidOperationException(UiText.Get("DyeSlotFieldMissing",
+                        "The new dye element has no _dyeSlotNo field, so its slot cannot be set."));
+                }
+                // The game stores dye slot 0 as an absent _dyeSlotNo, which
+                // is what the new element already has. The field is an i8, but
+                // slot numbers are 0..11, so the u8 encoding is identical.
+                if (slotNo != 0)
+                {
+                    _loader.SetScalarFieldPresent(
+                        row.BlockIndex, element, slotNoField, makePresent: true, initialBytes: [(byte)slotNo]);
+                }
+            }));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return (failed, ErrorText.Of(ex));
+        }
+        catch (CrimsonSaveException ex) when (materialising && ex.ErrorCode == CrimsonErrorCode.NotFound)
+        {
+            // No block in the save has a dye element to take the shape from.
+            return (UiText.Get("DyeEditorAddNoTemplateTitle", "No dye template in this save"),
+                    UiText.Get("DyeEditorAddNoTemplateBody", "Dye one item in-game first to establish a template."));
+        }
+        catch (CrimsonSaveException ex)
+        {
+            return (failed, ErrorText.Of(ex));
+        }
+        _journal.Log(UiText.Get("JournalCatDye", "Dye"),
+            UiText.Format("JournalDyeSlotAdded", "Added dye {0} to {1}",
+                UiText.Format("DyeSlotPickerSlotLabel", "Slot {0}", slotNo), row.ItemName));
+        IsDirty = true;
+        return null;
+    }
+
+    /// <summary>The field index of <c>_dyeSlotNo</c> in the element at <paramref name="path"/>, or null.</summary>
+    private int? FindDyeSlotNoField(DyeEditorItemRow row, PathStep[] path)
+    {
+        BlockDetails? at = _loader.LoadBlockDetails(_savePath, row.BlockIndex);
+        foreach (var step in path)
+        {
+            var field = at?.Fields.FirstOrDefault(f => f.FieldIndex == step.FieldIndex);
+            at = field?.Elements is { Count: > 0 } list
+                ? (step.ElementIndex < list.Count ? list[(int)step.ElementIndex] : null)
+                : field?.Child;
+        }
+        return at is null ? null : SaveFieldValues.Field(at, SaveSchemaNames.DyeSlotNo)?.FieldIndex;
+    }
+
     partial void OnSearchTextChanged(string? value) => ApplyFilter();
 
     public async Task RefreshAsync()
@@ -111,8 +195,10 @@ public sealed partial class DyeEditorViewModel : ObservableObject
         IsLoading = true;
         try
         {
+            ulong version = 0;
             var rows = await Task.Run(() =>
-                Scan(_loader, _localization, _savePath));
+                Scan(_loader, _localization, _savePath, out version));
+            _guard.Capture(version);
             _allRows = rows;
             ApplyFilter();
         }
@@ -146,12 +232,15 @@ public sealed partial class DyeEditorViewModel : ObservableObject
     private static List<DyeEditorItemRow> Scan(
         ISaveLoader loader,
         LocalizationProvider localization,
-        string savePath)
+        string savePath,
+        out ulong version)
     {
         var results = new List<DyeEditorItemRow>();
         var detailsCache = new Dictionary<uint, BlockDetails>();
-        foreach (var rec in loader.ListAllItems(out _))
+        var unreadable = new HashSet<uint>();
+        foreach (var rec in loader.ListAllItems(out version))
         {
+            if (unreadable.Contains(rec.BlockIndex)) continue;
             if (!localization.IsPlayerEditableItem(rec)) continue;
             var includeUndyed = !rec.HasDyeData && IsEquippedKind(rec.Container);
             if (!rec.HasDyeData && !includeUndyed) continue;
@@ -163,11 +252,12 @@ public sealed partial class DyeEditorViewModel : ObservableObject
                 }
                 catch (CrimsonSaveException)
                 {
+                    unreadable.Add(rec.BlockIndex);
                     continue;
                 }
                 detailsCache[rec.BlockIndex] = top;
             }
-            var item = DescendToItem(top, rec);
+            var item = SaveFieldValues.DescendToItem(top, rec);
             if (item is null) continue;
             TryAddRow(
                 results, localization, (int)rec.BlockIndex,
@@ -177,7 +267,6 @@ public sealed partial class DyeEditorViewModel : ObservableObject
                 secondStepElementIdx: rec.PathStep1Element,
                 bagLabel: localization.FormatItemSourceLabel(rec),
                 item: item);
-            if (results.Count >= MaxResults) break;
         }
         // Sort: dyed rows first (most actionable), then "+ Add" rows;
         // within each group by source label then item name.
@@ -188,6 +277,11 @@ public sealed partial class DyeEditorViewModel : ObservableObject
             var byBag = string.CompareOrdinal(a.BagLabel, b.BagLabel);
             return byBag != 0 ? byBag : string.CompareOrdinal(a.ItemNameEnglish, b.ItemNameEnglish);
         });
+        // Cap after sorting, so the dyed rows (first in the order) are kept.
+        if (results.Count > MaxResults)
+        {
+            results.RemoveRange(MaxResults, results.Count - MaxResults);
+        }
         return results;
     }
 
@@ -198,33 +292,6 @@ public sealed partial class DyeEditorViewModel : ObservableObject
         ContainerKind.MercenaryEquip => true,
         _ => false,
     };
-
-    private static BlockDetails? DescendToItem(BlockDetails top, ItemRecord rec)
-    {
-        if (rec.PathLen != 2) return null;
-        var step0Field = top.Fields.FirstOrDefault(
-            f => f.FieldIndex == rec.PathStep0Field);
-        if (step0Field?.Elements is not { } step0Elements
-            || rec.PathStep0Element >= step0Elements.Count)
-        {
-            return null;
-        }
-        var step1Host = step0Elements[(int)rec.PathStep0Element];
-        var step1Field = step1Host.Fields.FirstOrDefault(
-            f => f.FieldIndex == rec.PathStep1Field);
-        if (step1Field is null) return null;
-        if (step1Field.Child is { } locatorChild
-            && step1Field.Elements is not { Count: > 0 })
-        {
-            return locatorChild;
-        }
-        if (step1Field.Elements is { } step1Elements
-            && rec.PathStep1Element < step1Elements.Count)
-        {
-            return step1Elements[(int)rec.PathStep1Element];
-        }
-        return null;
-    }
 
     private static void TryAddRow(
         List<DyeEditorItemRow> sink,
@@ -243,7 +310,7 @@ public sealed partial class DyeEditorViewModel : ObservableObject
         {
             if (string.Equals(f.Name, ItemKeyFieldName, StringComparison.Ordinal)
                 && f.Present
-                && TryParseScalarUInt(f.Value, out var k)
+                && SaveFieldValues.TryParseUInt(f.Value, out var k)
                 && k <= uint.MaxValue)
             {
                 itemKey = (uint)k;
@@ -271,16 +338,7 @@ public sealed partial class DyeEditorViewModel : ObservableObject
             return;
         }
 
-        var nameEn = localization.LookupItemName(itemKey, LocalizationProvider.DefaultLanguage)
-                     ?? localization.ItemInfoStringKey(itemKey)
-                     ?? itemKey.ToString(CultureInfo.InvariantCulture);
-        var secondaryLang = localization.SecondaryLanguage;
-        string? nameSecondary = secondaryLang is null
-            ? null
-            : localization.LookupItemName(itemKey, secondaryLang);
-        var nameDisplay = string.IsNullOrEmpty(nameSecondary)
-            ? nameEn
-            : $"{nameEn} / {nameSecondary}";
+        var names = localization.ItemNames(itemKey);
 
         sink.Add(new DyeEditorItemRow(
             blockIndex: blockIndex,
@@ -293,25 +351,10 @@ public sealed partial class DyeEditorViewModel : ObservableObject
             gamedataSlotCount: gamedataSlotCount,
             bagLabel: bagLabel,
             itemKey: itemKey,
-            itemNameEnglish: nameEn,
-            itemNameSecondary: nameSecondary,
-            itemNameDisplay: nameDisplay,
+            itemNameEnglish: names.English,
+            itemNameSecondary: names.Secondary,
+            itemNameDisplay: LocalizationProvider.FormatPair(names),
             canAddDye: !isDyed));
-    }
-
-    private static bool TryParseScalarUInt(string formatted, out ulong value)
-    {
-        value = 0;
-        if (!ScalarFieldEditing.TryParse(formatted, out var rawText, out var tag))
-        {
-            return false;
-        }
-        if (tag is not ("u8" or "u16" or "u32" or "u64"))
-        {
-            return false;
-        }
-        return ulong.TryParse(rawText, NumberStyles.Integer,
-                              CultureInfo.InvariantCulture, out value);
     }
 
     private void ApplyFilter()
@@ -426,7 +469,7 @@ public sealed partial class DyeEditorItemRow : ObservableObject
 
     /// <summary>
     /// Build the descent path that addresses this item's
-    /// <see cref="ItemSaveData"/> inside <see cref="BlockIndex"/>. The
+    /// <c>ItemSaveData</c> inside <see cref="BlockIndex"/>. The
     /// per-slot scalar writes then append one more
     /// <c>(DyeListFieldIndex, slotIdx)</c> step.
     /// </summary>

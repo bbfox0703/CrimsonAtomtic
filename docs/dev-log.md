@@ -28,6 +28,626 @@ read from the top.
 
 -----
 
+## 2026-11-29 (no release) — Version 2.06.03, and the two prompts left to check in the app
+
+- **What changes:** `VerPatch` 2 → **3**, so the next release is **v2.06.03** (game still 2.06; paver
+  `2/6/0/0xe1bd9840`). crimson-rs stays at `414430d`: the three commits after it on its `main` touch
+  Python and docs only.
+- **Checked in the AOT build** (Windows UI Automation, a copy of slot102): with an unsaved edit, File →
+  Exit, the window's X and File → Open each ask first (B2-01); Save asks when the file's time changed
+  after it was opened, and declining leaves the document unsaved (B2-09); opening another save closes
+  the Sockets window; with nothing unsaved the editor closes without asking.
+- **Not verified:** restore over a slot with a newer `lobby.save`, and the prompts for a failed backup
+  and a damaged save (tests only). Nothing of the audit's work was loaded in the game.
+
+-----
+
+## 2026-11-29 (no release) — Two uv traps made harmless
+
+- **What changes (for maintainers):** two ordinary commands did damage here, and a note in the docs was
+  all that stood against them.
+  - `maturin develop` on the crate overwrote the C ABI DLL and lib the C# projects take.
+    `.cargo/config.toml` now gives every cargo build in the repo that does not set `CARGO_TARGET_DIR`
+    the target directory `vendor/crimson-rs/target/py`; `build_rust.ps1` sets it, so it is unaffected.
+    `setup_python_env.ps1` relies on the same file.
+  - `uv sync` uninstalled `crimson_rs`, and every tool then failed. `load_crimson_rs()` also looks in
+    the vendor clone, where maturin builds the module in place.
+- **Still to avoid:** `uv run maturin develop` from the root finds no crate, and inside
+  `vendor/crimson-rs` it leaves a `uv.lock` that makes the clone look changed. The setup script is the
+  way to build it ([dev-workflow.md](dev-workflow.md#python)).
+- **Tests:** 53 Python green. Both traps reproduced before the change; after it the DLL and lib keep
+  their hashes through three ways of calling maturin, a plain `cargo build`, and the setup script run
+  with a stray `CARGO_TARGET_DIR`.
+
+-----
+
+## 2026-11-29 (no release) — tools/ is ruff-clean, and CI keeps it so
+
+- **What changes (for maintainers):** the 30 findings of `ruff check tools` are fixed and CI's tools
+  job fails on a new one. No rule was switched off.
+- **How:** the ten inline `import crimson_rs` are one `load_crimson_rs()` in `common/cli.py`, so all
+  tools give the same advice when the module is missing (two gave less). `dump_challenges.py`, whose
+  `_dump` was one 98-statement function, is split into loading, row building, writing and the three
+  summaries. The rest is unused imports, named constants, long lines and a few smaller splits.
+- **Found on the way:** moving `pyproject.toml` to the root made ruff sort `common` as third-party;
+  `src = ["tools"]` tells it where the module is.
+- **Tests:** 51 Python green. All seven tools run before and after over the live install and slot102,
+  error paths and `--help` included: 26 runs' stdout, stderr and exit codes and the ten files they
+  wrote are byte-identical.
+
+-----
+
+## 2026-11-29 (no release) — Python moves to uv
+
+- **What changes (for maintainers):** the system Python on the dev PC is gone and the old `.venv` with
+  it. The repo root is now a uv project: `pyproject.toml` (moved from `tools/`), `uv.lock` and
+  `.python-version` (3.12). Scripts run with `uv run python …`, the tests with `uv run pytest`. Rules:
+  [dev-workflow.md](dev-workflow.md#python).
+- **How:** `scripts/setup_python_env.ps1` syncs with `uv sync --locked --inexact` and builds
+  `crimson_rs` with `maturin develop --uv`, still into `vendor/crimson-rs/target/py`; it replaces a
+  `.venv` whose interpreter does not start. `scripts/python-constraints.txt` is gone: the same exact
+  versions are in the `dev` group. CI's tools job uses `setup-uv` and `uv run --locked`.
+- **Why `crimson_rs` is not a dependency:** uv would build it into the target directory the C ABI DLL
+  comes from, and CI has no vendor clone in that job.
+- **Found on the way:** of the packages the old global Python had, nothing under `tools/` imports any
+  but `crimson_rs`; `maturin` is the only other one needed. The old `.venv` also held
+  beautifulsoup4 and lxml, which nothing imports. Nothing here uses Lua.
+- **Tests:** 51 Python green, in the repo and in a clean clone without the vendor; the C ABI DLL is
+  byte-identical after the build; `extract_save.py` and `inspect_save_body.py` read a live save.
+
+-----
+
+## 2026-11-29 (no release) — The async editors clicked through in the app, and what that showed
+
+- **What changes:**
+  - **The UI no longer stops during a write.** The move off the UI thread in the entry below was not
+    enough: the main window asks the native handle for its version once a second, and that call
+    waited for the write, up to 932 ms. It now skips the question while a write runs: 1–2 ms.
+  - The Sockets, Rename Mercenary and Character References windows showed the menu text's access
+    key in their title ("編輯物品插槽(_S)…"); they have titles of their own.
+  - Short counts and words still in English (socket counts, "(empty)", "Applied: …", "Slot 0") follow
+    the UI language.
+  - CLAUDE.md rule 1 names the three UI languages; tools/CLAUDE.md shows tools that exist.
+- **How it was checked:** the AOT build driven through Windows UI Automation on a copy of slot102,
+  with the UI thread's answer time to `WM_NULL` sampled every 5 ms: socket clear, fill with a DLC gem,
+  Apply Set, an edit refused while another ran, dye apply / add / remove / first dye, buyback remove,
+  rename, an absent field set, Save. Reading the written file back shows each of the edits made in
+  the last run; the real saves were not touched.
+- **Not verified:** nothing of this was loaded in the game. Apply Set and the gem fill were checked
+  on screen, not in the written file.
+- **Tests:** 585 C# green; AOT publish clean.
+
+-----
+
+## 2026-11-29 (no release) — Code audit: structure, editor-flow tests, and what those tests found
+
+- **What changes for the player:**
+  - **Two edits that overlap no longer collide.** A Sealed Abyss challenge could be completed twice
+    (the main window's Mark asking while the challenge window swept), a knowledge key could be learned
+    twice, and an abyss gate, mercenary or faction node could be written at an index that another
+    edit had moved. Each now reads or checks the save inside the write gate, and refuses or rescans.
+  - **No freeze while editing.** A socket, dye or buyback edit, or an absent field set in the
+    field editor, took 0.95–2.0 s on the UI thread (Release build, live save); the write now runs in
+    the background. Save, Save As and Open also wait for an edit under way. Settings are read once
+    per run and written in the background (B4-27). **A settings.json edited by hand while the editor
+    is open is overwritten by the next change.**
+  - **The 19 `dlc_01` gems are gems** (B4-17): `IsGem` only knew the base table, so Apply Set and the
+    custom sets refused them. The gem picker now asks `IsGem` too, instead of name prefixes.
+  - **Native errors and the remaining list and status texts are in the UI's language** (B1-21, B3-17,
+    B4-25, B5-19): `ErrorText.Of` gives a sentence with the error code's name, and the raw text
+    goes to the log.
+  - A failed Add Dye keeps its message on screen; a write that was rolled back no longer asks to be
+    saved (`ISaveLoader.GetEditVersion`).
+- **How (P14, no behaviour change meant):**
+  - One copy of each shared helper: item-name pairs, descending to an item, encoding like a field
+    (`2e4b13b`); one clone recipe, `ItemClone`, for Add, Grant and contributions (`5d7fa79`).
+  - `MainWindowViewModel`, `LocalizationProvider`, `NativeSaveLoader` and `NativeMethods` are split
+    by topic into partial files; native handles share `OwnedHandle`, catalogs `NativeCatalog`
+    (`0d6e0ec`). Tool windows open through one `ShowTool`; placement uses the tested
+    `WindowRestoreState` (`8049dd5`).
+  - Sealed Abyss, knowledge and dragon logic are services (`cc54e41`).
+  - The sweep looks up each list's key field before its batch; every write in a batch makes the next
+    read of the block decode it again.
+- **Found on the way:** the mutation version moves on every call inside a deferred batch, not once at
+  commit; a comment and the socket editor's docs said otherwise.
+- **Tests:** 585 C# (97 new editor-flow tests and 7 on overlapping edits; the test author broke the
+  product code about 42 ways and the tests caught each). The suite takes about 7.5 min with a live install, up
+  from 3. AOT publish clean; launch, maximize / restore and close checked on it.
+- **Not verified:** the async editors have not been clicked through in the running app, only driven
+  by tests.
+
+-----
+
+## 2026-11-29 (no release) — Code audit: the three crimson-rs 414430d features put to use
+
+- **What changes:**
+  - **Absent scalars get their type from the schema** (`DecodedFieldRow.ScalarTag`, the block JSON's
+    `scalar_tag`). The type-name guess in `ScalarFieldEditing` is gone (B2-24). Compared over every
+    live save before removal: 9.4 million absent fields where the guess and the schema agree, none
+    where they conflict, and 41 types the guess did not know (`TStackCount`, `ItemNo`,
+    `InventoryKey`, `int`, …). Absent fields of those types can now be set in the field editor;
+    `Transform` stays uneditable (`bytes`).
+  - **Game data loads about five times faster:** 2.4–2.6 s → 0.42–0.53 s for the full bootstrap
+    (Release build, four runs each). `NativePazExtractor` keeps the last four manifests open through
+    `crimson_paz_open` instead of reading and parsing the PAMT for every file, twice (B1-14). A
+    manifest is reopened when its size or write time changes; a handle evicted while another thread
+    uses it is released only after that use.
+  - **`dump_challenges.py` goes through PyO3** (`parse_missioninfo_from_bytes`): the ctypes layer and
+    `tools/common/crimson_abi.py` are deleted (B6-25). Output over the live install and save is
+    byte-identical to before. It reads 2.06 tables only; the pre-2.06 fallback went with ctypes.
+- **Tests:** 482 C# (the cases of the removed guess are gone, new ones pin the schema tag and the handle cache) + 51 Python green; AOT
+  publish clean.
+
+-----
+
+## 2026-11-28 (no release) — crimson-rs vendored at 414430d
+
+- **What changes:** nothing in the editor yet. crimson-rs PR #130 is vendored (`vendor/crimson-rs.ref`
+  = `414430d`): absent scalars carry `scalar_tag` in the block JSON, PyO3 gains
+  `parse_missioninfo_from_bytes`, and the C ABI gains `crimson_paz_open` /
+  `crimson_paz_handle_extract_file` / `crimson_paz_handle_list_dir` / `crimson_paz_close`.
+  Using them here (audit B2-24, B6-25, B1-14) is the next step.
+- **Tests:** 509 C# + 60 Python green on the rebuilt DLL and Python module.
+
+-----
+
+## 2026-11-28 (no release) — Code audit P13 (part) and P14 (start): interop tests, key coverage, first cleanups
+
+- **What changes:**
+  - **Interop layout tests:** size and every field offset of the seven structs that cross the C ABI
+    (inventory / character-ref records, PAZ entry, path step, the three batch-op structs) are
+    checked against their `#[repr(C)]` twins (B1-24). The tests read the batch-op structs through
+    `InternalsVisibleTo`.
+  - **Deferred-failure tests:** a failure inside a deferred batch keeps everything before it, and
+    only a throw out of `RunDeferred` rolls back. A body that swallows the failure commits the
+    partial tree (B1-24).
+  - **Key coverage:** a live test walks every `*Key` field of the newest save. A resolvable type
+    may not leave more distinct keys unresolved than `key_resolution_baseline.json` allows, and a
+    key type with no resolver must be listed there. Regenerate it with
+    `$env:UPDATE_KEY_BASELINE = '1'` (B3-13).
+  - **Backup and settings tests:** a backup folder that cannot be opened is counted and skipped;
+    an unreadable `settings.json` is kept aside and defaults are used (B2-30, service part).
+  - `ClaudeMdSizeTests` prunes `vendor/`, `target/`, `.venv/` and the like before walking, and
+    skips `data/` / `out/` / `dist/` only at the root (B6-32).
+  - **DLC tables:** a DLC table merged into its base bridge no longer also gets its own resolver
+    and native copy. One whose merge failed keeps its resolver as the fallback (B3-21, part).
+  - **One UI-string lookup:** `UiText.Find` replaces three private copies in the view models
+    (B3-19, part).
+- **Found on the way:**
+  - Inside a deferred batch, a multi-op call that fails keeps its own earlier ops. The
+    all-or-nothing validation holds only outside a batch, as `ISaveLoader` says. Two comments
+    claiming otherwise inside `RunDeferred` flows (Pattern B, clone-and-patch) were corrected; the
+    flows themselves were right, since they throw and roll back.
+  - In the newest save, 5 of 4,948 distinct mission keys do not resolve: 1000194, 1000444, and
+    three negative-encoded ones (0xFFFFF46D, 0xFFFFF4B0, 0xFFFFF4B1), the range the Sealed Abyss
+    Artifact notes in the P11 entry describe. One `StringInfoKey` (3938836851) does not resolve.
+    Nine key types have no resolver.
+- **Left open:**
+  - The editor-flow tests (B4-22, B5-16).
+  - The view-model lifecycle tests: they need a seam, because `MainWindowViewModel` wants a live
+    Avalonia `Application` through `UiLanguageService`.
+  - The rest of P14: file splits, the tool-window helper, Add Dye out of the view, and the
+    Sealed Abyss / knowledge services.
+- **Tests:** 509 C# + 60 Python green.
+
+-----
+
+## 2026-11-28 (no release) — Code audit P12: docs match the code, and no history in comments
+
+- **What changes:**
+  - **No history in comments, enforced:** every history phrase the gate counted (about 40 lines in
+    21 files) is reworded to say what is true now, or cut where the dev-log or
+    `docs/game-versions.md` already holds it. The per-file ratchet and its baseline file are gone;
+    `CommentRulesTests` now fails on any history phrase (X-08).
+  - **Stale and misplaced comments fixed** (B1-20, B2-27, B3-20, B4-28, B5-21, X-04):
+    - The paver docs now describe the version gate, not the 2.00 alignment.
+    - The mutation-version comment states the forward-only contract.
+    - The key-info header no longer counts its catalogs, and no Rust-interop doc links to a UI type.
+    - Scalar editing is documented as working at every depth, as it does.
+    - Legacy backups are documented as kept until deleted by hand (retention never reaches them).
+    - The UI-language setting names the OS signal it uses.
+    - Avalonia's merged-dictionary reasoning is checked against the 12.2.0 source.
+    - The Sealed Abyss Artifact docs drop the held-artifact gate, which is no longer in the code.
+    - `ResolveDyeSlotCount` (dye slots) and `LookupSlotCount` (sub-meshes) say which count each is.
+    - After saving custom gem sets, the message says they are already in the Apply Set list, which
+      the Sockets window refreshes (en / ja / zh-TW).
+  - `BlockDetails.Fields` is documented as dense and in field-index order, and a live-save test now
+    pins it: the path walkers index it by position.
+  - **Docs** (B6-26…B6-29):
+    - `architecture.md` rewritten to the code as it is: projects, layers, the C ABI and the
+      staticlib, the platform layer, build outputs, and the vendored-ref sync model.
+    - `README.md` and `scripts/README.md` give the real build steps.
+    - Every `tools/` README lists the files that exist.
+    - Stale facts are corrected in `status.md`, `game-versions.md`, `ui-design.md`,
+      `data-policy.md` and the `gamedata_layout.py` docstring.
+    - Root `CLAUDE.md` Rule 8 says what `update_vendors.ps1` does now.
+  - The `IL2104;IL3053` suppression stays, because a publish without it still fails, on
+    `Avalonia.Controls.DataGrid` 12.1.2 alone. Its comment now says that and how to recheck (B6-31).
+- **Found on the way:** the first CI run of the tools tests caught two bugs local runs could not:
+  `_read_pamt` imported `crimson_rs` before checking the manifest existed, and `--help` crashed on
+  a cp1252 console. Both were fixed in their own commit before this one; `require_args` now makes
+  the tools escape characters the console cannot encode.
+- **Tests:** 493 C# + 60 Python green; CI green on both jobs.
+
+-----
+
+## 2026-11-28 (no release) — Code audit P11: pinned CI, a PR workflow, build and tools fixes
+
+- **What changes:**
+  - **CI on every PR** and every push to `dev` / `main` (`ci.yml`): native core, C# tests, Python
+    tools tests. The release workflow runs the tests too before packaging (B6-10).
+  - **Pinned inputs**, the same in both workflows: actions by commit SHA, read-only token (only the
+    release job, which builds nothing, can write), the SDK exactly as `global.json` says (10.0.404,
+    `rollForward: disable`), Rust 1.100.1, crimson-rs at the committed `vendor/crimson-rs.ref`
+    (`cargo --locked`), NuGet through `packages.lock.json` in locked mode, telemetry opted out
+    (B6-06…B6-09, B6-17). The exe's product version and the release notes name the crimson-rs commit.
+  - **Release checks that fail instead of warn:** a shipped or imported `crimson_rs.dll`, a missing
+    exe (dumpbin found through vswhere, so CI runs the check), a tag that does not match the csproj
+    version, a `vNNN` tag over 65535, a failed vendor checkout. A manual run on a tag ref builds
+    only (B6-04, B6-05, B6-15, B6-36).
+  - **Build scripts:** Rust always builds release, the profile the C# side links; the C# build warns
+    when `crimson_rs.dll` is missing or was built from another commit than the ref.
+    `build_number.txt` goes up only after a successful build. Only `win-x64` is offered. The
+    scripts share `scripts/paths.ps1`. `build.cmd` stops when `pwsh` is missing, since PowerShell
+    5.1 cannot run `build.ps1` anyway (B6-03, B6-12, B6-14, B6-16, B6-24, B6-33).
+  - **Vendor refresh:** refuses a clone with local commits, `-Force` also cleans, writes the ref,
+    and prints the rebuild steps when crimson-rs moved (B6-11, B6-12).
+  - **Python tools:** `dump_challenges.py` and `dump_catalogs.py` pass the table headers 2.06 needs
+    (6,872 missioninfo rows / 2,260 challenges; 7,068 of 7,068 items with a string key, where it
+    was 0). A pamt parse error is reported instead of "is the game installed?". No import-time
+    side effects, `--help` works without `LOCALAPPDATA`, error paths exit non-zero, and the DLL
+    path and status codes live in `tools/common/crimson_abi.py`. New `tools/tests` (60 tests)
+    (B6-01, B6-02, B6-13, B6-20, B6-22, B6-24, B6-35).
+  - **Repo hygiene:** the game-extracted DDS fixture is replaced by synthetic input, plus a
+    pixel-exact BC3 test. The two byte-identical image copies are gone (`img/README.md` says which
+    files are sources). The test project references only what it uses. `.gitignore` has no
+    contradictions and ignores every `*.save`. Python tool versions are pinned in
+    `scripts/python-constraints.txt`, and `setup_python_env.ps1` checks the interpreter is 3.12+
+    (B6-18, B6-19, B6-23, B6-30, B6-34).
+  - `tools/inspect/sa-investigations/` is deleted (B6-21); the scripts are in the parent of this
+    entry's commit. What they found, kept here so the RE need not be redone:
+    - `Challenge_SealedArtifact_Living_VII_2`, the follow-up that Pattern B v1 would clone for
+      *Feast for the Road*, is keyed `0xFFFFFD7D`. That key is negative-encoded, a range the
+      missioninfo anchor scan dropped, so the name never reached the editor's name → key map.
+    - Multi-objective challenges (`Living_*`, cooking) chain their sub-steps under negative keys.
+      Linear ones append positive-keyed `_N` rows instead (`Vehicle_II_2` = `0x000F4F49`).
+    - So Pattern B v1 covers linear single-step challenges only (Shield II, Spear I, Hooves II,
+      Slash III), and the bulk sweep skips the rest with a reason. A v2 would need one in-game
+      natural completion of a multi-objective challenge to diff against. Those findings predate
+      crimson-rs's header-based missioninfo parse; recheck the negative-key filter before
+      relying on them.
+- **Left open:** B6-25 (the tools still reach missioninfo through ctypes, until crimson-rs exposes it
+  through PyO3). `ruff check tools/` is not in CI, because older findings would fail it.
+- **Not verified:** the workflows themselves until their first run on GitHub. The locked-mode AOT
+  publish and its new checks did pass locally.
+- **Tests:** 492 C# + 60 Python green.
+
+-----
+
+## 2026-11-28 (no release) — Code audit P10: platform layer and the file log
+
+- **What changes:**
+  - The app writes Rule 6's log: `Logs\<category>\<process>\<category>.log`, rotated at 8 MB
+    through four files. It records start-up, saves, failed writes and backups, game-data load
+    failures and every unhandled error (B2-21). A failed log write is dropped, never an error.
+  - A second start is logged instead of printed to a console a WinExe does not have. The mutex is
+    `Local\` (per user session), and a name that exists but cannot be opened counts as "already
+    running" instead of crashing (B2-18).
+  - The OS UI language comes through `IOsUiLanguage` in Core: Win32 on Windows, the POSIX locale
+    variables elsewhere. The kernel32 P/Invoke left `UiLanguageService` (B3-14).
+  - `IPlatformPaths` gives the fallback save folder and the "is this a game install" check, so the
+    main view model no longer builds a Windows path or calls the Steam probe (B2-23, last part of
+    B2-22). The save scan skips unreadable sub-folders instead of giving up (B2-29).
+  - The RustInterop project no longer suppresses CA1416; nothing in it needed the suppression
+    (B1-19).
+- **Not verified:** a second Windows user on the same machine (the `Local\` mutex should let both
+  run); a non-Windows start (refused with PlatformNotSupportedException until a platform layer
+  exists).
+- **Tests:** 491 green (log layout and rotation, tag folding, OS-language fallback).
+
+-----
+
+## 2026-11-28 (no release) — Code audit P9: one place for the names the editor looks up (Rule 7)
+
+- **What changes:**
+  - `SaveSchemaNames` holds every save class and field name the UI project looks up (about 60),
+    and `GameDataGroups` the archive groups it reads assets from. 93 literal uses and the local
+    constants of nine files point at it, so a name the game renames is one edit (B2-22, B4-26,
+    B5-18). The gamedata group goes through `GameDataLayout.GameDataGroup` (B3-16).
+  - Error codes are compared through `CrimsonErrorCode` everywhere; the last local `-16` is gone
+    (B3-16, B4-26).
+  - `$(CrimsonRsTargetDir)` in Directory.Build.props is the one MSBuild definition of where
+    `crimson_rs.dll` / `.lib` come from; both projects use it (B6-24, MSBuild part).
+- **Left for P10 / P11:** the Windows save path the main view model builds itself (with the
+  platform layer), the PowerShell scripts' and Python tools' own copies of the library path.
+- **Tests:** 481 green.
+
+-----
+
+## 2026-11-28 (no release) — Code audit P8: UI strings
+
+- **What changes:**
+  - **A test for missing strings.** `UiStringKeysTests` fails when a key the code asks for (UiText,
+    LookupUiResourceString, FindResource, DynamicResource) is missing from any of the three
+    dictionaries, or when the dictionaries' keys differ. It found 36 keys this audit's fixes had
+    used without adding them; all are in en / ja / zh-TW now.
+  - **Labels the view models built in English** go through the dictionaries: faction-node states,
+    Abyss gate states, item sources (Equipped, Quick-Use Reserve, a mercenary's inventory), the
+    Fill stack(s) button, knowledge Learned / All, "no map selected", the HMAC status, the confirm
+    dialog's OK, the default font size, the file dialogs' titles and filters, and the absent-field
+    hint, which now says that absent is not 0 (B2-25, B3-17, B5-19).
+  - **The Sealed Abyss warning** no longer promises a held-artifact check that does not exist, in
+    any language (B5-11). Skips are counted by an explicit "not picked up yet" flag instead of
+    matching English substrings of the reason (B5-22). zh-TW uses one name for the gates,
+    阿比斯之門 (B5-19).
+  - **Find Items** used three Simple-theme brush names the Fluent theme does not define; it uses
+    Fluent's now (X-06).
+- **Left open:** the Sealed Abyss skip reasons and many status lines inside the tool windows are
+  still English, and native error messages reach the UI as they are (B1-21, B4-25).
+- **Tests:** 481 green (+2 `UiStringKeysTests`).
+
+-----
+
+## 2026-11-28 (no release) — Code audit P7: slow work off the UI thread
+
+- **What changes:**
+  - **Game data loads behind a disabled window.** The main window appears at once; the bootstrap,
+    the saved secondary language and the portrait cache then load on a background thread while
+    the window takes no input. Changing the install folder does the same after closing the tool
+    windows. That exclusion is what keeps a DLC merge from running alongside a lookup, which
+    crimson-rs does not allow (B3-15, B1-06). The secondary-language menu is rebuilt when game
+    data reloads (`GameDataReloaded`).
+  - **Opening a save** parses and decodes it on a background thread (`LoadSaveAsync`), and the
+    Open dialog's save-folder discovery no longer walks the disk on the UI thread (B2-20).
+  - **Tool windows** build their lists in the background: Sockets, Vendor Buyback, the restore
+    list, Browse Localization's 180k entries, the knowledge list and the world map image (B4-27,
+    B5-17). Switching the secondary language loads its tables in the background; the UI-language
+    setting is read from disk once (B3-15).
+- **Verified:** the app starts and its window responds (a 25-second launch).
+- **Left as is:** small settings-file reads and writes, the dye slot editor (its rows hold brushes,
+  which belong to the UI thread), a single rename write, and icon decoding in the converter, which
+  caches each Bitmap after its first use.
+- **Tests:** 479 green.
+
+-----
+
+## 2026-11-28 (no release) — Code audit P6: game-data caches and the threads that read them
+
+- **What changes:**
+  - **Portraits:** concurrent loads wait for the one read of the game's portrait list instead of
+    seeing "attempted" before it exists and caching "no portrait" for good; only a definite "this
+    character has none" is remembered, so a failed extraction is retried (B3-02).
+  - **Cache files** (icons and portraits) are written under a temporary name and renamed, so a
+    write cut short is never taken for a cached image; a cached portrait that does not decode is
+    deleted and extracted again (B3-03).
+  - **Cache versions:** each cache folder records the game build it was filled from
+    (`cache-stamp.txt`). After a game update the portrait cache is emptied (it refills on demand)
+    and the next icon extraction extracts every icon again; the stamp is written only after a
+    clean run (B3-07).
+  - **DDS headers** from game files are checked before any size derived from them is allocated
+    (sides 1..16384, sizes in checked arithmetic) (B3-06).
+  - **Re-bootstrap** releases every table first, so a new install no longer keeps the previous
+    one's PALOC, mission map or merged DLC rows; a secondary language is reloaded from the new
+    install or dropped when it does not ship it (B3-01). Switching the secondary language releases
+    the old one after half a minute, once lookups already running on it are done (B3-10).
+  - **Concurrent readers:** the per-language maps background readers use (portraits, Known Dyes)
+    are concurrent dictionaries, and a lookup reads the secondary language once (B3-05).
+  - **Block reads** decode outside the cache lock; the result is cached under the version taken
+    before the read, so an edit landing meanwhile is never served stale (B1-15).
+  - **The change journal** posts a write from another thread to the thread it was created on,
+    where its UI binding lives (B2-28).
+- **Left open:** B1-14 (a PAMT parse per extracted file) needs a crimson-rs API; B1-06 (DLC
+  merges are not safe against concurrent lookups) holds while merges run only during a
+  bootstrap, which moves off the UI thread in P7.
+- **Tests:** 479 green (+3 DDS header cases).
+
+-----
+
+## 2026-11-28 (no release) — Code audit P5: values the game writes, and only those
+
+- **Save scan first.** Twelve live saves (2.06) settle what several fixes depend on: every dye
+  element stores slot 0 as an absent `_dyeSlotNo`, `_grimeOpacity` is absent on all of them and
+  `_dyeColorA` is a present 255; a store's sold list is absent or non-empty, never present and
+  empty; 60 of 12,600 `CharacterKey` values use the high byte (the hashed character rows).
+- **What changes:**
+  - **Dye:** a row's Apply writes only the channels the user changed, so an absent grime stays
+    absent; a new colour on a slot without alpha gets 255, as the game writes it; after Apply the
+    row takes the written values as the save's, so changing one back writes again; slot 0 is
+    written as an absent `_dyeSlotNo` (B4-04, B4-05, B4-14). The palette button says a theme is
+    needed instead of doing nothing, and the dye list keeps the dyed items when it caps at 500.
+  - **Vendor Buyback:** removing a store's last entry makes the list absent (B4-15).
+  - **Generic editor:** writing a present zero into an absent field and "Make absent" both ask
+    first (B2-15); f32 / f64 / vector values refuse NaN, infinity and out-of-range numbers (B2-16).
+  - **Sockets:** a custom gem set keeps each gem in its socket's position (an empty cell leaves
+    that socket alone), refuses a key that is not in the engine's canonical gem set, and Apply-Set
+    refuses a non-gem too (B4-16, B4-17).
+  - **Stack fill** stops at max for items iteminfo flags with `ApplyMaxStackCap` (B4-13); "Fill
+    to max" is offered on `_stackCount` only; Add Item says when the save has no knowledge list.
+  - **World editors:** the Abyss gate Lock / Unlock buttons follow the row's state (B5-04); the
+    faction-node ★ shows, since `_isCapital` is a bool (B5-05); Faction Relations no longer
+    rewrites one-sided rows the user did not touch (B5-09); Rename refuses an unchanged, empty
+    (the game stores "no custom name" as absent) or over-64-byte name (B5-12).
+  - **Shared parsing:** six copies of the integer parser are one `SaveFieldValues.TryParseUInt`,
+    plus `TryFlag` for bool fields; the world map asks the resolver for both names instead of
+    splitting a formatted string on " / " (B5-20). A name that only exists as an internal name
+    no longer shows as "X / X" (B3-18).
+  - **Interop:** list reads keep the count the fill call reports and refuse a list that grew in
+    between, and block JSON and name reads decode the fill's own length (B1-04); the 3-byte dye
+    mask wrappers, whose meaning the 12-byte mask replaced, are gone (B1-13); `IItemInfoCatalog`
+    has `LookupSummary` / `LookupFlags` (B1-23).
+- **Left open:** B2-24 needs crimson-rs to report the type of an absent scalar; B3-08 and B3-12
+  need a data check; B5-07 and B5-14 need an in-game check.
+- **Tests:** 476 green (+8 non-finite float cases, +1 stack cap).
+
+-----
+
+## 2026-11-28 (no release) — Code audit P4: failures are reported, not swallowed or fatal
+
+- **What changes:**
+  - **Nothing a handler misses ends the process.** The dispatcher's unhandled-exception event,
+    unobserved tasks and fire-and-forget faults all go to `AppErrors`, which shows an alert; the
+    edits stay in memory (B2-19, B4-20, B5-08). The four copy buttons share one handler that
+    tolerates a busy clipboard (B3-09).
+  - **Lookups say "none" only for "not there".** Catalog lookups return null / 0 for
+    `NOT_FOUND` / `OUT_OF_RANGE` and throw for any other code, where they used to turn a panic into
+    "unknown character" or an early end of a list (B1-07). The PAZ directory probe folds only "not
+    there" into null (B1-08). The paver reads survive a missing or stale DLL as documented (B1-09);
+    the compatible-minor list is read-only (B1-10). An item path longer than two steps, or an enum
+    value this build does not know, throws instead of becoming a wrong path or a default branch
+    (B1-11, B1-12).
+  - **iteminfo** falls back to the body-only loader only when that names items; a 2.06 header the
+    parser refused no longer turns into a catalog of nameless items (X-02).
+  - **Load failures are visible.** LocalizationProvider records every table that failed to load
+    ("where: what (CODE)"), the status bar counts them and its tooltip lists them (B3-22). A
+    broken DLC costs its languages, an unreadable DLC folder or gamedata manifest no longer stops
+    the start-up (B3-11).
+  - A field edit marks the document dirty and journals before re-reading the block, and a failed
+    re-read shows in the details pane (B2-07).
+  - Scans name how many blocks they could not read (sockets, buyback, fill-all) and stop asking
+    again for the same block; the Sealed Abyss Mark refuses to stamp a completion time when a
+    quest block cannot be read, since it could sort before an existing one (B4-23, B5-15).
+  - The basemap loader no longer swallows out-of-memory (B5-24).
+- **Tests:** 466 green.
+
+-----
+
+## 2026-11-28 (no release) — Code audit P3: multi-step writes land whole or not at all
+
+- **The rule:** inside a deferred batch crimson-rs keeps the ops before a failure applied (it has no
+  savepoint), so a batch body that catches a failure and returns commits a half-made edit. Every
+  multi-step edit now throws on failure so `RunDeferred` rolls it back, and `ISaveLoader` says so
+  (B1-02). `RunDeferred` reports a failed rollback with the original error as the inner exception
+  and whether the batch is still open (B1-17); a rolled-back batch restores `HasStructuralEdit`
+  (B1-16); a batch failure no longer reports op 0 when no op was at fault (B1-03).
+- **What changes:**
+  - **Add Item, Grant and Contributions** clone and patch the new item in one batch, so a failure
+    no longer leaves a copy of the template with its `_itemNo` (which the game rejects). Field
+    bytes come from each field's own type tag, `_itemNo` is unique across the whole block, and a
+    failed "new" mark is a warning, not a failed add (B4-09, B4-12, B4-30).
+  - **Socket editor:** opening a socket is accounted for even when the gem write then stops, and
+    re-picking the gem already in an unopened socket opens it, in Apply-Set too (B4-07, B4-19). A
+    gem change writes key and durability in one call (B4-18). Apply-Set is all or nothing: a
+    failing slot rolls the whole set back, the rows are restored to match, and the journal line is
+    written only after the commit (B4-08).
+  - **Dye editor:** Add Dye, Add Slot and a row's Apply each run as one batch; a missing
+    `_dyeSlotNo` is a failure instead of a silent success; a row's failure is not overwritten by
+    "Applied"; the editor is marked dirty only after the commit (B4-02, B4-03, B4-06).
+  - **Sealed Abyss and knowledge:** a single Mark is one batch. The bulk Mark and the knowledge
+    inject run the whole sweep in one batch; when one entry fails, the batch rolls back and the
+    entries before it are applied again in a second batch, so each challenge or key lands whole
+    and the usual run still costs one re-decode. A knowledge field the template has absent is
+    promoted instead of failing (B5-03, B5-06).
+  - **Faction Relations** writes both sides of a change in one batch, so a relation is never left
+    one-sided; a group key takes the field's own width. **The dragon insert** rolls back when the
+    new dragon cannot get its own `_mercenaryNo` (B5-06).
+  - **One writer at a time:** `WriteGate` serialises every background edit for its whole flow (an
+    edit that calls another does not wait on itself), and the socket, dye and buyback editors
+    refuse to write while one runs (B1-05, B4-21, B5-13).
+  - crimson-rs accepts the same handle as transplant source and target, so the C# ban is gone (X-05).
+- **Found on the way:** the first `WriteGate` was an `async` method that set its `AsyncLocal`
+  depth inside itself; that change does not flow back to the caller, so a nested edit (Add Item
+  learning the item's knowledge) would have waited on itself forever. Its test caught it.
+- **Not verified in the app:** Apply-Set rollback and the bulk Mark retry need a failing write to
+  show; no live save produces one.
+- **Tests:** 466 green (+1 `WriteGateTests`).
+
+-----
+
+## 2026-11-28 (no release) — Code audit P2: tool windows never write through a stale snapshot
+
+- **What changes:** tool windows address items by element index, and an insert or remove made
+  elsewhere shifts those indices, so a write could land on a different item. Two guards now stop
+  that.
+  - **Another document:** Open, Save As and Restore raise `DocumentReplaced`, and the main window
+    closes every window it owns. Before, a tool kept writing by the old indices into the newly
+    loaded save, and read through the old file path (B2-03, B5-01).
+  - **The same document changed:** `SnapshotGuard` compares the loader's mutation version (which
+    now only moves forward) with the one a tool's rows were built at. The dye list rescans
+    instead of opening or adding on a stale row; the dye slot editor and Vendor Buyback refuse a
+    stale write and resync after their own; Find Items' Go rebuilds the list and finds the item
+    again by inventory and item number; the two bulk fills, Contributions and the Sealed Abyss
+    dialog re-check the version after their confirm dialog (B4-01, B4-10, B4-11, B5-02).
+  - **The main view** rebuilds itself when the version moved without a main-window edit, so its
+    rows follow edits made in tool windows (the rest of B4-11).
+  - The Sealed Abyss dialog applies only ticked rows the filter shows (B5-10) and rescans after
+    every run, a failed one included.
+  - The icon and portrait providers stop handing out or caching Bitmaps once disposed, so a picker
+    still holding a replaced provider leaks nothing (B3-04).
+- **Not verified in the app:** that closing the tool windows on Open feels right; the guards
+  themselves have tests.
+- **Tests:** 465 green (+2 `SnapshotGuardTests`).
+
+-----
+
+## 2026-11-28 (no release) — Code audit P1: unsaved edits, Save failures, backups and restore
+
+- **What changes:**
+  - **One dirty state.** `IsDirty` follows the loader's mutation version (`RefreshDirty`), and the
+    main window re-derives it every second, so edits made in tool windows count before the tool
+    closes; the close prompt asks the same state instead of the journal (B2-14, B2-06). Add Dye
+    also journals its edit.
+  - **No edit is dropped without asking.** File → Exit closes the window through its Closing
+    prompt instead of shutting the lifetime down (B2-01); Open and Restore ask Save / Discard /
+    Cancel first (B2-02).
+  - **A failed write no longer crashes the app.** Save and Save As report the failure, with the
+    crimson-rs code name, and keep the document dirty; a Save As whose reload fails says the file
+    was written (B2-04).
+  - **Save checks the file first.** When the file changed on disk since the editor read or wrote
+    it (the game saved), Save asks before overwriting (B2-09); when the backup fails, it asks
+    before writing without one (B2-08). The write itself is crimson-rs's temp file + rename.
+  - **Backups** capture the file about to be overwritten under its own name, so a
+    `save.edited.save` is backed up too (B2-05); record the full source path; skip a backup equal
+    to the newest; are named in UTC (`…Z`, older local-time folders still read) and never prune
+    the backup just written (B2-10).
+  - **Restore** goes back to the recorded source folder; an Unknown-platform backup without one is
+    refused instead of landing in the first launcher's tree (B2-11). The slot's current files move
+    to a pre-restore snapshot (outside the retention cap, listed as "before a restore") before the
+    backup's files are copied in by temp + rename, so no stale `lobby.save` survives and a failed
+    restore puts the files back (B2-12). The list names the platform and survives an unreadable
+    folder (B2-13); only one picker and one restore run at a time (X-07).
+  - **Settings** are written by temp + rename; a corrupt `settings.json` is kept as
+    `settings.corrupt-<utc>.json` instead of being overwritten by defaults (B2-17).
+- **Not verified in the app:** Exit with unsaved edits, the external-change prompt after an
+  in-game save, and a restore over a slot with a newer `lobby.save`. The service paths have tests.
+- **Tests:** 463 green (+6 backup tests: pre-restore snapshot, own-name backup, duplicate skip,
+  never pruning the new backup, restore folder, UTC stamps).
+
+-----
+
+## 2026-11-28 (no release) — Code audit P0: crimson-rs ebf7304, error codes, HMAC re-sign, comment rules
+
+- **What changes:** the 2026-11-28 code audit (168 findings in six blocks) is verified and tracked in
+  [code-audit-2026-11-28-control.md](code-audit-2026-11-28-control.md); this is its first fix batch.
+  - crimson-rs is vendored at `ebf7304` (96 commits, crimson-rs's own audit). No export was removed
+    or renamed and no signature changed: all 298 C# entry points match (checked mechanically).
+  - The mutation version now only moves forward: every in-batch mutation bumps it, commit bumps it
+    again, and an abort that rolled changes back moves it forward. That alone fixes B1-01, the
+    details cache serving rolled-back data after an abort. Four deferred tests pinned the old
+    contract (abort restores the version, commit bumps exactly once); they now pin the new one, and
+    the abort test also reads inside the batch, which is the case B1-01 described.
+  - `CrimsonErrorCode` is the one public list of status codes and names. The eight per-file name
+    tables delegate to it, and it has the three new codes: −26 `LIST_PARTIALLY_DECODED`,
+    −27 `ELEMENT_CLASS_MISMATCH`, −28 `HMAC_UNVERIFIED` (B1-18).
+  - crimson-rs now refuses to write a save whose HMAC failed on load. Save and Save As ask first
+    (the file may be damaged or edited by another tool), then call the new
+    `crimson_save_set_allow_hmac_rewrap`; headless hosts never re-sign (X-01).
+  - The five dye-slot status and journal strings the slot editor used had no entry in any language
+    (B4-24); they exist in all three now.
+  - Comment rules from UE5CEDumper, adapted: [code-comments.md](code-comments.md), gated by
+    `CommentRulesTests`. Line references, audit / PR / commit ids and stacked `<summary>` blocks
+    must be zero; history phrases are a per-file ratchet (43 lines in 22 files at the start, target
+    zero). P0 cleared 10 stacked doc blocks (each moved onto its member, or dropped when the member
+    is gone) and 25 PR / commit ids.
+- **Found on the way:** status.md's gotcha "you cannot promote a field and then write it in place
+  inside a batch" is no longer true with this crimson-rs (the length is checked against the schema
+  size); it now states the current deferred contract. The audit agents' leftovers are done: the
+  test baseline (453 green at `fad6d47`), the full symbol comparison, the string-key comparison
+  (852 keys, identical in all three dictionaries) and three report errata.
+- **Tests:** baseline 453; with the new crimson-rs 4 deferred tests failed on the old contract and
+  pass on the new one; `CommentRulesTests` adds 4.
+
+-----
+
 ## 2026-11-28 (no release) — Every CLAUDE.md is capped at 40 KB
 
 - **What changes:** root CLAUDE.md's Rule 0 now caps every `CLAUDE.md` at 40,960 bytes, the limit

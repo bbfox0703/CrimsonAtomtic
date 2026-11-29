@@ -1,4 +1,3 @@
-using System.Globalization;
 using CrimsonAtomtic.RustInterop;
 
 namespace CrimsonAtomtic.Ui.Services;
@@ -26,7 +25,7 @@ namespace CrimsonAtomtic.Ui.Services;
 /// Degrades cleanly when no install is found (probe gracefully fails;
 /// the editor continues to function without resolved names).
 /// </summary>
-public sealed class LocalizationProvider : IDisposable
+public sealed partial class LocalizationProvider : IDisposable
 {
     /// <summary>The primary language. Always loaded when available.</summary>
     public const string DefaultLanguage = "eng";
@@ -88,10 +87,9 @@ public sealed class LocalizationProvider : IDisposable
     private GameDataLayout _layout = GameDataLayout.Modern;
 
     /// <summary>
-    /// Known PALOC language codes the game ships. Sourced authoritatively
-    /// from <c>list_all_paloc.py</c> against the 1.06 install — every
-    /// entry below was verified to extract from the corresponding
-    /// <c>localizationstring_&lt;code&gt;.paloc</c>. Order is by group
+    /// Known PALOC language codes the game ships, each one checked to
+    /// extract from its <c>localizationstring_&lt;code&gt;.paloc</c>.
+    /// Order is by group
     /// number so the probe's first-pass discovery hits in the order the
     /// game stores them. Discovery probes each of these against every
     /// group in <see cref="PalocGroupRange"/>; codes that resolve are
@@ -116,10 +114,9 @@ public sealed class LocalizationProvider : IDisposable
     ];
 
     /// <summary>
-    /// Inclusive group range to probe for PALOC files. As of 1.06 the
-    /// highest-numbered language is at group 0032 (zho-cn); we probe up
-    /// to 0050 to leave headroom for future patches without missing a
-    /// newly-added language.
+    /// Inclusive group range to probe for PALOC files. The highest
+    /// language group the game has used is 0032 (zho-cn); probing up to
+    /// 0050 leaves room for a language a patch adds.
     /// </summary>
     private static readonly (int Lo, int Hi) PalocGroupRange = (19, 50);
 
@@ -130,11 +127,11 @@ public sealed class LocalizationProvider : IDisposable
     /// 2.01 split each language into one file per namespace inside a
     /// per-language directory. The base install comes first, then one source
     /// per DLC that ships the language (2.04). Populated by Bootstrap.</summary>
-    private readonly Dictionary<string, List<(string Pamt, string Directory, IReadOnlyList<string> Files)>> _languageSources =
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, List<(string Pamt, string Directory, IReadOnlyList<string> Files)>> _languageSources =
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Loaded catalogs, keyed by language code. Owns them.</summary>
-    private readonly Dictionary<string, IPalocCatalog> _catalogs =
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IPalocCatalog> _catalogs =
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -145,7 +142,7 @@ public sealed class LocalizationProvider : IDisposable
     /// 2.01 on — has to be offered to them one part at a time. See
     /// <see cref="FirstDisplayName"/>.
     /// </summary>
-    private readonly Dictionary<string, NativePalocCatalog[]> _palocParts =
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, NativePalocCatalog[]> _palocParts =
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -159,7 +156,7 @@ public sealed class LocalizationProvider : IDisposable
     /// reliable lookup path is to scan once and key the resulting dict
     /// by (typeByte, upper32).
     /// </summary>
-    private readonly Dictionary<string, Dictionary<(byte TypeByte, uint Key), string>> _namesByLang =
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Dictionary<(byte TypeByte, uint Key), string>> _namesByLang =
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Type byte for the item-name flavour of a PALOC entry.</summary>
@@ -201,8 +198,8 @@ public sealed class LocalizationProvider : IDisposable
     /// matches for FieldNPC spawn rows.
     /// </para>
     /// <para>
-    /// <c>FactionKey</c> must never come back here. It used to map to
-    /// byte 0x30, but that byte is <c>character.paloc</c>'s: factions and
+    /// <c>FactionKey</c> must never map here. Byte 0x30 is
+    /// <c>character.paloc</c>'s: factions and
     /// characters share the 1,000,000+ key range, so <c>FactionKey
     /// 1000000</c> (Faction_Graymane, the player's faction) read as
     /// <c>CharacterKey 1000000</c> "Hernandian Guard" and six factions read
@@ -349,6 +346,9 @@ public sealed class LocalizationProvider : IDisposable
     /// <summary>Owns each DLC's key-table bridges.</summary>
     private readonly List<IDisposable> _dlcBridges = [];
 
+    /// <summary>(DLC name, table stem) pairs merged into their base bridge.</summary>
+    private readonly HashSet<(string Dlc, string Table)> _mergedDlcTables = [];
+
     /// <summary>
     /// By field TypeName, one resolver per DLC table: <c>(key, PALOC parts of
     /// the asked language) → name</c>. Asked after the base bridge misses.
@@ -428,16 +428,16 @@ public sealed class LocalizationProvider : IDisposable
     /// </summary>
     /// <returns>
     /// The provider that was displaced (the previous <see cref="Icons"/>),
-    /// or <c>null</c> when nothing changed. The caller owns disposing it —
+    /// for the caller to dispose —
     /// it must NOT be disposed until any UI bound to its cached Bitmaps has
     /// rebuilt against the new provider, or live Image elements would
     /// reference a disposed Bitmap.
     /// </returns>
-    public IconProvider? ConfigureIconProvider(string rootDirectory)
+    public IconProvider ConfigureIconProvider(string rootDirectory)
     {
         var previous = Icons;
         Icons = new IconProvider(rootDirectory);
-        return ReferenceEquals(previous, Icons) ? null : previous;
+        return previous;
     }
 
     /// <summary>
@@ -452,14 +452,16 @@ public sealed class LocalizationProvider : IDisposable
     /// </summary>
     /// <returns>
     /// The displaced portrait provider (previous <see cref="Portraits"/>),
-    /// or <c>null</c> when nothing changed. The caller owns disposing it,
-    /// and must defer that until no UI is bound to its cached Bitmaps.
+    /// for the caller to dispose,
+    /// deferring that until no UI is bound to its cached Bitmaps.
     /// </returns>
-    public PortraitProvider? ConfigurePortraitProvider(string cacheRootDirectory)
+    public PortraitProvider ConfigurePortraitProvider(string cacheRootDirectory)
     {
         var previous = Portraits;
         Portraits = new PortraitProvider(cacheRootDirectory, _paz, this, _gameRoot);
-        return ReferenceEquals(previous, Portraits) ? null : previous;
+        // Portraits refill on demand, so images from another game build are dropped.
+        CacheStamp.ClearIfStale(Portraits.Root, CacheStamp.For(GameDataVersion?.DisplayString));
+        return previous;
     }
 
     /// <summary>True when the iteminfo bridge AND the English PALOC are loaded.</summary>
@@ -482,6 +484,9 @@ public sealed class LocalizationProvider : IDisposable
     /// whether to warn the user before save / iteminfo operations.
     /// </summary>
     public GameDataVersion? GameDataVersion { get; private set; }
+
+    /// <summary>The <see cref="CacheStamp"/> of the installed game, or null when unknown.</summary>
+    public string? AssetCacheStamp => CacheStamp.For(GameDataVersion?.DisplayString);
 
     /// <summary>
     /// PAZ extractor the provider was constructed with. Exposed so
@@ -508,7 +513,7 @@ public sealed class LocalizationProvider : IDisposable
     /// <c>"zho-tw"</c>, …). Always includes <see cref="DefaultLanguage"/>
     /// when bootstrap succeeded.
     /// </summary>
-    public IReadOnlyCollection<string> AvailableLanguages => _languageSources.Keys;
+    public IReadOnlyCollection<string> AvailableLanguages => _languageSources.Keys.ToArray();
 
     /// <summary>
     /// User-selected secondary language code. <c>null</c> when only
@@ -532,329 +537,46 @@ public sealed class LocalizationProvider : IDisposable
                 // Reject unknown codes silently — keep the previous value.
                 return;
             }
+            var previous = _secondaryLanguage;
             _secondaryLanguage = normalised;
             if (normalised is not null)
             {
                 TryLoadCatalog(normalised);
             }
+            if (previous is not null && previous != normalised)
+            {
+                ReleaseLanguage(previous);
+            }
         }
     }
 
     /// <summary>
-    /// Bootstrap from a Crimson Desert install root. Returns
-    /// <c>true</c> when at least the iteminfo bridge + English PALOC
-    /// loaded successfully; <c>false</c> means the editor will run
-    /// without name resolution.
+    /// The tables that failed to load during the last bootstrap and later
+    /// loads, as "where: what" lines. Each failure degrades a feature
+    /// (fewer names, no icons) rather than stopping the app, so this is the
+    /// only place it shows.
     /// </summary>
-    public bool TryBootstrapFromGameRoot(string? gameRoot)
+    public IReadOnlyList<string> LoadFailures
     {
-        if (string.IsNullOrEmpty(gameRoot))
+        get
         {
-            return false;
-        }
-        _gameRoot = gameRoot;
-        _factionMembers = null; // rebuilt from the characterinfo loaded below
-        lock (_itemDyeJoinLock)
-        {
-            _itemDyeJoin?.Dispose();
-            _itemDyeJoin = null;
-            _itemDyeJoinTried = false;
-        }
-
-        // ── Read meta/0.paver FIRST so the caller (App startup) can
-        // surface a warning dialog if the install's game-data version
-        // doesn't match what the parser targets. We still proceed with
-        // bootstrap regardless — the iteminfo / save-body steps are
-        // wrapped in CrimsonSaveException catches so a mismatched parse
-        // degrades gracefully rather than crashing the whole app.
-        GameDataVersion = NativePaverReader.TryReadFromInstall(gameRoot);
-
-        // ── Resolve which archive naming this install ships BEFORE any
-        // extraction. 2.01 renamed the gamedata directory and every file
-        // extension without touching the contents, so every bridge below
-        // keys off this one probe.
-        _layout = GameDataLayout.Resolve(
-            _paz, Path.Combine(gameRoot, GameDataLayout.GameDataGroup, "0.pamt"));
-
-        // ── iteminfo bridge (group 0008). Required for any item-name
-        // resolution to work. Failure here means we still load PALOC
-        // (so the Browse Localization dialog works) but ResolveItemName
-        // returns null everywhere.
-        TryBootstrapItemInfo(gameRoot);
-
-        // ── stringinfo bridge (also group 0008). Resolves
-        // StringInfoKey hashes harvested from iteminfo's icon_path /
-        // map_icon_path fields. Optional: when missing, the
-        // icon-extraction pipeline degrades but the editor keeps
-        // working (the existing IconProvider cache path is unaffected).
-        TryBootstrapStringInfo(gameRoot);
-
-        // ── DLC iteminfo / stringinfo (2.04+), the fallback behind both
-        // bridges above. Each DLC degrades on its own.
-        TryBootstrapDlcItemTables(gameRoot);
-
-        // ── Key-resolver bridges (Mission/Quest/Stage/Knowledge live
-        // alongside iteminfo in group 0008's
-        // gamedata/binary__/client/bin/). Each is independent — failure
-        // of one only blanks the corresponding column. Display-name
-        // lookups also need the English PALOC to be loaded below, but
-        // the bridge-load step can run before that since
-        // LookupDisplayName only needs the paloc handle at call time.
-        // 2.06 moved every row's name into the table's header, so each of
-        // these loads the header with the body.
-        var gameDataPamt = Path.Combine(gameRoot, GameDataLayout.GameDataGroup, "0.pamt");
-        TryLoadNicheBridge(gameDataPamt, MissionInfoTable,
-            NativeMissionInfoCatalog.LoadFromBytes, ref _missionInfo);
-        TryLoadNicheBridge(gameDataPamt, QuestInfoTable,
-            NativeQuestInfoCatalog.LoadFromBytes, ref _questInfo);
-        TryLoadNicheBridge(gameDataPamt, StageInfoTable,
-            NativeStageInfoCatalog.LoadFromBytes, ref _stageInfo);
-        TryLoadNicheBridge(gameDataPamt, KnowledgeInfoTable,
-            NativeKnowledgeInfoCatalog.LoadFromBytes, ref _knowledgeInfo);
-        TryLoadNicheBridge(gameDataPamt, QuestGaugeInfoTable,
-            NativeQuestGaugeInfoCatalog.LoadFromBytes, ref _questGaugeInfo);
-        TryLoadNicheBridge(gameDataPamt, GimmickInfoTable,
-            NativeGimmickInfoCatalog.LoadFromBytes, ref _gimmickInfo);
-        TryLoadNicheBridge(gameDataPamt, CharacterInfoTable,
-            NativeCharacterInfoCatalog.LoadFromBytes, ref _characterInfo);
-        TryLoadNicheBridge(gameDataPamt, SubLevelInfoTable,
-            NativeSubLevelInfoCatalog.LoadFromBytes, ref _subLevelInfo);
-        TryBootstrapSkillInfo(gameRoot);
-        TryBootstrapDyeGamedata(gameRoot);
-        TryBootstrapStoreInfo(gameRoot);
-        TryBootstrapNicheBridges(gameRoot);
-        TryBootstrapDlcKeyTables(gameRoot);
-        TryMergeDlcTables(gameRoot);
-
-        // ── Discover available PALOC languages by probing the well-known
-        // group range. PAMT parses are fast (a few ms each); the probe
-        // exits early on NOT_FOUND so the total cost stays under a
-        // second on SSD.
-        DiscoverLanguages(gameRoot);
-
-        // ── Eagerly load English (the primary). Other languages load
-        // lazily on demand via SecondaryLanguage = "...".
-        TryLoadCatalog(DefaultLanguage);
-
-        return IsLoaded;
-    }
-
-    private void TryBootstrapItemInfo(string gameRoot)
-    {
-        var pamt = Path.Combine(gameRoot, "0008", "0.pamt");
-        if (!File.Exists(pamt))
-        {
-            return;
-        }
-        try
-        {
-            var bytes = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(ItemInfoTable));
-            var header = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Header(ItemInfoTable));
-            _itemInfo?.Dispose();
-            _itemInfo = NativeItemInfoCatalog.LoadFromBytes(bytes, header);
-        }
-        catch (CrimsonSaveException)
-        {
-            // ItemInfo missing or malformed — degrade gracefully.
-        }
-        catch (IOException)
-        {
-        }
-    }
-
-    private void TryBootstrapStringInfo(string gameRoot)
-    {
-        var pamt = Path.Combine(gameRoot, "0008", "0.pamt");
-        if (!File.Exists(pamt))
-        {
-            return;
-        }
-        try
-        {
-            var bytes = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(StringInfoTable));
-            _stringInfo?.Dispose();
-            _stringInfo = NativeStringInfoCatalog.LoadFromBytes(bytes);
-        }
-        catch (CrimsonSaveException)
-        {
-            // StringInfo missing or malformed — the icon pipeline
-            // degrades to "no extraction" but everything else still
-            // works.
-        }
-        catch (IOException)
-        {
-        }
-    }
-
-    private void TryBootstrapDlcItemTables(string gameRoot)
-    {
-        _dlcItemInfo.ForEach(c => c.Dispose());
-        _dlcItemInfo.Clear();
-        _dlcStringInfo.ForEach(c => c.Dispose());
-        _dlcStringInfo.Clear();
-        _dlcOnlyItems.Clear();
-        _dlcOnlyItemSource.Clear();
-        foreach (var dlc in GameDataLayout.DlcNames(gameRoot))
-        {
-            var pamt = Path.Combine(
-                gameRoot, GameDataLayout.DlcDirectory, dlc, GameDataLayout.GameDataGroup, "0.pamt");
-            try
+            lock (_loadFailures)
             {
-                var stem = GameDataLayout.DlcTableStem(ItemInfoTable, dlc);
-                var bytes = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(stem));
-                var header = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Header(stem));
-                var catalog = NativeItemInfoCatalog.LoadFromBytes(bytes, header);
-                _dlcItemInfo.Add(catalog);
-                for (var i = 0; i < catalog.EntryCount; i++)
-                {
-                    if (catalog.GetEntry(i) is { } e
-                        && _itemInfo?.LookupMaxStackCount(e.ItemKey) is null
-                        && _dlcOnlyItemSource.TryAdd(e.ItemKey, dlc))
-                    {
-                        _dlcOnlyItems.Add(e);
-                    }
-                }
-            }
-            catch (CrimsonSaveException) { }
-            catch (IOException) { }
-            try
-            {
-                var bytes = _paz.ExtractFile(pamt, _layout.BinDirectory,
-                    _layout.Body(GameDataLayout.DlcTableStem(StringInfoTable, dlc)));
-                _dlcStringInfo.Add(NativeStringInfoCatalog.LoadFromBytes(bytes));
-            }
-            catch (CrimsonSaveException) { }
-            catch (IOException) { }
-        }
-    }
-
-    /// <summary>
-    /// Load each DLC's copy of the key tables. A DLC table holds only that
-    /// DLC's rows, so <see cref="ResolveKeyTableOne"/> asks it after the base
-    /// bridge misses. Each table degrades on its own, and a table a DLC ships
-    /// no body for simply registers nothing.
-    /// </summary>
-    /// <summary>
-    /// Merge each DLC's copy of the faction-node, knowledge, faction and
-    /// character tables into the base handles, so DLC rows resolve like base
-    /// ones: place names of DLC nodes (most name a DLC knowledge row), DLC
-    /// factions, and DLC characters in the faction member counts. Merged rows
-    /// are appended, so base indices don't move. Without a DLC folder nothing
-    /// changes; a missing or broken DLC table is skipped on its own.
-    /// </summary>
-    private void TryMergeDlcTables(string gameRoot)
-    {
-        foreach (var dlc in GameDataLayout.DlcNames(gameRoot))
-        {
-            var pamt = Path.Combine(
-                gameRoot, GameDataLayout.DlcDirectory, dlc, GameDataLayout.GameDataGroup, "0.pamt");
-            if (!File.Exists(pamt))
-            {
-                continue;
-            }
-            Merge(KnowledgeInfoTable, (b, h) => _knowledgeInfo?.MergeDlcFromBytes(b, h));
-            Merge(FactionNodeTable, (b, h) => _factionNodeInfo?.MergeDlcFromBytes(b, h));
-            Merge(FactionInfoTable, (b, h) => _factionInfo?.MergeDlcFromBytes(b, h));
-            Merge(CharacterInfoTable, (b, h) => _characterInfo?.MergeDlcFromBytes(b, h));
-
-            void Merge(string table, Func<byte[], byte[], int?> merge)
-            {
-                try
-                {
-                    var stem = GameDataLayout.DlcTableStem(table, dlc);
-                    merge(_paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(stem)),
-                          _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Header(stem)));
-                }
-                catch (CrimsonSaveException) { }
-                catch (IOException) { }
+                return _loadFailures.ToArray();
             }
         }
-        _factionMembers = null; // member lists now include DLC characters
     }
 
-    private void TryBootstrapDlcKeyTables(string gameRoot)
-    {
-        _dlcBridges.ForEach(b => b.Dispose());
-        _dlcBridges.Clear();
-        _dlcKeyResolvers.Clear();
-        foreach (var dlc in GameDataLayout.DlcNames(gameRoot))
-        {
-            var pamt = Path.Combine(
-                gameRoot, GameDataLayout.DlcDirectory, dlc, GameDataLayout.GameDataGroup, "0.pamt");
-            RegisterDlcKeyTable(pamt, dlc, MissionInfoTable, (b, h) => NativeMissionInfoCatalog.LoadFromBytes(b, h),
-                (t, k, p) => t.LookupDisplayName(k, p), (t, k) => t.LookupStringKey(k), "MissionKey");
-            RegisterDlcKeyTable(pamt, dlc, QuestInfoTable, (b, h) => NativeQuestInfoCatalog.LoadFromBytes(b, h),
-                (t, k, p) => t.LookupDisplayName(k, p), (t, k) => t.LookupStringKey(k), "QuestKey");
-            RegisterDlcKeyTable(pamt, dlc, StageInfoTable, (b, h) => NativeStageInfoCatalog.LoadFromBytes(b, h),
-                (t, k, p) => t.LookupDisplayName(k, p), (t, k) => t.LookupStringKey(k), "StageKey");
-            RegisterDlcKeyTable(pamt, dlc, KnowledgeInfoTable, (b, h) => NativeKnowledgeInfoCatalog.LoadFromBytes(b, h),
-                (t, k, p) => t.LookupDisplayName(k, p), (t, k) => t.LookupStringKey(k), "KnowledgeKey");
-            RegisterDlcKeyTable(pamt, dlc, GimmickInfoTable, (b, h) => NativeGimmickInfoCatalog.LoadFromBytes(b, h),
-                (t, k, p) => t.LookupDisplayName(k, p), (t, k) => t.LookupStringKey(k),
-                "GimmickInfoKey", "LevelGimmickSceneObjectInfoKey");
-            RegisterDlcKeyTable(pamt, dlc, CharacterInfoTable, (b, h) => NativeCharacterInfoCatalog.LoadFromBytes(b, h),
-                (t, k, p) => t.LookupDisplayName(k, p), (t, k) => t.LookupStringKey(k), "CharacterKey");
-            RegisterDlcKeyTable(pamt, dlc, QuestGaugeInfoTable, (b, h) => NativeQuestGaugeInfoCatalog.LoadFromBytes(b, h),
-                null, (t, k) => t.LookupStringKey(k), "QuestGaugeKey");
-            RegisterDlcKeyTable(pamt, dlc, SkillTable, (b, h) => NativeSkillInfoCatalog.LoadFromBytes(h, b),
-                null, (t, k) => t.LookupStringKey(k), "SkillKey");
-            RegisterDlcKeyTable(pamt, dlc, StoreInfoTable, (b, h) => NativeStoreInfoCatalog.LoadFromBytes(b, h),
-                null, (t, k) => t.LookupStringKey(k), "StoreKey");
-            RegisterDlcKeyTable(pamt, dlc, FactionNodeTable, (b, h) => NativeFactionNodeInfoCatalog.LoadFromBytes(b, h),
-                null, (t, k) => t.LookupStringKey(k), "FactionNodeKey");
-            RegisterDlcKeyTable(pamt, dlc, FactionInfoTable, (b, h) => NativeFactionInfoCatalog.LoadFromBytes(b, h),
-                null, (t, k) => t.LookupStringKey(k), "FactionKey");
-            RegisterDlcKeyTable(pamt, dlc, HouseInfoTable, (b, h) => NativeHouseInfoCatalog.LoadFromBytes(b, h),
-                null, (t, k) => t.LookupStringKey(k), "HouseKey");
-            RegisterDlcKeyTable(pamt, dlc, GamePlayVariableInfoTable, (b, h) => NativeGamePlayVariableInfoCatalog.LoadFromBytes(b, h),
-                null, (t, k) => t.LookupStringKey(k), "GamePlayVariableKey");
-            RegisterDlcKeyTable(pamt, dlc, GlobalGameEventTable, (b, h) => NativeGlobalGameEventInfoCatalog.LoadFromBytes(b, h),
-                null, (t, k) => t.LookupStringKey(k), "GlobalGameEventInfoKey");
-            RegisterDlcKeyTable(pamt, dlc, GlobalGameEventGroupTable, (b, h) => NativeGlobalGameEventGroupInfoCatalog.LoadFromBytes(b, h),
-                null, (t, k) => t.LookupStringKey(k), "GlobalGameEventGroupKey");
-            RegisterDlcKeyTable(pamt, dlc, GameAdviceInfoTable, (b, h) => NativeGameAdviceInfoCatalog.LoadFromBytes(b, h),
-                null, (t, k) => t.LookupStringKey(k), "GameAdviceInfoKey");
-            RegisterDlcKeyTable(pamt, dlc, GameAdviceGroupInfoTable, (b, h) => NativeGameAdviceGroupInfoCatalog.LoadFromBytes(b, h),
-                null, (t, k) => t.LookupStringKey(k), "GameAdviceGroupKey");
-            RegisterDlcKeyTable(pamt, dlc, RegionInfoTable, (b, h) => NativeRegionInfoCatalog.LoadFromBytes(b, h),
-                null, (t, k) => t.LookupStringKey(k), "RegionKey");
-            RegisterDlcKeyTable(pamt, dlc, ItemGroupInfoTable, (b, h) => NativeItemGroupInfoCatalog.LoadFromBytes(b, h),
-                null, (t, k) => t.LookupStringKey(k), "ItemGroupKey");
-        }
-    }
+    private readonly List<string> _loadFailures = new();
 
-    private void RegisterDlcKeyTable<T>(
-        string pamt,
-        string dlc,
-        string tableStem,
-        Func<byte[], byte[], T> load,
-        Func<T, uint, NativePalocCatalog, string?>? displayLookup,
-        Func<T, uint, string?> internalLookup,
-        params string[] typeNames)
-        where T : class, IDisposable
+    private void NoteLoadFailure(Exception ex, [System.Runtime.CompilerServices.CallerMemberName] string where = "")
     {
-        try
+        var code = ex is CrimsonSaveException cse ? $" ({CrimsonErrorCode.Name(cse.ErrorCode)})" : string.Empty;
+        lock (_loadFailures)
         {
-            var stem = GameDataLayout.DlcTableStem(tableStem, dlc);
-            var bridge = load(
-                _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(stem)),
-                _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Header(stem)));
-            _dlcBridges.Add(bridge);
-            foreach (var typeName in typeNames)
-            {
-                if (!_dlcKeyResolvers.TryGetValue(typeName, out var resolvers))
-                {
-                    _dlcKeyResolvers[typeName] = resolvers = [];
-                }
-                resolvers.Add((key, paloc) => displayLookup is null
-                    ? internalLookup(bridge, key)
-                    : DisplayOrFallback(bridge, paloc,
-                        (b, part) => displayLookup(b, key, part),
-                        b => internalLookup(b, key)));
-            }
+            _loadFailures.Add($"{where}: {ex.Message}{code}");
         }
-        catch (CrimsonSaveException) { }
-        catch (IOException) { }
+        AppLog.Write("gamedata", $"{where}: {ex.Message}{code}");
     }
 
     /// <summary>
@@ -894,413 +616,6 @@ public sealed class LocalizationProvider : IDisposable
         }
         return null;
     }
-
-    /// <summary>
-    /// Two-file loader for the skill bridge — needs both
-    /// <c>skill.pabgh</c> (index) and <c>skill.pabgb</c> (body). Failure
-    /// of either extraction blanks the SkillKey column without affecting
-    /// anything else.
-    /// </summary>
-    private void TryBootstrapSkillInfo(string gameRoot)
-    {
-        var pamt = Path.Combine(gameRoot, "0008", "0.pamt");
-        if (!File.Exists(pamt))
-        {
-            return;
-        }
-        try
-        {
-            var pabgh = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Header(SkillTable));
-            var pabgb = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(SkillTable));
-            _skillInfo?.Dispose();
-            _skillInfo = NativeSkillInfoCatalog.LoadFromBytes(pabgh, pabgb);
-        }
-        catch (CrimsonSaveException)
-        {
-        }
-        catch (IOException)
-        {
-        }
-    }
-
-    /// <summary>
-    /// Load the three dye gamedata tables. Each is a separate
-    /// <c>.pabgb</c> + <c>.pabgh</c> pair in the same group 0008
-    /// directory as the other table-driven catalogs. Failures
-    /// degrade per-table — losing color-group resolution doesn't
-    /// blank material resolution and vice-versa.
-    /// </summary>
-    private void TryBootstrapDyeGamedata(string gameRoot)
-    {
-        var pamt = Path.Combine(gameRoot, "0008", "0.pamt");
-        if (!File.Exists(pamt))
-        {
-            return;
-        }
-        TryLoadDyeBridge(pamt, DyeColorGroupTable,
-            NativeDyeColorGroupInfoCatalog.LoadFromBytes, ref _dyeColorGroupInfo);
-        TryLoadDyeBridge(pamt, DyeTexturePalleteTable,
-            NativePartPrefabDyeTexturePalleteCatalog.LoadFromBytes,
-            ref _dyeTexturePalleteInfo);
-        TryLoadDyeBridge(pamt, DyeSlotInfoTable,
-            NativePartPrefabDyeSlotInfoCatalog.LoadFromBytes, ref _dyeSlotInfo);
-        TryLoadItemPartPrefabBridge(pamt);
-    }
-
-    /// <summary>
-    /// Bootstrap the <c>ItemKey → PartPrefabKey[]</c> join (iteminfo +
-    /// stringinfo + partprefabdyeslotinfo). The 4 bytes buffers needed
-    /// for the join are re-extracted from the same PAMT — they aren't
-    /// kept alive after the individual bridge constructors already
-    /// consumed them, so this is a one-time-per-bootstrap re-read.
-    /// Failure degrades silently: <see cref="ItemPartPrefab"/> stays
-    /// <c>null</c> and the Dye editor's slot-count column shows
-    /// "unknown".
-    /// </summary>
-    private void TryLoadItemPartPrefabBridge(string pamt)
-    {
-        try
-        {
-            var iteminfo = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(ItemInfoTable));
-            var stringinfo = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(StringInfoTable));
-            var pabgb = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(DyeSlotInfoTable));
-            var pabgh = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Header(DyeSlotInfoTable));
-            _itemPartPrefab?.Dispose();
-            _itemPartPrefab = NativeItemPartPrefabCatalog.LoadFromBytes(
-                iteminfo, stringinfo, pabgb, pabgh);
-        }
-        catch (CrimsonSaveException) { }
-        catch (IOException) { }
-    }
-
-    /// <summary>
-    /// Generic two-file loader for the dye bridges — extracts the
-    /// <c>.pabgb</c> + <c>.pabgh</c> pair and hands them to the
-    /// per-bridge factory. Failures degrade silently per-bridge.
-    /// </summary>
-    private void TryLoadDyeBridge<T>(
-        string pamt, string tableStem,
-        Func<ReadOnlySpan<byte>, ReadOnlySpan<byte>, T> loader,
-        ref T? slot)
-        where T : class, IDisposable
-    {
-        try
-        {
-            var pabgb = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(tableStem));
-            var pabgh = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Header(tableStem));
-            slot?.Dispose();
-            slot = loader(pabgb, pabgh);
-        }
-        catch (CrimsonSaveException) { }
-        catch (IOException) { }
-    }
-
-    /// <summary>
-    /// Load the <c>storeinfo</c> two-file pair (.pabgb body + .pabgh
-    /// index) from group 0008. Drives StoreKey resolution in the
-    /// resolved-name column + the Vendor Buyback dialog. Failures
-    /// degrade silently — the editor still works, just without
-    /// store-name resolution.
-    /// </summary>
-    private void TryBootstrapStoreInfo(string gameRoot)
-    {
-        var pamt = Path.Combine(gameRoot, "0008", "0.pamt");
-        if (!File.Exists(pamt))
-        {
-            return;
-        }
-        try
-        {
-            var pabgb = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(StoreInfoTable));
-            var pabgh = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Header(StoreInfoTable));
-            _storeInfo?.Dispose();
-            _storeInfo = NativeStoreInfoCatalog.LoadFromBytes(pabgb, pabgh);
-        }
-        catch (CrimsonSaveException) { }
-        catch (IOException) { }
-    }
-
-    /// <summary>
-    /// Load all 13 name-only niche bridges in one pass. Each one is the
-    /// same two-file shape (<c>.pabgb</c> body + <c>.pabgh</c> index, both
-    /// in group <c>0008</c>'s <c>gamedata/binary__/client/bin/</c>) and
-    /// each is independent — failure of one only blanks the corresponding
-    /// resolved-name column. We open the group-0008 PAMT once and route
-    /// every extraction through <see cref="TryLoadNicheBridge{T}"/>.
-    /// </summary>
-    private void TryBootstrapNicheBridges(string gameRoot)
-    {
-        var pamt = Path.Combine(gameRoot, "0008", "0.pamt");
-        if (!File.Exists(pamt))
-        {
-            return;
-        }
-        TryLoadNicheBridge(pamt, FactionNodeTable,
-            NativeFactionNodeInfoCatalog.LoadFromBytes, ref _factionNodeInfo);
-        TryLoadNicheBridge(pamt, FactionInfoTable,
-            NativeFactionInfoCatalog.LoadFromBytes, ref _factionInfo);
-        TryLoadNicheBridge(pamt, FactionRelationGroupTable,
-            NativeFactionRelationGroupCatalog.LoadFromBytes, ref _factionRelationGroupInfo);
-        TryLoadNicheBridge(pamt, HouseInfoTable,
-            NativeHouseInfoCatalog.LoadFromBytes, ref _houseInfo);
-        TryLoadNicheBridge(pamt, RoyalSupplyTable,
-            NativeRoyalSupplyInfoCatalog.LoadFromBytes, ref _royalSupplyInfo);
-        TryLoadNicheBridge(pamt, CraftToolInfoTable,
-            NativeCraftToolInfoCatalog.LoadFromBytes, ref _craftToolInfo);
-        TryLoadNicheBridge(pamt, CraftToolGroupInfoTable,
-            NativeCraftToolGroupInfoCatalog.LoadFromBytes, ref _craftToolGroupInfo);
-        TryLoadNicheBridge(pamt, TriggerRegionInfoTable,
-            NativeTriggerRegionInfoCatalog.LoadFromBytes, ref _triggerRegionInfo);
-        TryLoadNicheBridge(pamt, GamePlayVariableInfoTable,
-            NativeGamePlayVariableInfoCatalog.LoadFromBytes, ref _gamePlayVariableInfo);
-        TryLoadNicheBridge(pamt, GlobalGameEventTable,
-            NativeGlobalGameEventInfoCatalog.LoadFromBytes, ref _globalGameEventInfo);
-        TryLoadNicheBridge(pamt, GlobalGameEventGroupTable,
-            NativeGlobalGameEventGroupInfoCatalog.LoadFromBytes, ref _globalGameEventGroupInfo);
-        TryLoadNicheBridge(pamt, GameAdviceInfoTable,
-            NativeGameAdviceInfoCatalog.LoadFromBytes, ref _gameAdviceInfo);
-        TryLoadNicheBridge(pamt, GameAdviceGroupInfoTable,
-            NativeGameAdviceGroupInfoCatalog.LoadFromBytes, ref _gameAdviceGroupInfo);
-        TryLoadNicheBridge(pamt, ReserveSlotTable,
-            NativeReserveSlotInfoCatalog.LoadFromBytes, ref _reserveSlotInfo);
-        TryLoadNicheBridge(pamt, RegionInfoTable,
-            NativeRegionInfoCatalog.LoadFromBytes, ref _regionInfo);
-        TryLoadNicheBridge(pamt, ItemGroupInfoTable,
-            NativeItemGroupInfoCatalog.LoadFromBytes, ref _itemGroupInfo);
-    }
-
-    /// <summary>
-    /// Generic two-file loader shared by every niche bridge — extracts
-    /// the <c>.pabgb</c> + <c>.pabgh</c> pair from the group-0008 PAMT
-    /// and hands them to the per-bridge factory. Modelled on
-    /// <see cref="TryLoadDyeBridge"/>; failures degrade silently
-    /// per-bridge (a missing file just blanks the corresponding column).
-    /// </summary>
-    private void TryLoadNicheBridge<T>(
-        string pamt, string tableStem,
-        Func<ReadOnlySpan<byte>, ReadOnlySpan<byte>, T> loader,
-        ref T? slot)
-        where T : class, IDisposable
-    {
-        try
-        {
-            var pabgb = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(tableStem));
-            var pabgh = _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Header(tableStem));
-            slot?.Dispose();
-            slot = loader(pabgb, pabgh);
-        }
-        catch (CrimsonSaveException) { }
-        catch (IOException) { }
-    }
-
-    private void DiscoverLanguages(string gameRoot)
-    {
-        _languageSources.Clear();
-        foreach (var (code, source) in ProbeLanguages(gameRoot))
-        {
-            _languageSources[code] = [source];
-        }
-        // A DLC only extends a language the base install ships.
-        foreach (var dlc in GameDataLayout.DlcNames(gameRoot))
-        {
-            var dlcRoot = Path.Combine(gameRoot, GameDataLayout.DlcDirectory, dlc);
-            foreach (var (code, source) in ProbeLanguages(dlcRoot))
-            {
-                if (_languageSources.TryGetValue(code, out var sources))
-                {
-                    sources.Add(source);
-                }
-            }
-        }
-    }
-
-    private Dictionary<string, (string Pamt, string Directory, IReadOnlyList<string> Files)>
-        ProbeLanguages(string root)
-    {
-        var found = new Dictionary<string, (string, string, IReadOnlyList<string>)>(
-            StringComparer.OrdinalIgnoreCase);
-        for (var n = PalocGroupRange.Lo; n <= PalocGroupRange.Hi; n++)
-        {
-            var pamt = Path.Combine(root, $"{n:D4}", "0.pamt");
-            if (!File.Exists(pamt))
-            {
-                continue;
-            }
-            foreach (var code in KnownLanguageCodes)
-            {
-                if (found.ContainsKey(code))
-                {
-                    continue; // first hit wins
-                }
-                // Probe by listing rather than extracting: the resolver
-                // reports whichever layout this install ships (one blob per
-                // language through 2.00, one file per namespace from 2.01)
-                // and returns null when the language isn't in this group.
-                // We deliberately do NOT read the bytes here — caching all
-                // 14 language catalogs eagerly would consume ~350 MB; they
-                // are extracted lazily on first request in TryLoadCatalog.
-                if (GameDataLayout.ResolvePalocFiles(_paz, pamt, code) is { } files)
-                {
-                    found[code] = (pamt, files.Directory, files.Files);
-                }
-            }
-        }
-        return found;
-    }
-
-    private bool TryLoadCatalog(string langCode)
-    {
-        if (_catalogs.ContainsKey(langCode))
-        {
-            return true;
-        }
-        if (_gameRoot is null || !_languageSources.TryGetValue(langCode, out var sources))
-        {
-            return false;
-        }
-        try
-        {
-            var loaded = new List<NativePalocCatalog>();
-            try
-            {
-                for (var s = 0; s < sources.Count; s++)
-                {
-                    var src = sources[s];
-                    var before = loaded.Count;
-                    try
-                    {
-                        foreach (var file in src.Files)
-                        {
-                            var bytes = _paz.ExtractFile(src.Pamt, src.Directory, file);
-                            loaded.Add(NativePalocCatalog.LoadFromBytes(bytes));
-                        }
-                    }
-                    catch (Exception ex) when (s > 0 && ex is CrimsonSaveException or IOException)
-                    {
-                        // A DLC source (index > 0) that fails to load is
-                        // dropped on its own; the base language still loads.
-                        loaded.Skip(before).ToList().ForEach(p => p.Dispose());
-                        loaded.RemoveRange(before, loaded.Count - before);
-                    }
-                }
-            }
-            catch
-            {
-                // Partial load: nothing is registered yet, so the handles
-                // opened so far would leak. Close them before rethrowing
-                // into the per-language degrade-gracefully catches below.
-                loaded.ForEach(p => p.Dispose());
-                throw;
-            }
-            var parts = loaded.ToArray();
-            // A single-file language is its own catalog; a split one is
-            // queried part by part. Either way _catalogs owns the result.
-            IPalocCatalog cat = parts.Length == 1 ? parts[0] : new MultiPalocCatalog(parts);
-            _catalogs[langCode] = cat;
-            _palocParts[langCode] = parts;
-            // Pre-walk the catalog to build the (typeByte, key) → name
-            // map for the type bytes we care about. One-time per-language
-            // cost; turns every subsequent name resolution into an O(1)
-            // dictionary lookup.
-            _namesByLang[langCode] = BuildNameMap(cat);
-            return true;
-        }
-        catch (CrimsonSaveException)
-        {
-            return false;
-        }
-        catch (IOException)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// Walk every entry in <paramref name="cat"/>, keep the ones whose
-    /// decoded <c>string_key</c> is a u64 with a type byte in
-    /// <see cref="NameTypeBytes"/>, and build a <c>(typeByte, key) → value</c>
-    /// map. Duplicate (typeByte, key) pairs resolve by last-wins. ~180k
-    /// entries on the English table; the walk costs ~1-2 s per language
-    /// on SSD.
-    /// </summary>
-    private static Dictionary<(byte, uint), string> BuildNameMap(IPalocCatalog cat)
-    {
-        // Each captured type byte contributes ~6k entries in 1.06's
-        // English table; capacity hint stays generous to avoid rehash
-        // during the walk.
-        var map = new Dictionary<(byte, uint), string>(
-            capacity: Math.Max(1, cat.EntryCount / 8));
-        for (var i = 0; i < cat.EntryCount; i++)
-        {
-            var entry = cat.GetEntry(i);
-            if (entry is null)
-            {
-                continue;
-            }
-            if (!ulong.TryParse(entry.Value.Key, NumberStyles.Integer,
-                                CultureInfo.InvariantCulture, out var sid))
-            {
-                // Non-numeric keys exist for non-item entries (e.g. UI
-                // strings); skip silently.
-                continue;
-            }
-            var typeByte = (byte)(sid & 0xFFul);
-            if (!NameTypeBytes.Contains(typeByte))
-            {
-                continue;
-            }
-            var upper = (uint)(sid >> 32);
-            map[(typeByte, upper)] = entry.Value.Value;
-        }
-        return map;
-    }
-
-    /// <summary>
-    /// Resolve <paramref name="key"/> against a specific loaded catalog,
-    /// defaulting to <see cref="DefaultLanguage"/> when
-    /// <paramref name="langCode"/> is null. Returns <c>null</c> when the
-    /// requested catalog isn't loaded or the key is absent.
-    /// </summary>
-    public string? Lookup(string? key, string? langCode = null)
-    {
-        if (string.IsNullOrEmpty(key))
-        {
-            return null;
-        }
-        var code = langCode ?? DefaultLanguage;
-        return _catalogs.TryGetValue(code, out var cat) ? cat.Lookup(key) : null;
-    }
-
-    /// <summary>
-    /// Browse-localization helper — returns the <paramref name="index"/>th
-    /// entry of a specific catalog (English by default). Lets the
-    /// Browse Localization dialog enumerate the secondary catalog
-    /// without poking at the raw native handle.
-    /// </summary>
-    public (string Key, string Value)? GetEntry(int index, string? langCode = null)
-    {
-        var code = langCode ?? DefaultLanguage;
-        return _catalogs.TryGetValue(code, out var cat) ? cat.GetEntry(index) : null;
-    }
-
-    /// <summary>
-    /// Number of entries in a given catalog (English by default).
-    /// 0 when the catalog isn't loaded.
-    /// </summary>
-    public int EntryCountFor(string? langCode = null) =>
-        _catalogs.TryGetValue(langCode ?? DefaultLanguage, out var cat) ? cat.EntryCount : 0;
-
-    /// <summary>
-    /// Low-level lookup: resolve <paramref name="key"/> at a specific
-    /// PALOC <paramref name="typeByte"/> in the given language. Returns
-    /// <c>null</c> when no entry exists. Callers usually want
-    /// <see cref="ResolveByFieldTypeName"/> instead.
-    /// </summary>
-    public string? LookupName(byte typeByte, uint key, string langCode) =>
-        _namesByLang.TryGetValue(langCode, out var map)
-        && map.TryGetValue((typeByte, key), out var name)
-            ? name
-            : null;
 
     /// <summary>
     /// Item-name lookup. Kept for callers that already know they're
@@ -1379,182 +694,6 @@ public sealed class LocalizationProvider : IDisposable
     // groups) + material dropdown (11 palette tiers × 2-3 sub-records)
     // + (future) per-prefab slot-count lookup. All three are loaded
     // alongside the other catalogs in TryBootstrapDyeGamedata.
-
-    /// <summary>
-    /// True iff all three dye gamedata bridges are loaded. False
-    /// degrades the Dye editor to a "raw key" mode (no resolved
-    /// names in dropdowns).
-    /// </summary>
-    public bool HasDyeGamedata =>
-        _dyeColorGroupInfo is not null
-        && _dyeTexturePalleteInfo is not null
-        && _dyeSlotInfo is not null;
-
-    /// <summary>
-    /// Direct access to <c>dyecolorgroupinfo</c>. <c>null</c> when the
-    /// bridge isn't loaded.
-    /// </summary>
-    public NativeDyeColorGroupInfoCatalog? DyeColorGroupInfo => _dyeColorGroupInfo;
-
-    /// <summary>
-    /// Direct access to <c>storeinfo</c>. <c>null</c> when the bridge
-    /// isn't loaded (no game install configured, or storeinfo.pabgb
-    /// missing from the install). Consumed by the Vendor Buyback
-    /// dialog to enumerate distinct stores + label rows.
-    /// </summary>
-    public NativeStoreInfoCatalog? StoreInfo => _storeInfo;
-
-    /// <summary>
-    /// Direct access to <c>partprefabdyetexturepalleteinfo</c>.
-    /// <c>null</c> when the bridge isn't loaded.
-    /// </summary>
-    public NativePartPrefabDyeTexturePalleteCatalog? DyeTexturePalleteInfo =>
-        _dyeTexturePalleteInfo;
-
-    /// <summary>
-    /// Direct access to <c>partprefabdyeslotinfo</c>. <c>null</c> when
-    /// the bridge isn't loaded. Consumed transitively through
-    /// <see cref="LookupDyeSlotCount"/>; the catalog accessor stays
-    /// public for diagnostics + per-prefab default-material reads.
-    /// </summary>
-    public NativePartPrefabDyeSlotInfoCatalog? DyeSlotInfo => _dyeSlotInfo;
-
-    /// <summary>
-    /// Direct access to the <c>ItemKey → PartPrefabKey[]</c> join.
-    /// <c>null</c> when any of the four backing tables (iteminfo,
-    /// stringinfo, partprefabdyeslotinfo .pabgb/.pabgh) failed to load.
-    /// </summary>
-    public NativeItemPartPrefabCatalog? ItemPartPrefab => _itemPartPrefab;
-
-    private NativeItemPartPrefabCatalog? _itemDyeJoin;
-    private bool _itemDyeJoinTried;
-    private readonly object _itemDyeJoinLock = new();
-
-    /// <summary>
-    /// The item → dye-row join through each item's <c>.prefab</c> files
-    /// (crimson-rs PR #123), built on first use because it reads group 0009
-    /// and takes about 2 s. It reaches body-type armour, which the name join
-    /// behind <see cref="ItemPartPrefab"/> misses (909 of 917 dyeable items
-    /// on 2.06, against 70). Null when the install can't provide it.
-    /// </summary>
-    private NativeItemPartPrefabCatalog? ItemDyeJoin()
-    {
-        lock (_itemDyeJoinLock)
-        {
-            if (_itemDyeJoinTried)
-            {
-                return _itemDyeJoin;
-            }
-            _itemDyeJoinTried = true;
-            if (_gameRoot is not { } root)
-            {
-                return null;
-            }
-            var pamt = Path.Combine(root, GameDataLayout.GameDataGroup, "0.pamt");
-            var prefabPamt = Path.Combine(root, PrefabGroup, "0.pamt");
-            if (!File.Exists(pamt) || !File.Exists(prefabPamt))
-            {
-                return null;
-            }
-            try
-            {
-                _itemDyeJoin = NativeItemPartPrefabCatalog.LoadFromBytes(
-                    _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(ItemInfoTable)),
-                    _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(StringInfoTable)),
-                    _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Body(DyeSlotInfoTable)),
-                    _paz.ExtractFile(pamt, _layout.BinDirectory, _layout.Header(DyeSlotInfoTable)),
-                    prefabPamt);
-            }
-            catch (CrimsonSaveException) { }
-            catch (IOException) { }
-            if (_itemDyeJoin is { } join)
-            {
-                MergeDlcDyeJoin(root, join);
-            }
-            return _itemDyeJoin;
-        }
-    }
-
-    /// <summary>
-    /// Merge each installed DLC's items into the dye join (crimson-rs PR #124):
-    /// on 2.06 dlc_01 adds 89 items, 82 of its 85 DLC-only dyeable ones; the
-    /// DLC meshes' dye rows are already in the base table. Skipped without the
-    /// DLC's prefab group; a failed merge leaves the join as it was.
-    /// </summary>
-    private void MergeDlcDyeJoin(string root, NativeItemPartPrefabCatalog join)
-    {
-        foreach (var dlc in GameDataLayout.DlcNames(root))
-        {
-            var dlcRoot = Path.Combine(root, GameDataLayout.DlcDirectory, dlc);
-            var dlcPamt = Path.Combine(dlcRoot, GameDataLayout.GameDataGroup, "0.pamt");
-            var dlcPrefabPamt = Path.Combine(dlcRoot, PrefabGroup, "0.pamt");
-            if (!File.Exists(dlcPamt) || !File.Exists(dlcPrefabPamt))
-            {
-                continue;
-            }
-            try
-            {
-                join.MergeDlcFromBytes(
-                    _paz.ExtractFile(dlcPamt, _layout.BinDirectory,
-                        _layout.Body(GameDataLayout.DlcTableStem(ItemInfoTable, dlc))),
-                    _paz.ExtractFile(dlcPamt, _layout.BinDirectory,
-                        _layout.Body(GameDataLayout.DlcTableStem(StringInfoTable, dlc))),
-                    dlcPrefabPamt);
-            }
-            catch (CrimsonSaveException) { }
-            catch (IOException) { }
-        }
-    }
-
-    /// <summary>The asset group holding the items' <c>.prefab</c> files.</summary>
-    private const string PrefabGroup = "0009";
-
-    /// <summary>
-    /// The dye slot numbers the item offers — the <c>_dyeSlotNo</c> values of
-    /// its save dye elements — ascending and often sparse (0, 1, 7, …): the
-    /// union over every mesh of the item's prefabs and every body type. Each
-    /// slot's material channels name a dye slot number and the 12-byte mask
-    /// flags the dyeable ones (crimson-rs PR #122). Null when the item has no
-    /// dye rows or the join is unavailable. The first call builds the join.
-    /// </summary>
-    public IReadOnlyList<int>? LookupDyeSlotNumbers(uint itemKey)
-    {
-        try
-        {
-            return ItemDyeJoin()?.LookupDyeSlotNumbers(itemKey);
-        }
-        catch (CrimsonSaveException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// How many dye slots the item offers: the number of
-    /// <see cref="LookupDyeSlotNumbers"/>. Not a prefab's slot count, which
-    /// counts sub-meshes. Null when unresolved.
-    /// </summary>
-    public int? LookupDyeSlotCount(uint itemKey) => LookupDyeSlotNumbers(itemKey)?.Count;
-
-    /// <summary>
-    /// The default material of the item's dye slot <paramref name="dyeSlotNo"/>
-    /// ("leather", "metal", …) as a short display hint. Null when unresolved
-    /// or unnamed.
-    /// </summary>
-    public string? DescribeDyeSlot(uint itemKey, int dyeSlotNo)
-    {
-        if (dyeSlotNo < 0) return null;
-        try
-        {
-            return ItemDyeJoin()?.LookupDyeSlotMaterial(itemKey, dyeSlotNo) is { Length: > 0 } material
-                ? material
-                : null;
-        }
-        catch (CrimsonSaveException)
-        {
-            return null;
-        }
-    }
 
     /// <summary>
     /// Get the <c>(GimmickInfoKey, InternalName)</c> pair at insertion
@@ -1767,16 +906,16 @@ public sealed class LocalizationProvider : IDisposable
                     ? $"InventoryKey {record.InventoryKey}"
                     : bagLabel;
             case ContainerKind.ActiveEquip:
-                return "Equipped";
+                return UiText.Get("SourceEquipped", "Equipped");
             case ContainerKind.ActiveUseReserve:
-                return "Quick-Use Reserve";
+                return UiText.Get("SourceQuickUseReserve", "Quick-Use Reserve");
             case ContainerKind.MercenaryEquip:
             case ContainerKind.MercenaryInventory:
                 var ownerName = LookupCharacterInternalName(record.OwnerCharacterKey)
                                 ?? $"CharacterKey {record.OwnerCharacterKey}";
                 var suffix = record.Container == ContainerKind.MercenaryEquip
-                    ? "Equipped"
-                    : "Inventory";
+                    ? UiText.Get("SourceEquipped", "Equipped")
+                    : UiText.Get("SourceInventory", "Inventory");
                 return record.OwnerIsMainMercenary
                     ? $"{ownerName} (Main, {suffix})"
                     : $"{ownerName} ({suffix})";
@@ -1872,7 +1011,7 @@ public sealed class LocalizationProvider : IDisposable
     /// (<c>Challenge_SealedArtifact_Mastery_Shield_II_2</c>) via this
     /// method to populate the new <c>MissionStateData</c> entry it
     /// creates. The reverse map is built lazily on first call (one
-    /// pass over <see cref="NativeMissionInfoCatalog.EntryCount"/>
+    /// pass over <see cref="NativeCatalog.EntryCount"/>
     /// entries — a few thousand u32→string pairs, ~10 ms one-time)
     /// and cached for subsequent lookups.
     /// </remarks>
@@ -1958,607 +1097,63 @@ public sealed class LocalizationProvider : IDisposable
     }
 
     /// <summary>
-    /// The localized name of <paramref name="factionKey"/>'s faction group
-    /// ("Hernand", "Greymanes"), primary and secondary language. Null where
-    /// the game has none — faction rows themselves carry no localized name.
+    /// True when <paramref name="itemKey"/> is in the engine's canonical gem
+    /// set (iteminfo <c>item_type</c> 74 and <c>category_info</c> 2501, in the
+    /// base table or a DLC's), which is what a socket accepts. Null when
+    /// iteminfo is not loaded.
     /// </summary>
-    public (string? English, string? Secondary) ResolveFactionDisplayName(uint factionKey)
+    public bool? IsGem(uint itemKey)
     {
-        string? One(string lang)
+        if (_itemInfo is not { } info)
         {
-            _palocParts.TryGetValue(lang, out var parts);
-            return DisplayOrFallback(_factionInfo, parts,
-                (bridge, part) => bridge.LookupDisplayName(factionKey, part), _ => null);
+            return null;
         }
-        var english = One(DefaultLanguage);
-        var secondary = _secondaryLanguage is { } lang && lang != DefaultLanguage ? One(lang) : null;
-        return (english, secondary);
-    }
-
-    /// <summary>
-    /// The most common localized names among <paramref name="factionKey"/>'s
-    /// members, most frequent first: the primary-language name, the
-    /// secondary-language name of the same characters (null without a
-    /// secondary language), and how many members carry it. Factions carry no
-    /// name of their own; their members' names ("Hernandian Guard",
-    /// "Bandit") are what a player recognises. Members without a
-    /// primary-language name are skipped.
-    /// </summary>
-    public IReadOnlyList<(string Name, string? Secondary, int Count)> FactionMemberNames(uint factionKey, int top = 3)
-    {
-        if (_characterInfo is not { } info || !FactionMembers().TryGetValue(factionKey, out var members))
+        var gems = _canonicalGems;
+        if (gems is null)
         {
-            return [];
-        }
-        _palocParts.TryGetValue(DefaultLanguage, out var primary);
-        NativePalocCatalog[]? secondary = null;
-        if (_secondaryLanguage is { } lang && lang != DefaultLanguage)
-        {
-            _palocParts.TryGetValue(lang, out secondary);
-        }
-        var groups = new Dictionary<string, (string? Secondary, int Count)>(StringComparer.Ordinal);
-        foreach (var key in members)
-        {
-            var name = DisplayOrFallback(info, primary, (b, part) => b.LookupDisplayName(key, part), _ => null);
-            if (string.IsNullOrEmpty(name))
+            gems = [];
+            foreach (var table in _dlcItemInfo.Prepend(info))
             {
-                continue;
-            }
-            var g = groups.GetValueOrDefault(name);
-            g.Secondary ??= secondary is null
-                ? null
-                : DisplayOrFallback(info, secondary, (b, part) => b.LookupDisplayName(key, part), _ => null);
-            g.Count++;
-            groups[name] = g;
-        }
-        return groups
-            .OrderByDescending(kv => kv.Value.Count)
-            .ThenBy(kv => kv.Key, StringComparer.Ordinal)
-            .Take(top)
-            .Select(kv => (kv.Key, kv.Value.Secondary, kv.Value.Count))
-            .ToList();
-    }
-
-    /// <summary>
-    /// The place name of a faction node as the game shows it ("Hernand
-    /// Castle" / "埃爾南德城"), primary and secondary language. A node has no
-    /// name of its own; it names a knowledge row whose title is the place.
-    /// </summary>
-    /// <summary>
-    /// A dye theme's name as the game shows it, English and secondary
-    /// language: ("Hernandian Dye", "埃爾南德染劑"). (null, null) when the
-    /// table or the PALOC lacks it.
-    /// </summary>
-    public (string? English, string? Secondary) ResolveDyeThemeName(uint colorGroupKey)
-    {
-        if (_dyeColorGroupInfo is not { } groups)
-        {
-            return (null, null);
-        }
-        string? One(string lang)
-        {
-            _palocParts.TryGetValue(lang, out var parts);
-            return DisplayOrFallback(groups, parts, (b, part) => b.LookupDisplayName(colorGroupKey, part), _ => null);
-        }
-        var english = One(DefaultLanguage);
-        var secondary = _secondaryLanguage is { } lang && lang != DefaultLanguage ? One(lang) : null;
-        return (english, secondary);
-    }
-
-    public (string? English, string? Secondary) ResolveFactionNodeName(uint nodeKey)
-    {
-        if (_factionNodeInfo is not { } nodes || _knowledgeInfo is not { } knowledge)
-        {
-            return (null, null);
-        }
-        string? One(string lang)
-        {
-            _palocParts.TryGetValue(lang, out var parts);
-            return DisplayOrFallback(nodes, parts, (b, part) => b.LookupDisplayName(nodeKey, knowledge, part), _ => null);
-        }
-        var english = One(DefaultLanguage);
-        var secondary = _secondaryLanguage is { } lang && lang != DefaultLanguage ? One(lang) : null;
-        return (english, secondary);
-    }
-
-    /// <summary>
-    /// Every faction group's name, English → secondary language (null without
-    /// one): "Hernand" → "埃爾南德". In practice the groups are regions, so
-    /// this localizes region labels that are keyed by their English name.
-    /// </summary>
-    public IReadOnlyDictionary<string, string?> FactionGroupNames()
-    {
-        var names = new Dictionary<string, string?>(StringComparer.Ordinal);
-        if (_factionInfo is not { } factions)
-        {
-            return names;
-        }
-        for (var i = 0; i < factions.EntryCount; i++)
-        {
-            if (factions.GetEntryKey(i) is { } key
-                && ResolveFactionDisplayName(key) is { English: { } english } pair
-                && (!names.TryGetValue(english, out var known) || known is null))
-            {
-                names[english] = pair.Secondary;
-            }
-        }
-        return names;
-    }
-
-    /// <summary>
-    /// What two relation groups are to each other by default — the stance a
-    /// faction takes toward another when the save has no relation row between
-    /// them: War or BloodAlly (game data, crimson-rs PR #121). Null for an
-    /// unknown group or a group with itself.
-    /// </summary>
-    public FactionRelation? GroupRelation(uint groupA, uint groupB) =>
-        _factionRelationGroupInfo?.LookupRelation(groupA, groupB) is { } r ? (FactionRelation)(int)r : null;
-
-    /// <summary>
-    /// A label a player recognises for <paramref name="factionKey"/>: its most
-    /// common member name ("Hernandian Guard / 埃爾南德警衛隊"), else its
-    /// internal row name, else the key.
-    /// </summary>
-    public string ResolveFactionLabel(uint factionKey)
-    {
-        if (FactionMemberNames(factionKey, 1) is [var top])
-        {
-            return top.Secondary is null || top.Secondary == top.Name ? top.Name : $"{top.Name} / {top.Secondary}";
-        }
-        var internalName = _factionInfo?.LookupStringKey(factionKey);
-        return string.IsNullOrEmpty(internalName)
-            ? factionKey.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            : internalName;
-    }
-
-    private Dictionary<uint, List<uint>>? _factionMembers;
-
-    /// <summary>FactionKey → member CharacterKeys, built once from characterinfo (DLC rows merged in).</summary>
-    private Dictionary<uint, List<uint>> FactionMembers()
-    {
-        if (_factionMembers is { } cached)
-        {
-            return cached;
-        }
-        var map = new Dictionary<uint, List<uint>>();
-        if (_characterInfo is { } info)
-        {
-            for (var i = 0; i < info.EntryCount; i++)
-            {
-                if (info.GetEntry(i) is { } e && info.LookupFactionKey(e.Key) is { } f and not 0)
+                for (var i = 0; table.GetCanonicalGemKey(i) is { } k; i++)
                 {
-                    if (!map.TryGetValue(f, out var list))
-                    {
-                        map[f] = list = [];
-                    }
-                    list.Add(e.Key);
+                    gems.Add(k);
                 }
             }
+            _canonicalGems = gems;
         }
-        return _factionMembers = map;
+        return gems.Contains(itemKey);
     }
 
-    /// <summary>
-    /// Characters (base, plus each installed DLC's) that belong to <paramref name="factionKey"/>.
-    /// This, not the faction's name, tells which faction a place's NPCs
-    /// follow (Hernand's guards: Faction_Celeste_Hernand, 66). 0 without
-    /// characterinfo.
-    /// </summary>
-    public int FactionMemberCount(uint factionKey) => _characterInfo?.FactionMemberCount(factionKey) ?? 0;
+    // Built on first use from the loaded iteminfo; cleared with it.
+    private HashSet<uint>? _canonicalGems;
 
     /// <summary>
-    /// True when the given save-schema field <c>TypeName</c> has a
-    /// name-resolution path — PALOC-backed (item / gimmick),
-    /// table-driven (mission / quest / stage / knowledge / character / faction /
-    /// gauge / skill), or hardcoded (InventoryKey). Lets callers
-    /// cheaply gate UI work without trying a lookup that's bound to
-    /// come back empty.
+    /// An item's English and secondary-language names. English falls back to
+    /// the iteminfo internal name, then the key itself, so a cell never goes
+    /// blank; secondary is null without a secondary language or a name in it.
     /// </summary>
-    public static bool CanResolveTypeName(string? typeName) =>
-        typeName is not null
-        && (TypeNameToTypeByte.ContainsKey(typeName)
-            || TableDrivenKeyTypes.Contains(typeName)
-            || typeName == "InventoryKey");
+    public (string English, string? Secondary) ItemNames(uint itemKey) =>
+        (LookupItemName(itemKey, DefaultLanguage)
+            ?? ItemInfoStringKey(itemKey)
+            ?? itemKey.ToString(System.Globalization.CultureInfo.InvariantCulture),
+         string.IsNullOrEmpty(SecondaryLanguage) ? null : LookupItemName(itemKey, SecondaryLanguage));
 
-    /// <summary>
-    /// Convenience: look up the same key in English and (if set) the
-    /// user's secondary language. English-side ItemKey lookups fall
-    /// back to the iteminfo internal name so users always see
-    /// *something* for known items. The secondary language returns
-    /// <c>null</c> on miss — duplicating the iteminfo string in both
-    /// columns would just be noise. For non-item type bytes (faction,
-    /// character) there's no equivalent fallback.
-    /// </summary>
-    public (string? English, string? Secondary) ResolveItemName(uint itemId) =>
-        ResolveAt(ItemNameTypeByte, itemId);
-
-    /// <summary>
-    /// Same as <see cref="ResolveItemName"/> but pre-formatted as a
-    /// single display string. Returns the empty string when neither
-    /// language resolves. Shape:
-    /// <list type="bullet">
-    ///   <item>English only: <c>"Gold"</c></item>
-    ///   <item>English + secondary: <c>"Gold / 黃金"</c></item>
-    ///   <item>Secondary only (rare): <c>"黃金"</c></item>
-    ///   <item>Neither: empty string.</item>
-    /// </list>
-    /// Both the per-field DataGrid wrapper and the per-element
-    /// DataGrid wrapper route through this so the column formatting
-    /// stays consistent.
-    /// </summary>
-    public string ResolveItemNameFormatted(uint itemId) =>
-        FormatPair(ResolveAt(ItemNameTypeByte, itemId));
-
-    /// <summary>
-    /// Resolve a key whose schema TypeName indicates a known name
-    /// namespace (<c>ItemKey</c> / <c>FactionKey</c> / <c>CharacterKey</c>
-    /// / gimmick / <c>InventoryKey</c>, see <see cref="TypeNameToTypeByte"/>
-    /// and <see cref="InventoryContainerLabels"/>). Returns the empty
-    /// string when <paramref name="typeName"/> isn't a resolvable
-    /// namespace, or when the key has no entry. The VM-side wrappers
-    /// route every name column through this single entry point.
-    /// </summary>
-    public string ResolveByFieldTypeName(string? typeName, uint key)
-    {
-        if (typeName == "InventoryKey")
-        {
-            // InventoryKey lives outside PALOC entirely — labels are
-            // a hardcoded table sourced from inspecting live saves.
-            return InventoryContainerLabels.GetValueOrDefault(key, string.Empty);
-        }
-        // Table-driven Key bridges (Mission/Quest/Stage/Knowledge/Gauge/
-        // Skill/Gimmick/SubLevel) resolve through their dedicated
-        // .pabgb files. Tried first because some of these (e.g.
-        // MissionKey) numerically collide with item keys at PALOC 0x70 —
-        // routing through the table-driven path avoids leaking the
-        // wrong-namespace answer through.
-        if (typeName is not null && TableDrivenKeyTypes.Contains(typeName))
-        {
-            var bridgeResult = FormatPair(ResolveViaKeyTable(typeName, key));
-            if (!string.IsNullOrEmpty(bridgeResult))
-            {
-                return bridgeResult;
-            }
-            // Bridge didn't cover this value. For GimmickInfoKey /
-            // LevelGimmickSceneObjectInfoKey, the legacy PALOC-byte-0x00
-            // path may still resolve (scene-object slice). Fall through
-            // to the byte-map check below — for TypeNames that aren't
-            // in TypeNameToTypeByte (Mission/Quest/Stage/Knowledge/…),
-            // the fall-through returns empty, same as before.
-        }
-        if (typeName is null
-            || !TypeNameToTypeByte.TryGetValue(typeName, out var typeByte))
-        {
-            return string.Empty;
-        }
-        return FormatPair(ResolveAt(typeByte, key));
-    }
-
-    /// <summary>
-    /// High-level: resolve a <c>CharacterKey</c> to its best-scoring
-    /// NPC portrait DDS path against <paramref name="portraitListBuffer"/>
-    /// (the raw NUL-separated buffer from
-    /// <see cref="IPazExtractor.ListNpcPortraits"/>). Returns
-    /// <c>null</c> when:
-    /// <list type="bullet">
-    ///   <item>characterinfo.pabgb wasn't loaded (no game install);</item>
-    ///   <item>the default-language PALOC wasn't loaded;</item>
-    ///   <item>the bridge couldn't match the key to any portrait.</item>
-    /// </list>
-    /// The English PALOC drives the match because the bridge's
-    /// fuzzy scorer needs the English display name to compare against
-    /// the English-name-derived portrait filenames Pearl Abyss ships.
-    /// </summary>
-    public (string Path, int Score)? ResolvePortraitForCharacter(
-        uint characterKey, ReadOnlySpan<byte> portraitListBuffer)
-    {
-        if (_characterInfo is null)
-        {
-            return null;
-        }
-        if (!_palocParts.TryGetValue(DefaultLanguage, out var parts))
-        {
-            return null;
-        }
-        // Best score across the language's parts. Pre-2.01 that is a
-        // single part, so this reduces to the old single call.
-        (string Path, int Score)? best = null;
-        foreach (var part in parts)
-        {
-            var hit = _characterInfo.ResolvePortrait(characterKey, part, portraitListBuffer);
-            if (hit is { } h && (best is null || h.Score > best.Value.Score))
-            {
-                best = h;
-            }
-        }
-        return best;
-    }
-
-    /// <summary>
-    /// Resolve a Key value through its dedicated <c>*.pabgb</c> bridge
-    /// (Mission / Quest / Stage / Knowledge / Gauge / Skill). Each entry
-    /// in <see cref="TableDrivenKeyTypes"/> routes here; the dispatch
-    /// picks the right bridge by TypeName.
-    ///
-    /// <para>Resolution preference, per bridge:</para>
-    /// <list type="bullet">
-    ///   <item>If the bridge supports the hash-hop chain (Mission /
-    ///   Quest / Stage / Knowledge), try <c>LookupDisplayName</c>
-    ///   against the loaded PALOC — that's the localized title.</item>
-    ///   <item>On miss (or for bridges without a PALOC chain — Gauge
-    ///   and Skill), fall back to <c>LookupStringKey</c>, the internal
-    ///   ASCII identifier from the <c>.pabgb</c> row.</item>
-    ///   <item>If neither lookup hits, the column blanks. Showing
-    ///   nothing is better than misattributing a value to the wrong
-    ///   namespace (the bug the table-driven path is designed to
-    ///   avoid).</item>
-    /// </list>
-    /// </summary>
-    private (string? English, string? Secondary) ResolveViaKeyTable(string typeName, uint key)
-    {
-        var english = ResolveKeyTableOne(typeName, key, DefaultLanguage);
-        var secondary = _secondaryLanguage is null
-            ? null
-            : ResolveKeyTableOne(typeName, key, _secondaryLanguage);
-        return (english, secondary);
-    }
-
-    private string? ResolveKeyTableOne(string typeName, uint key, string langCode)
-    {
-        _palocParts.TryGetValue(langCode, out var paloc);
-        var name = ResolveBaseKeyTable(typeName, key, paloc);
-        if (!string.IsNullOrEmpty(name) || !_dlcKeyResolvers.TryGetValue(typeName, out var resolvers))
-        {
-            return name;
-        }
-        foreach (var resolve in resolvers)
-        {
-            if (resolve(key, paloc) is { Length: > 0 } dlcName)
-            {
-                return dlcName;
-            }
-        }
-        return name;
-    }
-
-    private string? ResolveBaseKeyTable(string typeName, uint key, NativePalocCatalog[]? paloc)
-    {
-        return typeName switch
-        {
-            "MissionKey"    => DisplayOrFallback(_missionInfo, paloc,
-                                                (bridge, part) => bridge.LookupDisplayName(key, part),
-                                                bridge => bridge.LookupStringKey(key)),
-            "QuestKey"      => DisplayOrFallback(_questInfo, paloc,
-                                                (bridge, part) => bridge.LookupDisplayName(key, part),
-                                                bridge => bridge.LookupStringKey(key)),
-            "StageKey"      => DisplayOrFallback(_stageInfo, paloc,
-                                                (bridge, part) => bridge.LookupDisplayName(key, part),
-                                                bridge => bridge.LookupStringKey(key)),
-            "KnowledgeKey"  => DisplayOrFallback(_knowledgeInfo, paloc,
-                                                (bridge, part) => bridge.LookupDisplayName(key, part),
-                                                bridge => bridge.LookupStringKey(key)),
-            // Gauge + Skill: no PALOC chain. Internal name only, same
-            // value across all languages (so secondary-language columns
-            // intentionally echo the English one — the alternative is a
-            // blank secondary cell next to a populated primary cell,
-            // which reads as "missing data").
-            "QuestGaugeKey" => _questGaugeInfo?.LookupStringKey(key),
-            "SkillKey"      => _skillInfo?.LookupStringKey(key),
-            // Gimmick: hash hop at lo32=0x200. Same dispatch shape as
-            // Mission/Quest/Stage/Knowledge. If the bridge returns
-            // nothing, ResolveByFieldTypeName falls through to the
-            // legacy PALOC-byte-0x00 path (the scene-object slice).
-            "GimmickInfoKey"                 => DisplayOrFallback(_gimmickInfo, paloc,
-                                                (bridge, part) => bridge.LookupDisplayName(key, part),
-                                                bridge => bridge.LookupStringKey(key)),
-            "LevelGimmickSceneObjectInfoKey" => DisplayOrFallback(_gimmickInfo, paloc,
-                                                (bridge, part) => bridge.LookupDisplayName(key, part),
-                                                bridge => bridge.LookupStringKey(key)),
-            // SubLevel: Pattern A only — internal name is the label.
-            "SubLevelKey"   => _subLevelInfo?.LookupStringKey(key),
-            // Character: lo24 cat-byte strip + PALOC chain at lo32=0x30
-            // (NO hash hop unlike Mission/Quest/Stage/Knowledge). Bridge
-            // does the strip internally; we pass the raw u32 in.
-            "CharacterKey"  => DisplayOrFallback(_characterInfo, paloc,
-                                                (bridge, part) => bridge.LookupDisplayName(key, part),
-                                                bridge => bridge.LookupStringKey(key)),
-            // Store: internal name only — no PALOC chain yet for stores.
-            // Same convention as QuestGauge / Skill (secondary language
-            // intentionally echoes English).
-            "StoreKey"      => _storeInfo?.LookupStringKey(key),
-            // Dye color group: internal name only. Same across all
-            // languages, so the secondary column intentionally mirrors
-            // the primary (matches QuestGauge / Skill convention).
-            "DyeColorGroupInfoKey" => _dyeColorGroupInfo?.LookupName(key),
-            // StringInfoKey scalar: u32 Jenkins hash → reversed via the
-            // already-loaded stringinfo bridge. Internal name only —
-            // stringinfo doesn't ship localized titles.
-            "StringInfoKey" => LookupStringInfo(key),
-            // 13 niche bridges — internal name only (no PALOC chain).
-            // Same convention as Store / QuestGauge / Skill: secondary
-            // language intentionally echoes the English column.
-            "FactionNodeKey"          => _factionNodeInfo?.LookupStringKey(key),
-            "FactionKey"              => _factionInfo?.LookupStringKey(key),
-            "FactionRelationGroupKey" => _factionRelationGroupInfo?.LookupStringKey(key),
-            "HouseKey"                => _houseInfo?.LookupStringKey(key),
-            "RoyalSupplyKey"          => _royalSupplyInfo?.LookupStringKey(key),
-            "CraftToolKey"            => _craftToolInfo?.LookupStringKey(key),
-            "CraftToolGroupKey"       => _craftToolGroupInfo?.LookupStringKey(key),
-            "TriggerRegionKey"        => _triggerRegionInfo?.LookupStringKey(key),
-            "GamePlayVariableKey"     => _gamePlayVariableInfo?.LookupStringKey(key),
-            "GlobalGameEventInfoKey"  => _globalGameEventInfo?.LookupStringKey(key),
-            "GlobalGameEventGroupKey" => _globalGameEventGroupInfo?.LookupStringKey(key),
-            "GameAdviceInfoKey"       => _gameAdviceInfo?.LookupStringKey(key),
-            "GameAdviceGroupKey"      => _gameAdviceGroupInfo?.LookupStringKey(key),
-            "ReserveSlotKey"          => _reserveSlotInfo?.LookupStringKey(key),
-            "RegionKey"               => _regionInfo?.LookupStringKey(key),
-            "ItemGroupKey"            => _itemGroupInfo?.LookupStringKey(key),
-            _               => null,
-        };
-    }
-
-    /// <summary>
-    /// Apply the "display-name preferred, internal-name fallback" rule
-    /// generically. <paramref name="paloc"/> may be null (catalog for
-    /// the language wasn't loaded); in that case the display-name probe
-    /// is skipped and only the internal-name fallback runs.
-    /// </summary>
-    private static string? DisplayOrFallback<TBridge>(
-        TBridge? bridge,
-        NativePalocCatalog[]? palocParts,
-        Func<TBridge, NativePalocCatalog, string?> displayLookup,
-        Func<TBridge, string?> internalLookup)
-        where TBridge : class
-    {
-        if (bridge is null)
-        {
-            return null;
-        }
-        if (palocParts is not null)
-        {
-            foreach (var part in palocParts)
-            {
-                var display = displayLookup(bridge, part);
-                if (!string.IsNullOrEmpty(display))
-                {
-                    return display;
-                }
-            }
-        }
-        return internalLookup(bridge);
-    }
-
-    /// <summary>
-    /// Run <paramref name="lookup"/> against each PALOC part of
-    /// <paramref name="langCode"/> in load order and return the first
-    /// non-empty answer.
-    ///
-    /// <para>
-    /// The <c>*_lookup_display_name</c> C ABI bridges take a single PALOC
-    /// native handle, so a language the install splits across files (2.01
-    /// onwards) cannot be handed over as one object. Namespaces don't
-    /// overlap, so at most one part answers; pre-2.01 there is only one
-    /// part and this is the old single call.
-    /// </para>
-    /// </summary>
-    private string? FirstDisplayName(string langCode, Func<NativePalocCatalog, string?> lookup)
-    {
-        if (!_palocParts.TryGetValue(langCode, out var parts))
-        {
-            return null;
-        }
-        foreach (var part in parts)
-        {
-            var hit = lookup(part);
-            if (!string.IsNullOrEmpty(hit))
-            {
-                return hit;
-            }
-        }
-        return null;
-    }
-
-    /// <summary>
-    /// Shared lookup core: returns (english, secondary) for one
-    /// (typeByte, key) pair. The iteminfo fallback only kicks in for
-    /// the item-name byte — there's no equivalent table for characters
-    /// or factions.
-    /// </summary>
-    private (string? English, string? Secondary) ResolveAt(byte typeByte, uint key)
-    {
-        var english = LookupName(typeByte, key, DefaultLanguage);
-        if (string.IsNullOrEmpty(english) && typeByte == ItemNameTypeByte)
-        {
-            english = ItemInfoStringKey(key);
-        }
-        var secondary = _secondaryLanguage is null
-            ? null
-            : LookupName(typeByte, key, _secondaryLanguage);
-        return (english, secondary);
-    }
-
-    private static string FormatPair((string? English, string? Secondary) pair)
+    /// <summary>The two sides as one label: <c>"Gold / 黃金"</c>.</summary>
+    public static string FormatPair((string? English, string? Secondary) pair)
     {
         var hasEn = !string.IsNullOrEmpty(pair.English);
         var hasSec = !string.IsNullOrEmpty(pair.Secondary);
         if (!hasEn && !hasSec) return string.Empty;
         if (!hasSec) return pair.English!;
         if (!hasEn) return pair.Secondary!;
+        // Tables that carry only an internal name answer the same in every language.
+        if (string.Equals(pair.English, pair.Secondary, StringComparison.Ordinal)) return pair.English!;
         return $"{pair.English} / {pair.Secondary}";
     }
 
     public void Dispose()
     {
-        _itemInfo?.Dispose();
-        _itemInfo = null;
-        _stringInfo?.Dispose();
-        _stringInfo = null;
-        _dlcItemInfo.ForEach(c => c.Dispose());
-        _dlcItemInfo.Clear();
-        _dlcStringInfo.ForEach(c => c.Dispose());
-        _dlcStringInfo.Clear();
-        _dlcOnlyItems.Clear();
-        _dlcOnlyItemSource.Clear();
-        _dlcBridges.ForEach(b => b.Dispose());
-        _dlcBridges.Clear();
-        _dlcKeyResolvers.Clear();
-        _missionInfo?.Dispose();
-        _missionInfo = null;
-        _questInfo?.Dispose();
-        _questInfo = null;
-        _stageInfo?.Dispose();
-        _stageInfo = null;
-        _knowledgeInfo?.Dispose();
-        _knowledgeInfo = null;
-        _questGaugeInfo?.Dispose();
-        _questGaugeInfo = null;
-        _skillInfo?.Dispose();
-        _skillInfo = null;
-        _gimmickInfo?.Dispose();
-        _gimmickInfo = null;
-        _characterInfo?.Dispose();
-        _characterInfo = null;
-        _subLevelInfo?.Dispose();
-        _subLevelInfo = null;
-        _dyeColorGroupInfo?.Dispose();
-        _dyeColorGroupInfo = null;
-        _dyeTexturePalleteInfo?.Dispose();
-        _dyeTexturePalleteInfo = null;
-        _dyeSlotInfo?.Dispose();
-        _dyeSlotInfo = null;
-        _itemPartPrefab?.Dispose();
-        _itemPartPrefab = null;
-        lock (_itemDyeJoinLock)
-        {
-            _itemDyeJoin?.Dispose();
-            _itemDyeJoin = null;
-        }
-        _storeInfo?.Dispose();
-        _storeInfo = null;
-        // 13 niche bridges.
-        _factionNodeInfo?.Dispose(); _factionNodeInfo = null;
-        _factionInfo?.Dispose(); _factionInfo = null;
-        _factionMembers = null;
-        _factionRelationGroupInfo?.Dispose(); _factionRelationGroupInfo = null;
-        _houseInfo?.Dispose(); _houseInfo = null;
-        _royalSupplyInfo?.Dispose(); _royalSupplyInfo = null;
-        _craftToolInfo?.Dispose(); _craftToolInfo = null;
-        _craftToolGroupInfo?.Dispose(); _craftToolGroupInfo = null;
-        _triggerRegionInfo?.Dispose(); _triggerRegionInfo = null;
-        _gamePlayVariableInfo?.Dispose(); _gamePlayVariableInfo = null;
-        _globalGameEventInfo?.Dispose(); _globalGameEventInfo = null;
-        _globalGameEventGroupInfo?.Dispose(); _globalGameEventGroupInfo = null;
-        _gameAdviceInfo?.Dispose(); _gameAdviceInfo = null;
-        _gameAdviceGroupInfo?.Dispose(); _gameAdviceGroupInfo = null;
-        _reserveSlotInfo?.Dispose(); _reserveSlotInfo = null;
-        _regionInfo?.Dispose(); _regionInfo = null;
-        _itemGroupInfo?.Dispose(); _itemGroupInfo = null;
-        _palocParts.Clear();
-        foreach (var cat in _catalogs.Values)
-        {
-            cat.Dispose();
-        }
-        _catalogs.Clear();
+        ReleaseTables();
         // Release the decoded icon / portrait Bitmap caches (native Skia
         // memory). Safe to dispose eagerly here: Dispose runs at app exit
         // when the UI is already torn down, so no Image is still bound to

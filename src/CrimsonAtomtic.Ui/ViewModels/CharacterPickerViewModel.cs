@@ -151,15 +151,15 @@ public sealed partial class CharacterPickerViewModel : ObservableObject
         {
             if (TotalCharacters == 0)
             {
-                return "Character info not loaded.";
+                return UiText.Get("CharInfoNotLoaded", "Character info not loaded.");
             }
             if (string.IsNullOrEmpty(SearchText))
             {
-                return $"Showing first {Results.Count:N0} of {TotalCharacters:N0} characters — type to filter.";
+                return UiText.Format("ListShowingFirst", "Showing first {0:N0} of {1:N0} — type to filter.", Results.Count, TotalCharacters);
             }
             return Results.Count >= MaxResults
-                ? $"{Results.Count:N0}+ matches (capped) of {TotalCharacters:N0}."
-                : $"{Results.Count:N0} matches of {TotalCharacters:N0}.";
+                ? UiText.Format("ListMatchesCapped", "{0:N0}+ matches (capped) of {1:N0}.", Results.Count, TotalCharacters)
+                : UiText.Format("ListMatches", "{0:N0} matches of {1:N0}.", Results.Count, TotalCharacters);
         }
     }
 
@@ -195,8 +195,9 @@ public sealed partial class CharacterPickerViewModel : ObservableObject
 
 /// <summary>
 /// One row in the Character Picker DataGrid. <see cref="CharacterKey"/>
-/// is the u32 row key from <c>characterinfo.pabgb</c> (already in lo24
-/// form — no cat-byte). <see cref="InternalName"/> is the entry's
+/// is the row's own key in <c>characterinfo.pabgb</c>: a 24-bit key for
+/// most rows, the full 32-bit hash for the hashed ones, and that exact
+/// value is what a pick writes. <see cref="InternalName"/> is the entry's
 /// internal id (e.g. <c>"Yann_Friendly"</c>, <c>"FieldNPC_Bandit_Lvl3"</c>);
 /// <see cref="NameEnglish"/> falls back to <see cref="InternalName"/>
 /// when no PALOC entry exists at <c>lo32 = 0x30</c>, so the column

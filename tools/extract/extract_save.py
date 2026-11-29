@@ -25,11 +25,11 @@ import json
 import sys
 from pathlib import Path
 
-# Make tools/ importable when run as a plain script (without `pip install -e`).
+# Make tools/ importable when run as a plain script (tools/ is not installed).
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from common.cli import require_args  # noqa: E402
-from common.paths import list_save_users, save_root  # noqa: E402
+from common.cli import load_crimson_rs, require_args  # noqa: E402
+from common.paths import SAVE_ROOT_DISPLAY, list_save_users  # noqa: E402
 
 
 def autodiscover_save() -> Path | None:
@@ -58,7 +58,9 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "path to a save.save file. "
             "If omitted, the script picks the first slot0 under "
-            f"{save_root()}."
+            # argparse %-formats help text, so the literal % needs doubling.
+            + SAVE_ROOT_DISPLAY.replace("%", "%%")
+            + "."
         ),
     )
     p.add_argument(
@@ -80,17 +82,7 @@ def main() -> int:
     require_args(parser)
     args = parser.parse_args()
 
-    try:
-        import crimson_rs
-    except ImportError as e:
-        print(
-            "crimson_rs is not importable. "
-            "Run scripts\\setup_python_env.ps1 to install it from "
-            "vendor/crimson-rs.\n"
-            f"  underlying error: {e}",
-            file=sys.stderr,
-        )
-        return 1
+    crimson_rs = load_crimson_rs()
 
     save_path: Path | None = args.save
     if save_path is None:
@@ -98,7 +90,7 @@ def main() -> int:
         if save_path is None:
             print(
                 "No --save was given and no slot0/save.save could be found "
-                f"under {save_root()}.",
+                f"under {SAVE_ROOT_DISPLAY}.",
                 file=sys.stderr,
             )
             return 1

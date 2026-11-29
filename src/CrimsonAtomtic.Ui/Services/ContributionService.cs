@@ -59,7 +59,7 @@ public sealed class ContributionService(ISaveLoader loader, LocalizationProvider
     /// <summary><c>_inventoryKey</c> of the "Camp &amp; Contributions" container.</summary>
     private const uint ContributionContainerKey = 1;
 
-    private const string InventoryClass = "InventorySaveData";
+    private const string InventoryClass = SaveSchemaNames.InventorySaveData;
 
     /// <summary>Contribution item keys from iteminfo (base, then DLC-only).</summary>
     public IReadOnlyList<uint> CatalogKeys() =>
@@ -166,7 +166,7 @@ public sealed class ContributionService(ISaveLoader loader, LocalizationProvider
         }
         catch (CrimsonSaveException ex)
         {
-            return new ContributionApplyResult(updated, added, ex.Message);
+            return new ContributionApplyResult(updated, added, ErrorText.Of(ex));
         }
         return new ContributionApplyResult(updated, added, null);
     }
@@ -183,37 +183,18 @@ public sealed class ContributionService(ISaveLoader loader, LocalizationProvider
                 + "container, to copy. Earn any contribution in-game once, then retry.",
                 Name(itemKey));
         }
-        var (_, maxItemNo) = ScanMaxes(inv, null);
-        var (maxSlot, _) = ScanMaxes(inv, t.ContainerElement);
         var listPath = new[] { new PathStep((uint)t.ContainerListField, (uint)t.ContainerIndex) };
-        var clonePath = new[]
+        var items = t.ContainerElement.Fields.First(f => f.FieldIndex == t.ItemListField).Elements!;
+        try
         {
-            new PathStep((uint)t.ContainerListField, (uint)t.ContainerIndex),
-            new PathStep((uint)t.ItemListField, 0),
-        };
-        var ops = new List<ScalarBatchOp>
-        {
-            new(blockIndex, clonePath, t.Fields.ItemKeyIndex, BitConverter.GetBytes(itemKey)),
-            new(blockIndex, clonePath, t.Fields.StackIndex, BitConverter.GetBytes(amount)),
-            new(blockIndex, clonePath, t.Fields.SlotIndex, BitConverter.GetBytes((ushort)Math.Min(maxSlot + 1, ushort.MaxValue))),
-            new(blockIndex, clonePath, t.Fields.ItemNoIndex, BitConverter.GetBytes(maxItemNo + 1)),
-        };
-        if (t.Fields.TransferredIndex >= 0)
-        {
-            ops.Add(new ScalarBatchOp(blockIndex, clonePath, t.Fields.TransferredIndex,
-                BitConverter.GetBytes(TransferredItemKey(itemKey))));
+            new ItemClone(inv, blockIndex, listPath, t.ItemListField, items, t.ItemIndex, itemKey, amount).Write(loader);
         }
-        loader.ListCloneElement(blockIndex, listPath, t.ItemListField, t.ItemIndex, destinationIndex: 0);
-        loader.SetScalarFieldsBatch(ops);
+        catch (InvalidOperationException ex)
+        {
+            return ErrorText.Of(ex);
+        }
         return null;
     }
-
-    /// <summary>
-    /// The engine's cross-check handle:
-    /// <c>((itemKey &amp; 0xFFFF) &lt;&lt; 16) | 0x0101</c> (see
-    /// <c>MainWindowViewModel.AddItemToCurrentListAsync</c> for the derivation).
-    /// </summary>
-    internal static uint TransferredItemKey(uint itemKey) => ((itemKey & 0xFFFFu) << 16) | 0x0101u;
 
     private sealed record Template(
         int ContainerListField, int ContainerIndex, BlockDetails ContainerElement,
@@ -248,21 +229,6 @@ public sealed class ContributionService(ISaveLoader loader, LocalizationProvider
     private static BlockDetails ContainerAt(BlockDetails inv, PathStep step) =>
         inv.Fields.First(f => f.FieldIndex == (int)step.FieldIndex).Elements![(int)step.ElementIndex];
 
-    /// <summary>Max <c>_slotNo</c> within <paramref name="container"/> (or none) and max <c>_itemNo</c> across the whole block.</summary>
-    private static (ulong MaxSlot, ulong MaxItemNo) ScanMaxes(BlockDetails inv, BlockDetails? container)
-    {
-        ulong maxSlot = 0, maxItemNo = 0;
-        ForEachItem(inv, (_, path, item, fields) =>
-        {
-            maxItemNo = Math.Max(maxItemNo, fields.ItemNo ?? 0);
-            if (container is not null && ReferenceEquals(ContainerAt(inv, path[0]), container))
-            {
-                maxSlot = Math.Max(maxSlot, fields.Slot ?? 0);
-            }
-        });
-        return (maxSlot, maxItemNo);
-    }
-
     private readonly record struct ItemFields(
         uint? ItemKey, ulong? Stack, ulong? Slot, ulong? ItemNo,
         int ItemKeyIndex, int StackIndex, int SlotIndex, int ItemNoIndex, int TransferredIndex)
@@ -277,7 +243,7 @@ public sealed class ContributionService(ISaveLoader loader, LocalizationProvider
     private static void ForEachItem(
         BlockDetails inv, Action<uint?, PathStep[], BlockDetails, ItemFields> visit)
     {
-        var list = inv.Fields.FirstOrDefault(f => f.Name == "_inventorylist");
+        var list = inv.Fields.FirstOrDefault(f => f.Name == SaveSchemaNames.InventoryList);
         if (list?.Elements is not { } containers)
         {
             return;
@@ -289,8 +255,8 @@ public sealed class ContributionService(ISaveLoader loader, LocalizationProvider
             DecodedFieldRow? itemList = null;
             foreach (var f in container.Fields)
             {
-                if (f.Name == "_inventoryKey" && SaveFieldValues.TryU64(f) is { } k) containerKey = (uint)k;
-                else if (f.Name == "_itemList") itemList = f;
+                if (f.Name == SaveSchemaNames.InventoryKey && SaveFieldValues.TryU64(f) is { } k) containerKey = (uint)k;
+                else if (f.Name == SaveSchemaNames.ItemList) itemList = f;
             }
             if (itemList?.Elements is not { } items)
             {
@@ -299,7 +265,7 @@ public sealed class ContributionService(ISaveLoader loader, LocalizationProvider
             for (var ii = 0; ii < items.Count; ii++)
             {
                 var item = items[ii];
-                if (item.ClassName != "ItemSaveData")
+                if (item.ClassName != SaveSchemaNames.ItemSaveData)
                 {
                     continue;
                 }
@@ -318,11 +284,11 @@ public sealed class ContributionService(ISaveLoader loader, LocalizationProvider
         {
             switch (f.Name)
             {
-                case "_itemKey": iKey = f.FieldIndex; key = SaveFieldValues.TryU64(f) is { } k ? (uint)k : null; break;
-                case "_stackCount": iStack = f.FieldIndex; stack = SaveFieldValues.TryU64(f); break;
-                case "_slotNo": iSlot = f.FieldIndex; slot = SaveFieldValues.TryU64(f); break;
-                case "_itemNo": iNo = f.FieldIndex; itemNo = SaveFieldValues.TryU64(f); break;
-                case "_transferredItemKey": if (f.Present) iTransferred = f.FieldIndex; break;
+                case SaveSchemaNames.ItemKey: iKey = f.FieldIndex; key = SaveFieldValues.TryU64(f) is { } k ? (uint)k : null; break;
+                case SaveSchemaNames.StackCount: iStack = f.FieldIndex; stack = SaveFieldValues.TryU64(f); break;
+                case SaveSchemaNames.SlotNo: iSlot = f.FieldIndex; slot = SaveFieldValues.TryU64(f); break;
+                case SaveSchemaNames.ItemNo: iNo = f.FieldIndex; itemNo = SaveFieldValues.TryU64(f); break;
+                case SaveSchemaNames.TransferredItemKey: if (f.Present) iTransferred = f.FieldIndex; break;
             }
         }
         return new ItemFields(key, stack, slot, itemNo, iKey, iStack, iSlot, iNo, iTransferred);

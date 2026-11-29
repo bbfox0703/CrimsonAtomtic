@@ -15,8 +15,8 @@ public sealed class ScalarFieldEditingTests
     [InlineData("1.5 <f32>",       "1.5",      "f32")]
     [InlineData("-7 <i8>",         "-7",       "i8")]
     [InlineData("100 bytes <bytes>", "100 bytes", "bytes")]
-    // Composite-scalar tags landed in vendor/crimson-rs commit 94c7a96
-    // (typed F32x3 / F32x4 / U32x4 ScalarValue variants). The raw value
+    // Composite-scalar tags (the typed F32x3 / F32x4 / U32x4 ScalarValue
+    // variants). The raw value
     // is bracketed and comma-separated; the LastIndexOf-space split
     // still puts the trailing "<tag>" cleanly on the tag side.
     [InlineData("[1.5, 2, -3.25] <f32x3>",          "[1.5, 2, -3.25]",          "f32x3")]
@@ -219,74 +219,6 @@ public sealed class ScalarFieldEditingTests
         Assert.False(ScalarFieldEditing.IsTextEditable(absent));
     }
 
-    [Theory]
-    [InlineData("bool",   1, "bool")]
-    [InlineData("uint8",  1, "u8")]
-    [InlineData("byte",   1, "u8")]
-    [InlineData("uint16", 2, "u16")]
-    [InlineData("uint32", 4, "u32")]
-    [InlineData("uint64", 8, "u64")]
-    [InlineData("int8",   1, "i8")]
-    [InlineData("sbyte",  1, "i8")]
-    [InlineData("int16",  2, "i16")]
-    [InlineData("int32",  4, "i32")]
-    [InlineData("int64",  8, "i64")]
-    [InlineData("float",  4, "f32")]
-    [InlineData("single", 4, "f32")]
-    [InlineData("double", 8, "f64")]
-    [InlineData("u32",    4, "u32")]
-    [InlineData("f64",    8, "f64")]
-    public void TryInferTypeTagFromSchema_PrimitiveTypeNamesResolve(
-        string typeName, int metaSize, string expected)
-    {
-        Assert.True(ScalarFieldEditing.TryInferTypeTagFromSchema(typeName, metaSize, out var tag));
-        Assert.Equal(expected, tag);
-    }
-
-    [Theory]
-    [InlineData("ItemKey",      4)]
-    [InlineData("MissionKey",   4)]
-    [InlineData("QuestKey",     4)]
-    [InlineData("StageKey",     4)]
-    [InlineData("KnowledgeKey", 4)]
-    [InlineData("FactionKey",   4)]
-    [InlineData("CharacterKey", 4)]
-    public void TryInferTypeTagFromSchema_KeyTypedefsResolveToU32(string typeName, int metaSize)
-    {
-        // Every `*Key` typedef in the 1.06 schema is a u32 under the hood.
-        // The size gate keeps this from misclassifying a future patch that
-        // introduces a wider key shape.
-        Assert.True(ScalarFieldEditing.TryInferTypeTagFromSchema(typeName, metaSize, out var tag));
-        Assert.Equal("u32", tag);
-    }
-
-    [Theory]
-    [InlineData("MissionKey", 8)] // future-patch divergence; size-gated rejection
-    [InlineData("",          4)]
-    [InlineData("float3",    8)]  // size mismatch — float3 must be 12 bytes
-    [InlineData("float4",   12)]  // size mismatch — float4 must be 16 bytes
-    [InlineData("Quaternion", 8)] // size mismatch
-    [InlineData("uint4",     8)]  // size mismatch
-    public void TryInferTypeTagFromSchema_NonScalarOrUnknownReturnsFalse(string typeName, int metaSize)
-    {
-        Assert.False(ScalarFieldEditing.TryInferTypeTagFromSchema(typeName, metaSize, out var tag));
-        Assert.Equal(string.Empty, tag);
-    }
-
-    [Theory]
-    [InlineData("float3",         12, "f32x3")]
-    [InlineData("float4",         16, "f32x4")]
-    [InlineData("Quaternion",     16, "f32x4")]  // quaternion shares the 16B float4 shape
-    [InlineData("quaternion",     16, "f32x4")]
-    [InlineData("uint4",          16, "u32x4")]
-    [InlineData("SceneObjectUuid", 16, "u32x4")] // 128-bit ID stored as uint4
-    public void TryInferTypeTagFromSchema_CompositeTypeNamesResolve(
-        string typeName, int metaSize, string expected)
-    {
-        Assert.True(ScalarFieldEditing.TryInferTypeTagFromSchema(typeName, metaSize, out var tag));
-        Assert.Equal(expected, tag);
-    }
-
     private static DecodedFieldRow MakeRow(string kind, string value) => new(
         FieldIndex: 0,
         Name: "_characterKey",
@@ -302,4 +234,26 @@ public sealed class ScalarFieldEditingTests
         Note: string.Empty,
         Child: null,
         Elements: null);
+
+    [Theory]
+    [InlineData("f32", "NaN")]
+    [InlineData("f32", "Infinity")]
+    [InlineData("f32", "-Infinity")]
+    [InlineData("f32", "1e39")]
+    [InlineData("f64", "NaN")]
+    [InlineData("f64", "1e309")]
+    [InlineData("f32x3", "[1, NaN, 2]")]
+    [InlineData("f32x4", "[1, 2, 3, 1e39]")]
+    public void TryEncode_RefusesNonFiniteFloats(string tag, string raw)
+    {
+        Assert.False(ScalarFieldEditing.TryEncode(tag, raw, out _, out var error));
+        Assert.Contains("finite", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TryEncode_AcceptsTheLargestFiniteF32()
+    {
+        Assert.True(ScalarFieldEditing.TryEncode("f32", "3.4028235E+38", out var bytes, out _));
+        Assert.Equal(float.MaxValue, BitConverter.ToSingle(bytes));
+    }
 }

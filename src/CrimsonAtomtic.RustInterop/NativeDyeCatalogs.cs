@@ -1,5 +1,4 @@
 using System.Buffers;
-using System.Runtime.InteropServices;
 using System.Text;
 
 namespace CrimsonAtomtic.RustInterop;
@@ -47,7 +46,7 @@ public sealed class NativeDyeColorGroupInfoCatalog : IDisposable
                         $"crimson_dye_color_group_info_load_from_bytes(pabgb={pabgb.Length}, pabgh={pabgh.Length}) "
                         + $"failed: {NameBuffer.ErrorName(rc)}");
                 }
-                var handle = CrimsonDyeColorGroupInfoHandle.FromOwnedPointer(raw);
+                var handle = OwnedHandle.Own<CrimsonDyeColorGroupInfoHandle>(raw);
                 var rcCount = NativeMethods.DyeColorGroupInfoEntryCount(handle, out var count);
                 if (rcCount != NativeMethods.OK)
                 {
@@ -136,14 +135,8 @@ public sealed class NativeDyeColorGroupInfoCatalog : IDisposable
     }
 
     /// <summary>
-    /// Logical RGBA at the given palette position. The four bytes are
-    /// in <c>(R, G, B, A)</c> order — ready to write straight into the
-    /// save's <c>_dyeColorR/G/B/A</c> u8 scalars. Returns null when the
-    /// key or position is out of range.
-    /// </summary>
-    /// <summary>
     /// The knowledge that unlocks palette position <paramref name="positionIdx"/>
-    /// (2.06 inline <c>CheckKnowledge</c>, crimson-rs PR #125). On 2.06 every
+    /// (2.06 inline <c>CheckKnowledge</c>). On 2.06 every
     /// group uses six: positions 0–8 its own <c>Knowledge_Grey_DyeColor_n</c>,
     /// then 20 positions per <c>Knowledge_&lt;Theme&gt;_DyeColor_1..5</c>.
     /// Null for an unknown group, a position past the palette, an ungated
@@ -194,6 +187,12 @@ public sealed class NativeDyeColorGroupInfoCatalog : IDisposable
         }
     }
 
+    /// <summary>
+    /// Logical RGBA at the given palette position. The four bytes are
+    /// in <c>(R, G, B, A)</c> order — ready to write straight into the
+    /// save's <c>_dyeColorR/G/B/A</c> u8 scalars. Returns null when the
+    /// key or position is out of range.
+    /// </summary>
     public (byte R, byte G, byte B, byte A)? PaletteAt(uint colorGroupKey, int positionIdx)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -244,21 +243,9 @@ public sealed class NativeDyeColorGroupInfoCatalog : IDisposable
     }
 }
 
-internal sealed class CrimsonDyeColorGroupInfoHandle : SafeHandle
+internal sealed class CrimsonDyeColorGroupInfoHandle : OwnedHandle
 {
-    public CrimsonDyeColorGroupInfoHandle() : base(IntPtr.Zero, ownsHandle: true) { }
-    public static CrimsonDyeColorGroupInfoHandle FromOwnedPointer(IntPtr ptr)
-    {
-        var h = new CrimsonDyeColorGroupInfoHandle();
-        h.SetHandle(ptr);
-        return h;
-    }
-    public override bool IsInvalid => handle == IntPtr.Zero;
-    protected override bool ReleaseHandle()
-    {
-        NativeMethods.DyeColorGroupInfoFree(handle);
-        return true;
-    }
+    private protected override void Free(IntPtr ptr) => NativeMethods.DyeColorGroupInfoFree(ptr);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -306,7 +293,7 @@ public sealed class NativePartPrefabDyeTexturePalleteCatalog : IDisposable
                         $"crimson_part_prefab_dye_texture_pallete_load_from_bytes(pabgb={pabgb.Length}, "
                         + $"pabgh={pabgh.Length}) failed: {NameBuffer.ErrorName(rc)}");
                 }
-                var handle = CrimsonPartPrefabDyeTexturePalleteHandle.FromOwnedPointer(raw);
+                var handle = OwnedHandle.Own<CrimsonPartPrefabDyeTexturePalleteHandle>(raw);
                 var rcCount = NativeMethods.PartPrefabDyeTexturePalleteEntryCount(handle, out var count);
                 if (rcCount != NativeMethods.OK)
                 {
@@ -437,21 +424,9 @@ public sealed class NativePartPrefabDyeTexturePalleteCatalog : IDisposable
     }
 }
 
-internal sealed class CrimsonPartPrefabDyeTexturePalleteHandle : SafeHandle
+internal sealed class CrimsonPartPrefabDyeTexturePalleteHandle : OwnedHandle
 {
-    public CrimsonPartPrefabDyeTexturePalleteHandle() : base(IntPtr.Zero, ownsHandle: true) { }
-    public static CrimsonPartPrefabDyeTexturePalleteHandle FromOwnedPointer(IntPtr ptr)
-    {
-        var h = new CrimsonPartPrefabDyeTexturePalleteHandle();
-        h.SetHandle(ptr);
-        return h;
-    }
-    public override bool IsInvalid => handle == IntPtr.Zero;
-    protected override bool ReleaseHandle()
-    {
-        NativeMethods.PartPrefabDyeTexturePalleteFree(handle);
-        return true;
-    }
+    private protected override void Free(IntPtr ptr) => NativeMethods.PartPrefabDyeTexturePalleteFree(ptr);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -461,14 +436,14 @@ internal sealed class CrimsonPartPrefabDyeTexturePalleteHandle : SafeHandle
 /// <summary>
 /// <c>PartPrefabKey (u32)</c> → prefab internal name + per-slot detail
 /// (slot count, 3 default-material names, 3 mat indices, 3 mask
-/// bytes, next-prefab/tail-name). 1,105 rows in 1.07. Replaces
-/// CRIMSON-DESERT-SAVE-EDITOR's hand-maintained <c>dye_slot_counts.json</c>.
+/// bytes, next-prefab/tail-name), in place of CRIMSON-DESERT-SAVE-EDITOR's
+/// hand-maintained <c>dye_slot_counts.json</c>.
 ///
 /// <para>
-/// The Dye editor v1 doesn't consume this bridge yet — it walks
-/// existing <c>_itemDyeDataList</c> slots directly. Consumption
-/// requires the <c>_itemKey → _partPrefabKey</c> cross-reference,
-/// which is still open RE upstream.
+/// No editor surface uses it: the dye editors walk the existing
+/// <c>_itemDyeDataList</c> slots, and reaching a prefab from an item needs
+/// the <c>_itemKey → _partPrefabKey</c> cross-reference, which upstream has
+/// not decoded.
 /// </para>
 /// </summary>
 public sealed class NativePartPrefabDyeSlotInfoCatalog : IDisposable
@@ -515,7 +490,7 @@ public sealed class NativePartPrefabDyeSlotInfoCatalog : IDisposable
                         $"crimson_part_prefab_dye_slot_info_load_from_bytes(pabgb={pabgb.Length}, "
                         + $"pabgh={pabgh.Length}) failed: {NameBuffer.ErrorName(rc)}");
                 }
-                var handle = CrimsonPartPrefabDyeSlotInfoHandle.FromOwnedPointer(raw);
+                var handle = OwnedHandle.Own<CrimsonPartPrefabDyeSlotInfoHandle>(raw);
                 var rcCount = NativeMethods.PartPrefabDyeSlotInfoEntryCount(handle, out var count);
                 if (rcCount != NativeMethods.OK)
                 {
@@ -530,7 +505,10 @@ public sealed class NativePartPrefabDyeSlotInfoCatalog : IDisposable
     }
 
     /// <summary>
-    /// Dye-slot count for the prefab keyed by <paramref name="prefabKey"/>.
+    /// Slot count of the mesh row keyed by <paramref name="prefabKey"/>: one
+    /// per sub-mesh, <b>not</b> the number of dye slots (that is the bit
+    /// count of the row's dye-slot bits, and the two often differ; see
+    /// <see cref="NativeItemPartPrefabCatalog.ResolveDyeSlotCount"/>).
     /// Returns <c>null</c> when the prefab isn't in the table.
     /// </summary>
     public int? LookupSlotCount(uint prefabKey)
@@ -565,7 +543,7 @@ public sealed class NativePartPrefabDyeSlotInfoCatalog : IDisposable
     /// The dye slot numbers the prefab offers — the <c>_dyeSlotNo</c> values
     /// a save's dye elements use — ascending. Each slot's three material
     /// channels carry a dye slot number in <c>mat_indices</c>, and the
-    /// 12-byte mask flags which numbers are dyeable (crimson-rs PR #122);
+    /// 12-byte mask flags which numbers are dyeable;
     /// this is the union over the prefab's slots and extra layers. The
     /// numbers are sparse (e.g. 0, 1, 2, 4, 5, 6). Null when the prefab
     /// isn't in the table.
@@ -670,30 +648,6 @@ public sealed class NativePartPrefabDyeSlotInfoCatalog : IDisposable
         return buf;
     }
 
-    /// <summary>3 raw mask bytes for a slot.</summary>
-    public byte[]? LookupSlotMask(uint prefabKey, int slotIndex)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentOutOfRangeException.ThrowIfNegative(slotIndex);
-        var buf = new byte[3];
-        unsafe
-        {
-            fixed (byte* p = buf)
-            {
-                var rc = NativeMethods.PartPrefabDyeSlotInfoLookupSlotMask(
-                    _handle, prefabKey, (uint)slotIndex, p);
-                if (rc == NativeMethods.NOT_FOUND || rc == NativeMethods.OUT_OF_RANGE) return null;
-                if (rc != NativeMethods.OK)
-                {
-                    throw new CrimsonSaveException(rc,
-                        $"crimson_part_prefab_dye_slot_info_lookup_slot_mask({prefabKey},{slotIndex}) "
-                        + $"failed: {NameBuffer.ErrorName(rc)}");
-                }
-            }
-        }
-        return buf;
-    }
-
     // ── 1.13 extra (second) dye layer ───────────────────────────────────────
     //
     // 1.13's "expanded dyeable equipment" gave some slots a second
@@ -752,32 +706,6 @@ public sealed class NativePartPrefabDyeSlotInfoCatalog : IDisposable
         }
     }
 
-    /// <summary>3 raw mask bytes for an extra layer. Returns <c>null</c> on
-    /// NOT_FOUND / OUT_OF_RANGE.</summary>
-    public byte[]? LookupSlotExtraLayerMask(uint prefabKey, int slotIndex, int layerIndex)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentOutOfRangeException.ThrowIfNegative(slotIndex);
-        ArgumentOutOfRangeException.ThrowIfNegative(layerIndex);
-        var buf = new byte[3];
-        unsafe
-        {
-            fixed (byte* p = buf)
-            {
-                var rc = NativeMethods.PartPrefabDyeSlotInfoLookupSlotExtraLayerMask(
-                    _handle, prefabKey, (uint)slotIndex, (uint)layerIndex, p);
-                if (rc == NativeMethods.NOT_FOUND || rc == NativeMethods.OUT_OF_RANGE) return null;
-                if (rc != NativeMethods.OK)
-                {
-                    throw new CrimsonSaveException(rc,
-                        $"crimson_part_prefab_dye_slot_info_lookup_slot_extra_layer_mask("
-                        + $"{prefabKey},{slotIndex},{layerIndex}) failed: {NameBuffer.ErrorName(rc)}");
-                }
-            }
-        }
-        return buf;
-    }
-
     /// <summary>Trailing flag byte for an extra layer. Returns <c>null</c> on
     /// NOT_FOUND / OUT_OF_RANGE.</summary>
     public byte? LookupSlotExtraLayerFlag(uint prefabKey, int slotIndex, int layerIndex)
@@ -821,21 +749,9 @@ public sealed class NativePartPrefabDyeSlotInfoCatalog : IDisposable
     }
 }
 
-internal sealed class CrimsonPartPrefabDyeSlotInfoHandle : SafeHandle
+internal sealed class CrimsonPartPrefabDyeSlotInfoHandle : OwnedHandle
 {
-    public CrimsonPartPrefabDyeSlotInfoHandle() : base(IntPtr.Zero, ownsHandle: true) { }
-    public static CrimsonPartPrefabDyeSlotInfoHandle FromOwnedPointer(IntPtr ptr)
-    {
-        var h = new CrimsonPartPrefabDyeSlotInfoHandle();
-        h.SetHandle(ptr);
-        return h;
-    }
-    public override bool IsInvalid => handle == IntPtr.Zero;
-    protected override bool ReleaseHandle()
-    {
-        NativeMethods.PartPrefabDyeSlotInfoFree(handle);
-        return true;
-    }
+    private protected override void Free(IntPtr ptr) => NativeMethods.PartPrefabDyeSlotInfoFree(ptr);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -920,16 +836,11 @@ public sealed class NativeItemPartPrefabCatalog : IDisposable
                         + NameBuffer.ErrorName(rc));
                 }
                 return new NativeItemPartPrefabCatalog(
-                    CrimsonItemPartPrefabHandle.FromOwnedPointer(raw));
+                    OwnedHandle.Own<CrimsonItemPartPrefabHandle>(raw));
             }
         }
     }
 
-    /// <summary>
-    /// Number of items with at least one resolvable partprefab key.
-    /// Useful for diagnostics — divide by iteminfo's total item count
-    /// to get a coverage estimate.
-    /// </summary>
     /// <summary>
     /// Build the join through each item's <c>.prefab</c> files in
     /// <paramref name="prefabPamtPath"/> (<c>&lt;game&gt;/0009/0.pamt</c>): a
@@ -965,7 +876,7 @@ public sealed class NativeItemPartPrefabCatalog : IDisposable
                         + NameBuffer.ErrorName(rc));
                 }
                 return new NativeItemPartPrefabCatalog(
-                    CrimsonItemPartPrefabHandle.FromOwnedPointer(raw));
+                    OwnedHandle.Own<CrimsonItemPartPrefabHandle>(raw));
             }
         }
     }
@@ -1053,6 +964,11 @@ public sealed class NativeItemPartPrefabCatalog : IDisposable
         }
     }
 
+    /// <summary>
+    /// Number of items with at least one resolvable partprefab key.
+    /// Useful for diagnostics — divide by iteminfo's total item count
+    /// to get a coverage estimate.
+    /// </summary>
     public int ResolvedItemCount
     {
         get
@@ -1079,22 +995,19 @@ public sealed class NativeItemPartPrefabCatalog : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var rc = NativeMethods.ItemPartPrefabLookupCount(_handle, itemKey, out var count);
-        if (rc == NativeMethods.NOT_FOUND || count == 0) return null;
-        if (rc != NativeMethods.OK)
-        {
-            throw new CrimsonSaveException(rc,
-                $"crimson_item_part_prefab_lookup_count(item_key={itemKey}) failed: "
-                + NameBuffer.ErrorName(rc));
-        }
+        if (NameBuffer.NoneOrThrow(rc, "crimson_item_part_prefab_lookup_count") || count == 0) return null;
         rc = NativeMethods.ItemPartPrefabLookupKeyAt(_handle, itemKey, 0, out var key);
-        if (rc != NativeMethods.OK) return null;
-        return key;
+        return NameBuffer.NoneOrThrow(rc, "crimson_item_part_prefab_lookup_key_at") ? null : key;
     }
 
     /// <summary>
-    /// One-shot "how many dye slots does this item have?". Returns the
-    /// resolved count (or 0) plus the source enum that tells the caller
-    /// whether to trust the result.
+    /// One-shot "how many dye slots does this item have?": the number of
+    /// <c>_dyeSlotNo</c> values the item offers, i.e. the bits set across
+    /// the dye-slot bits of every mesh row the join gives it. The numbers
+    /// themselves need not be contiguous. Not a mesh row's slot count
+    /// (<see cref="NativePartPrefabDyeSlotInfoCatalog.LookupSlotCount"/>),
+    /// which counts sub-meshes. Returns the count (or 0) plus the source
+    /// enum that tells the caller whether to trust it.
     /// </summary>
     public (int SlotCount, DyeSlotCountSource Source) ResolveDyeSlotCount(
         uint itemKey, NativePartPrefabDyeSlotInfoCatalog slotInfo)
@@ -1110,6 +1023,10 @@ public sealed class NativeItemPartPrefabCatalog : IDisposable
                 $"crimson_item_part_prefab_resolve_dye_slot_count(item_key={itemKey}) failed: "
                 + NameBuffer.ErrorName(rc));
         }
+        if (!Enum.IsDefined((DyeSlotCountSource)source))
+        {
+            throw new InvalidDataException($"Unknown dye slot count source {source} from crimson-rs.");
+        }
         return ((int)slotCount, (DyeSlotCountSource)source);
     }
 
@@ -1121,19 +1038,7 @@ public sealed class NativeItemPartPrefabCatalog : IDisposable
     }
 }
 
-internal sealed class CrimsonItemPartPrefabHandle : SafeHandle
+internal sealed class CrimsonItemPartPrefabHandle : OwnedHandle
 {
-    public CrimsonItemPartPrefabHandle() : base(IntPtr.Zero, ownsHandle: true) { }
-    public static CrimsonItemPartPrefabHandle FromOwnedPointer(IntPtr ptr)
-    {
-        var h = new CrimsonItemPartPrefabHandle();
-        h.SetHandle(ptr);
-        return h;
-    }
-    public override bool IsInvalid => handle == IntPtr.Zero;
-    protected override bool ReleaseHandle()
-    {
-        NativeMethods.ItemPartPrefabFree(handle);
-        return true;
-    }
+    private protected override void Free(IntPtr ptr) => NativeMethods.ItemPartPrefabFree(ptr);
 }

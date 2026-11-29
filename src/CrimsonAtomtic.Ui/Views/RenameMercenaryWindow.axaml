@@ -3,7 +3,7 @@
         xmlns:vm="using:CrimsonAtomtic.Ui.ViewModels"
         x:Class="CrimsonAtomtic.Ui.Views.RenameMercenaryWindow"
         x:DataType="vm:RenameMercenaryViewModel"
-        Title="{DynamicResource MenuRenameMercenary}"
+        Title="{DynamicResource RenameMercenaryWindowTitle}"
         Width="1280" Height="600"
         MinWidth="960" MinHeight="360"
         FontSize="{Binding $parent[Window].FontSize, FallbackValue=14}">

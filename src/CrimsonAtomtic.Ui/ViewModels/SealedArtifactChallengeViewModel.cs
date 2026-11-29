@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CrimsonAtomtic.Ui.Services;
@@ -22,7 +21,7 @@ public sealed partial class SealedArtifactChallengeViewModel : ObservableObject
 {
     private readonly MainWindowViewModel _main;
     private List<SealedArtifactRow> _allRows = [];
-    private MainWindowViewModel.BulkSaPreview _preview;
+    private SealedAbyssService.BulkSaPreview _preview;
 
     /// <summary>Wired by the window code-behind to a yes/no confirm dialog.</summary>
     public Func<string, string, Task<bool>>? ConfirmRequested { get; set; }
@@ -229,7 +228,9 @@ public sealed partial class SealedArtifactChallengeViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanAct))]
     private async Task CompleteSelected()
     {
-        var picked = _allRows.Where(r => r.IsChecked).Select(r => r.Context).ToList();
+        // Only rows the user can see: a ticked row hidden by the filter is
+        // not part of what the confirm describes.
+        var picked = Rows.Where(r => r.IsChecked).Select(r => r.Context).ToList();
         if (picked.Count == 0)
         {
             StatusMessage = UiText.Get("SaNoneTicked", "No challenges are ticked.");
@@ -255,6 +256,17 @@ public sealed partial class SealedArtifactChallengeViewModel : ObservableObject
                 return;
             }
         }
+        // A context holds list counts and element indices from the scan;
+        // after any other write they may describe a different save. Checked
+        // once no other write can come between.
+        using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
+        if (_main.CurrentMutationVersion() != _scannedAt)
+        {
+            await RescanAsync().ConfigureAwait(true);
+            StatusMessage = UiText.Get("SaStale",
+                "The save changed since this list was built, so it has been rebuilt. Check the ticks and run again.");
+            return;
+        }
 
         IsBusy = true;
         StatusMessage = UiText.Format("SaApplying", "Applying Pattern B v1 to {0} challenge(s)…", picked.Count);
@@ -266,17 +278,14 @@ public sealed partial class SealedArtifactChallengeViewModel : ObservableObject
                 ? UiText.Format("SaDone", "Done: completed {0} of {1} challenge(s) via Pattern B v1.",
                     applied, picked.Count)
                 : UiText.Format("SaFailed",
-                    "Failed at 0x{0} after {1}/{2}: {3}. Save state is partial — reload without writing to revert.",
+                    "Failed at 0x{0}: {3}. The {1} of {2} challenge(s) before it are complete; nothing of it was written.",
                     errKey.ToString("X8", System.Globalization.CultureInfo.InvariantCulture),
-                    applied, picked.Count, err.Message);
+                    applied, picked.Count, ErrorText.Of(err));
 
             // Re-scan so completed (now state=5) challenges drop off the
-            // list and a re-run can't double-apply. Accurate even on
-            // partial failure.
-            if (applied > 0)
-            {
-                await RescanAsync().ConfigureAwait(true);
-            }
+            // list and a re-run can't double-apply; a failed run may have
+            // written part of a challenge, so it rescans too.
+            await RescanAsync().ConfigureAwait(true);
         }
         finally
         {
@@ -284,10 +293,14 @@ public sealed partial class SealedArtifactChallengeViewModel : ObservableObject
         }
     }
 
+    // The mutation version the rows were scanned at.
+    private ulong _scannedAt;
+
     private async Task RescanAsync()
     {
         var loc = _main.Localization;
         var include = IncludeNonSealedArtifact;
+        _scannedAt = _main.CurrentMutationVersion();
         var preview = await Task.Run(() => _main.ScanSealedArtifactCandidates(include)).ConfigureAwait(true);
         _preview = preview;
         var candidates = preview.Candidates ?? [];
@@ -311,14 +324,14 @@ public sealed partial class SealedArtifactChallengeViewModel : ObservableObject
 /// <summary>One eligible Sealed Abyss challenge + its per-row tick state.</summary>
 public sealed partial class SealedArtifactRow : ObservableObject
 {
-    internal SealedArtifactRow(MainWindowViewModel.CurrentChallengeContext context, string displayName)
+    internal SealedArtifactRow(SealedAbyssService.CurrentChallengeContext context, string displayName)
     {
         Context = context;
         DisplayName = displayName;
         _isChecked = true;
     }
 
-    internal MainWindowViewModel.CurrentChallengeContext Context { get; }
+    internal SealedAbyssService.CurrentChallengeContext Context { get; }
     public string DisplayName { get; }
 
     public uint CatalogKey => Context.CatalogKey;

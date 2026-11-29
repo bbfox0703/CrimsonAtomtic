@@ -24,12 +24,14 @@ public interface ISaveLoader
     BlockDetails LoadBlockDetails(string savePath, int blockIndex, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Read the loaded handle's monotonic mutation counter. The counter
-    /// starts at 0 on <see cref="Load"/> and bumps by exactly 1 on every
-    /// successful mutation through this interface (<c>SetScalarField</c>,
-    /// <c>ListRemoveElement</c>, batch variants, …). Pure reads
-    /// (<see cref="LoadBlockDetails"/>, <see cref="ListInventoryItems"/>,
-    /// …) DO NOT bump it.
+    /// Read the loaded handle's mutation counter. It starts at 0 on
+    /// <see cref="Load"/> and only moves forward: every mutation bumps it,
+    /// inside a deferred batch too (a failed or partial in-batch mutation
+    /// included), a commit bumps it once more, and an abort or a failed
+    /// commit moves it forward when the batch had changed anything. Two
+    /// equal readings therefore mean the tree did not change in between.
+    /// Pure reads (<see cref="LoadBlockDetails"/>,
+    /// <see cref="ListInventoryItems"/>, …) do not bump it.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -39,6 +41,16 @@ public interface ISaveLoader
     /// </para>
     /// </remarks>
     ulong GetMutationVersion();
+
+    /// <summary>
+    /// The mutation counter without the moves of batches that were rolled
+    /// back. Two equal readings taken outside a batch mean the save holds the
+    /// same edits, which makes this the one to ask whether there is anything
+    /// to save. A cache keyed by it would be wrong: the reads made inside a
+    /// rolled-back batch share their number with a later edit. Throws
+    /// <see cref="InvalidOperationException"/> when no save is loaded.
+    /// </summary>
+    ulong GetEditVersion();
 
     /// <summary>
     /// Open a deferred-redecode batch on the currently-loaded save.
@@ -68,7 +80,7 @@ public interface ISaveLoader
     /// <summary>
     /// Commit the deferred batch — runs one
     /// <c>encode + parse + decode_blocks</c> pass over the accumulated
-    /// tree and bumps the mutation version exactly once. Throws
+    /// tree and bumps the mutation version. Throws
     /// <see cref="CrimsonSaveException"/> with code
     /// <c>MUTATION_INVALID</c> when the accumulated tree fails to
     /// encode or re-parse (handle is auto-rolled-back to the
@@ -119,17 +131,19 @@ public interface ISaveLoader
     ///     <see cref="EndDeferredRedecode"/> — which itself may throw
     ///     <c>MUTATION_INVALID</c>.</item>
     /// </list>
-    /// For partial-success workflows that want to KEEP already-applied
-    /// work when a per-op failure mid-batch fires, swallow per-op
-    /// exceptions inside <paramref name="body"/> so it returns
-    /// normally — that path lets the commit land.
+    /// Inside a batch a failed mutation leaves the ops before it applied
+    /// (crimson-rs has no savepoint), so a body that hits a failure must
+    /// throw to have the whole batch rolled back. A body that catches the
+    /// failure and returns commits the partly-applied tree. When the
+    /// rollback itself fails, the thrown exception carries the original
+    /// one as its inner exception and says whether the batch is still open.
     /// </summary>
     void RunDeferred(Action body);
 
     /// <summary>
     /// Flat-list every item slot across every <c>InventorySaveData</c>
-    /// block in the currently-loaded save. One FFI call replaces the
-    /// 18-container × N-item nesting walk callers used to do manually
+    /// block in the currently-loaded save, in one FFI call instead of an
+    /// 18-container × N-item walk
     /// (<c>InventorySaveData → _inventorylist[N] → _itemList[M]</c>).
     /// </summary>
     /// <param name="version">
@@ -324,7 +338,8 @@ public interface ISaveLoader
 
     /// <summary>
     /// Apply many <see cref="ScalarBatchOp"/> mutations in one FFI round
-    /// trip, sharing a single post-batch re-decode. All-or-nothing: if
+    /// trip, sharing a single post-batch re-decode. Outside a deferred
+    /// batch it is all-or-nothing: if
     /// any op fails validation the save body is left exactly as it was
     /// before the call, and the thrown
     /// <see cref="CrimsonSaveException"/> carries
@@ -358,10 +373,23 @@ public interface ISaveLoader
     /// <remarks>
     /// Requires a prior <see cref="Load"/> call. Throws
     /// <see cref="InvalidOperationException"/> when no save is loaded.
+    /// The file is written to a temporary name and renamed over the
+    /// target, so a failed write leaves the old file in place. A save
+    /// whose HMAC did not verify on load (<c>SaveSummary.HmacOk</c>
+    /// false) is refused with <see cref="CrimsonErrorCode.HmacUnverified"/>
+    /// until <see cref="SetAllowHmacRewrap"/> allows it.
     /// </remarks>
     void WriteToFile(string destinationPath);
 
-    // ── Length-changing edits (PR B) ───────────────────────────────────────
+    /// <summary>
+    /// Allow (or forbid again) <see cref="WriteToFile"/> to re-sign a save
+    /// whose HMAC did not verify when it was loaded. Writing such a save
+    /// replaces a signature the game would have rejected with a valid one,
+    /// so the caller asks the user first. Reset by every <see cref="Load"/>.
+    /// </summary>
+    void SetAllowHmacRewrap(bool allow);
+
+    // ── Length-changing edits ──────────────────────────────────────────────
     //
     // The first three (Remove / Clone / SetScalarFieldPresent) cover the
     // user-facing UX gestures the editor needs today:
@@ -505,7 +533,7 @@ public interface ISaveLoader
     /// <summary>
     /// Apply many <see cref="ScalarPresentBatchOp"/> presence-flips in
     /// one FFI round trip, sharing a single post-batch re-emit + re-decode.
-    /// All-or-nothing: if any op fails validation the save body is left
+    /// Outside a deferred batch it is all-or-nothing: if any op fails validation the save body is left
     /// exactly as it was before the call, and the thrown
     /// <see cref="CrimsonSaveException"/> carries
     /// <see cref="CrimsonSaveException.FailedOpIndex"/> pinpointing the
@@ -535,7 +563,7 @@ public interface ISaveLoader
 
     /// <summary>
     /// Apply many <see cref="ListRemoveBatchOp"/> element drops in one
-    /// FFI round trip. All-or-nothing on validation failure (same
+    /// FFI round trip. Outside a deferred batch, all-or-nothing on validation failure (same
     /// <see cref="CrimsonSaveException.FailedOpIndex"/> protocol as the
     /// scalar batches).
     /// </summary>
@@ -719,7 +747,7 @@ public interface ISaveLoader
     /// Build a list element from a template under THIS save's schema and
     /// insert it at <paramref name="insertAt"/>
     /// (<c>crimson_save_list_insert_element_template</c>). Fields match by
-    /// name; ones the target class no longer has are dropped, new ones
+    /// name; ones missing from the target class are dropped, new ones
     /// stay absent (inline objects get an empty child of the class this
     /// save uses for them), and a changed kind or size throws
     /// <c>TEMPLATE_MISMATCH (-25)</c> instead of being reinterpreted.

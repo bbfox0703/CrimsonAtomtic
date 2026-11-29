@@ -35,7 +35,10 @@ public sealed record BlockSummary(
 /// Full per-field decode of one block, populated lazily by
 /// <c>NativeSaveLoader.LoadBlockDetails</c> when the user selects a row.
 /// Mirrors the JSON document returned by
-/// <c>crimson_save_get_block_json</c>.
+/// <c>crimson_save_get_block_json</c>. <see cref="Fields"/> lists every
+/// field of the class, present or not, in schema order, so
+/// <c>Fields[i].FieldIndex == i</c> and a path step's field index is also a
+/// list position (pinned by a live-save test).
 /// </summary>
 public sealed record BlockDetails(
     int ClassIndex,
@@ -62,6 +65,12 @@ public sealed record BlockDetails(
 ///   <item><c>Kind == "object_list"</c> → <c>Elements</c> set (possibly empty).</item>
 ///   <item>Other kinds → both null.</item>
 /// </list>
+/// <para>
+/// <c>ScalarTag</c> is the schema's scalar type (<c>"u32"</c>, <c>"f32x3"</c>,
+/// …) on every fixed-size scalar, absent ones included, and null on every
+/// other kind. An absent field's <c>Value</c> has no <c>&lt;tag&gt;</c>, so
+/// this is where its type comes from.
+/// </para>
 /// </remarks>
 public sealed record DecodedFieldRow(
     int FieldIndex,
@@ -77,7 +86,8 @@ public sealed record DecodedFieldRow(
     long End,
     string Note,
     BlockDetails? Child,
-    IReadOnlyList<BlockDetails>? Elements)
+    IReadOnlyList<BlockDetails>? Elements,
+    string? ScalarTag = null)
 {
     /// <summary>True when this field has nested data the UI can drill into.</summary>
     public bool HasNested => Child is not null || (Elements is { Count: > 0 });

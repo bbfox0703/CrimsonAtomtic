@@ -304,7 +304,7 @@
   <sys:String x:Key="SaConfirmBody" xml:space="preserve">以 Pattern B v1 將 {0} 個挑戰標記為完成？&#10;&#10;每個挑戰會寫入:FAR 追蹤器 _state ← 5、標記 _completedTime、加入可見性 tag;X_2 子任務項目從 FAR 複製 (若缺少)。目錄列與相鄰孿生:維持不動 — 領取獎勵時由引擎補上。&#10;&#10;成就仍需在遊戲內完成。寫入前已備份於 %LOCALAPPDATA%\CrimsonAtomtic\Backups\;檔案 → 從備份還原… 可回復。&#10;&#10;要繼續嗎？</sys:String>
   <sys:String x:Key="SaApplying">正在對 {0} 個挑戰套用 Pattern B v1…</sys:String>
   <sys:String x:Key="SaDone">完成:已透過 Pattern B v1 完成 {1} 個中的 {0} 個挑戰。</sys:String>
-  <sys:String x:Key="SaFailed">在 0x{0} 失敗 (已處理 {1}/{2}):{3}。存檔狀態為部分套用 — 不寫入直接重新載入即可回復。</sys:String>
+  <sys:String x:Key="SaFailed">在 0x{0} 失敗：{3}。它之前的 {1}/{2} 項已完成；這一項未寫入任何內容。</sys:String>
   <sys:String x:Key="FactionNodeWindowTitle">編輯勢力據點</sys:String>
   <sys:String x:Key="FactionNodeHeader">探索或設定勢力據點的狀態。勾選列、選擇目標狀態，再按「設定所選」；或用「全部探索」把所有未探索的據點設為啟用。只變更狀態（其餘欄位由目錄／世界端自動校正）。下次檔案 → 儲存時寫入。</sys:String>
   <sys:String x:Key="FactionNodeSearchHint">以地名、內部名稱、鍵值或狀態篩選…</sys:String>
@@ -390,7 +390,6 @@
   <!-- 新增道具狀態訊息。 -->
   <sys:String x:Key="AddItemStatusOpenBag">請先開啟背包 (展開進 _inventorylist[N]._itemList)。</sys:String>
   <sys:String x:Key="AddItemStatusWrongList">此清單存放的是 {0}，並非 ItemSaveData。不支援在此新增。</sys:String>
-  <sys:String x:Key="AddItemStatusMissingFields">來源元素缺少 _itemKey / _stackCount / _slotNo / _itemNo 其中之一 — 背包結構與複製貼補策略不相容。</sys:String>
   <sys:String x:Key="AddItemStatusProgress">正在新增道具 {0} (範本: {1})…</sys:String>
   <sys:String x:Key="AddItemStatusSuccess">已從「{1}」新增道具 {0} (數量 {2}、欄位 {3}、itemNo {4})。</sys:String>
   <sys:String x:Key="AddItemStatusFailed">新增失敗: {0}</sys:String>
@@ -633,6 +632,14 @@
   <!-- 結構性（會改變長度）的儲存警告 -->
   <sys:String x:Key="StructuralEditWarningTitle">結構性變更 — 可能無法載入</sys:String>
   <sys:String x:Key="StructuralEditWarningBody" xml:space="preserve">此存檔包含會改變長度的（結構性）變更，例如完成封印阿比斯神器挑戰或新增／移除清單項目。&#10;&#10;資料本身寫入正確，但《赤色沙漠》自家的存檔讀取器有一個臭蟲，可能讓某些高進度存檔在這類變更後載入時崩潰。就地變更（道具數量、狀態、開關旗標）則不受影響。&#10;&#10;原始檔案已保留備份。仍要儲存嗎？</sys:String>
+  <sys:String x:Key="HmacRewrapWarningTitle">存檔完整性檢查失敗</sys:String>
+  <sys:String x:Key="HmacRewrapWarningBody" xml:space="preserve">此存檔開啟時 HMAC 驗證失敗：檔案可能已損毀，或被其他工具修改過。&#10;&#10;儲存會重新簽章，遊戲將接受它目前的內容。原始檔案已保留備份。仍要儲存嗎？</sys:String>
+  <sys:String x:Key="DyeSlotPickerSlotLabel">槽位 {0}</sys:String>
+  <sys:String x:Key="DyeSlotAdded">已新增 {0}。請選擇顏色後再套用。</sys:String>
+  <sys:String x:Key="DyeSlotAddFailed">無法新增 {0}：{1}（代碼 {2}）</sys:String>
+  <sys:String x:Key="DyeSlotRemoved">已移除 {0}。</sys:String>
+  <sys:String x:Key="JournalDyeSlotAdded">為 {1} 新增染色 {0}</sys:String>
+  <sys:String x:Key="JournalDyeSlotRemoved">從 {1} 移除染色 {0}</sys:String>
 
   <!-- 封印神器「將挑戰標記為完成」確認對話框。Detail 為格式字串：
        {0}=挑戰鍵值、{1}=內部名稱、{2}=孿生鍵值、{3}=FAR 索引、{4}=FAR 鍵值、
@@ -644,7 +651,7 @@
   <sys:String x:Key="MarkChallengeFollowUpExists" xml:space="preserve">  • X_2 子任務項目已存在；略過插入。&#10;</sys:String>
   <sys:String x:Key="MarkChallengeFollowUpNew" xml:space="preserve">  • 已附加新的 MissionStateData 項目（從 FAR 追蹤器複製，並把 _key 與 _branchedTime 修補為 X_2 子任務的形狀）。&#10;</sys:String>
   <sys:String x:Key="MarkChallengeConfirmDetail" xml:space="preserve">以 Pattern B v1 流程將此挑戰標記為完成？&#10;&#10;  挑戰鍵值：{0}&#10;  內部名稱：{1}&#10;  相鄰可見性孿生鍵值：{2}&#10;  FAR 追蹤器：索引 {3}，鍵值 {4}&#10;  要{5}的 X_2 子任務：鍵值 {6}（{7}）&#10;&#10;本操作會寫入：&#10;  • FAR 追蹤器 _state ← 5，並標記 _completedTime。&#10;  • FAR 追蹤器 _usedTagList：{8} → {9} 筆（加入可見性 magic tag）。&#10;{10}  • 目錄列與相鄰孿生資料：維持不動。引擎會在領取獎勵時處理。&#10;&#10;</sys:String>
-  <sys:String x:Key="MarkChallengeConfirmWarnings" xml:space="preserve">[!! 請持有對應的神器] 請確認「這個」特定挑戰所對應的封印阿比斯神器目前就在你的背包中。此按鈕只在你至少持有一個封印的阿比斯神器（任何種類）時才會啟用，但下次重新載入時的遊戲內領獎流程，只有在對應此挑戰的神器確實在背包中時才會完成。光靠 Pattern B v1 並不足夠 — 撿取神器才是引擎的關卡判定訊號。&#10;&#10;[!! 已在 Shield II / Spear I / Hooves II / Slash III 驗證過] Pattern B v1 是從引擎自然完成的 Hooves II 挑戰逆向工程而來。此流程寫入領獎前的狀態，並讓引擎在下次載入時補完後續程序。先前直接寫入領獎後狀態的做法都會破壞遊戲內 UI。動作前請先確認你的存檔已備份（自動備份位於 %LOCALAPPDATA%\CrimsonAtomtic\Backups\ — 檔案 → 從備份還原… 可以回復）。&#10;&#10;[!! 會影響遊戲進度] 將 FAR 追蹤器強制設為 state=5 等於告訴引擎此挑戰已完成；依賴此挑戰完成的後續內容／NPC 對話都會被觸發。&#10;&#10;[!! 不會解鎖成就] Steam／平台成就只會在真正的遊戲內完成時觸發。透過修改檔案標記不會觸發成就，而且一旦挑戰進入此狀態，引擎也不會在你之後用正常流程完成時再次觸發。請勿對你打算之後用正常管道完成的挑戰使用此功能。&#10;&#10;要繼續嗎？</sys:String>
+  <sys:String x:Key="MarkChallengeConfirmWarnings" xml:space="preserve">[!! 請持有對應的神器] 請確認「這個」特定挑戰所對應的封印阿比斯神器目前就在你的背包中。編輯器不會檢查你的背包；下次重新載入時的遊戲內領獎流程，只有在對應此挑戰的神器確實在背包中時才會完成。光靠 Pattern B v1 並不足夠 — 撿取神器才是引擎的關卡判定訊號。&#10;&#10;[!! 已在 Shield II / Spear I / Hooves II / Slash III 驗證過] Pattern B v1 是從引擎自然完成的 Hooves II 挑戰逆向工程而來。此流程寫入領獎前的狀態，並讓引擎在下次載入時補完後續程序。先前直接寫入領獎後狀態的做法都會破壞遊戲內 UI。動作前請先確認你的存檔已備份（自動備份位於 %LOCALAPPDATA%\CrimsonAtomtic\Backups\ — 檔案 → 從備份還原… 可以回復）。&#10;&#10;[!! 會影響遊戲進度] 將 FAR 追蹤器強制設為 state=5 等於告訴引擎此挑戰已完成；依賴此挑戰完成的後續內容／NPC 對話都會被觸發。&#10;&#10;[!! 不會解鎖成就] Steam／平台成就只會在真正的遊戲內完成時觸發。透過修改檔案標記不會觸發成就，而且一旦挑戰進入此狀態，引擎也不會在你之後用正常流程完成時再次觸發。請勿對你打算之後用正常管道完成的挑戰使用此功能。&#10;&#10;要繼續嗎？</sys:String>
   <sys:String x:Key="MarkChallengeCancelled">已取消標記。</sys:String>
 
   <sys:String x:Key="ConfirmDialogYes">是</sys:String>
@@ -662,14 +669,14 @@
   <sys:String x:Key="ItemPickerAddToBagTip">把這個物品加入主視窗目前顯示的背包清單。請先打開一個背包 (鑽進 _inventorylist[N]._itemList)；否則點擊會在狀態列回報前置需求。</sys:String>
   <sys:String x:Key="MenuRestoreFromBackup">從備份還原…</sys:String>
   <sys:String x:Key="RestoreFromBackupTitle">從備份還原</sys:String>
-  <sys:String x:Key="RestoreFromBackupColumnHint">在某一列按下「還原」可以將該快照覆寫到目前的存檔。目前存檔狀態「不會」被備份 — 只有在編輯器中執行儲存時才會建立備份。</sys:String>
+  <sys:String x:Key="RestoreFromBackupColumnHint">在某一列按下「還原」可將該快照放回。插槽目前的檔案會先移到還原前快照，並以「(還原前)」列在這裡。</sys:String>
   <sys:String x:Key="RestoreColSlot">Slot (使用者 / 名稱)</sys:String>
   <sys:String x:Key="RestoreColTimestamp">備份時間</sys:String>
   <sys:String x:Key="RestoreColFiles">檔案</sys:String>
   <sys:String x:Key="RestoreColSize">大小</sys:String>
   <sys:String x:Key="RestoreColAction">動作</sys:String>
   <sys:String x:Key="RestoreButton">⤺ 還原</sys:String>
-  <sys:String x:Key="RestoreButtonTip">用此備份覆寫目前的存檔。目前的存檔狀態「不會」備份 — 若想保留，請先在編輯器中儲存。</sys:String>
+  <sys:String x:Key="RestoreButtonTip">把此備份放回它的插槽。插槽目前的檔案會保留為還原前快照。</sys:String>
   <sys:String x:Key="EditPanelNestedReadOnly">尚不支援編輯巢狀欄位。請按 Back 回到頂層 block。</sys:String>
   <sys:String x:Key="ElementsColIcon">圖示</sys:String>
   <sys:String x:Key="ElementsColIndex">#</sys:String>
@@ -724,7 +731,7 @@
   <sys:String x:Key="JournalMarkOne">已將挑戰 {0}（{1}）標記為完成（Pattern B v1）</sys:String>
   <sys:String x:Key="MarkDoneExisting">已將 {0}（{1}）以 Pattern B v1 標記為完成 — FAR 追蹤器 idx {2} 已翻轉（X_2 子任務已存在）。</sys:String>
   <sys:String x:Key="MarkDoneNew">已將 {0}（{1}）以 Pattern B v1 標記為完成 — FAR 追蹤器 idx {2} 已翻轉，X_2 子任務項目建立於 idx {3}。</sys:String>
-  <sys:String x:Key="MarkFailedGeneric">標記失敗：{0}。存檔狀態可能為部分套用 — 不寫入直接重新載入即可回復。</sys:String>
+  <sys:String x:Key="MarkFailedGeneric">標記失敗：{0}。沒有任何變更。</sys:String>
   <sys:String x:Key="BulkMarkProgress">正在套用 Pattern B v1：{0} / {1}…</sys:String>
   <sys:String x:Key="BulkMarkProgressKey">正在套用 Pattern B v1：{0} / {1} — 挑戰 0x{2}</sys:String>
   <sys:String x:Key="JournalBulkMark">已批次完成 {0} 個封印阿比斯神器挑戰（Pattern B v1）</sys:String>
@@ -764,12 +771,12 @@
   <sys:String x:Key="RemoveDone">已移除元素 [{0}]。</sys:String>
   <sys:String x:Key="RemoveFailed">移除失敗：{0}</sys:String>
 
-  <!-- 解鎖所有深淵之門 (地圖探索) + 知識注入 -->
+  <!-- 解鎖所有阿比斯之門 (地圖探索) + 知識注入 -->
   <sys:String x:Key="AbyssNoKnowledgeInfo">無事可做 — knowledgeinfo.pabgb 未載入（未設定遊戲安裝路徑）。</sys:String>
   <sys:String x:Key="AbyssNoEntries">無事可做 — 在 knowledgeinfo.pabgb 中找不到阿比斯之門知識項目。</sys:String>
   <sys:String x:Key="AbyssAllDiscovered">無事可做 — 全部 {0} 個阿比斯之門知識項目皆已探索。</sys:String>
   <sys:String x:Key="AbyssConfirmTitle">解鎖所有阿比斯之門（地圖探索）？</sys:String>
-  <sys:String x:Key="AbyssConfirmBody" xml:space="preserve">要將 {0} 個阿比斯之門知識鍵值注入 {1}._list 嗎？&#10;&#10;從 knowledgeinfo.pabgb 收集到 {2} 個相符鍵值（{3} 個名稱前綴）。&#10;{4} 個已存在於你的存檔 — 維持不動。&#10;將附加 {0} 個。&#10;&#10;這只是 **探索旗標** 那一層 — 之後深淵之門會顯示在地圖上。要真正解鎖可穿越的門，請用 工具 → 編輯深淵之門… 做個別狀態變更。&#10;&#10;不寫入直接重新載入即可回復。</sys:String>
+  <sys:String x:Key="AbyssConfirmBody" xml:space="preserve">要將 {0} 個阿比斯之門知識鍵值注入 {1}._list 嗎？&#10;&#10;從 knowledgeinfo.pabgb 收集到 {2} 個相符鍵值（{3} 個名稱前綴）。&#10;{4} 個已存在於你的存檔 — 維持不動。&#10;將附加 {0} 個。&#10;&#10;這只是 **探索旗標** 那一層 — 之後阿比斯之門會顯示在地圖上。要真正解鎖可穿越的門，請用 工具 → 編輯阿比斯之門… 做個別狀態變更。&#10;&#10;不寫入直接重新載入即可回復。</sys:String>
   <sys:String x:Key="KnowledgeInjecting">正在注入 {0} 個知識鍵值…</sys:String>
   <sys:String x:Key="JournalAbyssAdded">已批次新增 {0} 個阿比斯之門知識鍵值到 {1}._list（地圖探索）</sys:String>
   <sys:String x:Key="AbyssDone">完成：已新增 {0} 個阿比斯之門知識鍵值（{2}._list 中共 {1} 個）。</sys:String>
@@ -844,7 +851,7 @@
   <sys:String x:Key="MountMethodSigil">授予印記 → 在遊戲中使用</sys:String>
   <sys:String x:Key="MountMethodTransplant">移植元素 + 知識</sys:String>
 
-  <!-- 編輯深淵之門對話框 -->
+  <!-- 編輯阿比斯之門對話框 -->
   <sys:String x:Key="AbyssGateNoEntries">gimmickinfo.pabgb 中沒有阿比斯／超空間項目（未設定遊戲安裝？）。對話框為空。</sys:String>
   <sys:String x:Key="AbyssGateNoneMatched">已掃描 {1} 個 {2} 根節點下的 {0} 個巢狀 gimmick 元素 — 沒有阿比斯之門 gimmick 符合允許清單。</sys:String>
   <sys:String x:Key="AbyssGateLoaded">已從 {2} 個 {3} 根節點下的 {1} 個巢狀 gimmick 元素載入 {0} 個阿比斯之門列。切換 Lock 狀態以翻轉 _initStateNameHash;重新載入存檔即可回復。</sys:String>
@@ -855,15 +862,24 @@
   <!-- 備份／還原狀態 -->
   <sys:String x:Key="BackupOk">備份：{0} @ {1}（{2:N0} B）。</sys:String>
   <sys:String x:Key="BackupOkPruned">備份：{0} @ {1}（{2:N0} B，已清除 {3}）。</sys:String>
-  <sys:String x:Key="BackupFailed">⚠ 備份失敗（存檔仍已寫入）：{0}</sys:String>
   <sys:String x:Key="RestoreNoHook">還原需要確認對話框掛鉤 — UI bug，請回報。</sys:String>
   <sys:String x:Key="RestoreNoRoot">還原失敗：本機未偵測到 {0} 的存檔根目錄。寫入原始存檔的啟動器可能未安裝於此。</sys:String>
   <sys:String x:Key="RestoreConfirmTitle">從備份還原？</sys:String>
-  <sys:String x:Key="RestoreConfirmBody" xml:space="preserve">要從 {1} 拍攝的備份還原 {0} 嗎？&#10;&#10;平台：{2}&#10;檔案：{3}（{4:N0} bytes）&#10;目標：{5}&#10;&#10;這會覆寫該插槽目前的存檔。目前存檔狀態「不會」被備份 — 只有在編輯器中執行儲存時才會建立備份。</sys:String>
+  <sys:String x:Key="RestoreConfirmBody" xml:space="preserve">要從 {1} 拍攝的備份還原 {0} 嗎？&#10;&#10;平台：{2}&#10;檔案：{3}（{4:N0} bytes）&#10;目標：{5}&#10;&#10;插槽目前的檔案會先移到還原前快照，並列在此清單中。</sys:String>
   <sys:String x:Key="RestoreCancelled">已取消還原。</sys:String>
   <sys:String x:Key="RestoreFailed">還原失敗：{0}</sys:String>
   <sys:String x:Key="RestoreDone">已從 {1} 還原 {0}。</sys:String>
   <sys:String x:Key="RestoreReloadFailed">已還原，但重新載入失敗：{0}</sys:String>
+  <sys:String x:Key="ExternalChangeBody" xml:space="preserve">{0} 在開啟後被其他程式（遊戲或其他工具）寫入過。&#10;&#10;儲存會以此編輯器的內容取代那個版本。目前的檔案會保留備份。要覆寫嗎？</sys:String>
+  <sys:String x:Key="ExternalChangeTitle">存檔已在磁碟上被修改</sys:String>
+  <sys:String x:Key="SaveAsReloadFailed">已儲存到 {0}，但重新開啟失敗：{1}</sys:String>
+  <sys:String x:Key="SaveFailedStatus">儲存失敗：{0}</sys:String>
+  <sys:String x:Key="BackupFailedBody" xml:space="preserve">無法寫入即將被覆寫檔案的備份：&#10;{0}&#10;&#10;仍要在沒有備份的情況下儲存嗎？</sys:String>
+  <sys:String x:Key="BackupFailedTitle">備份失敗</sys:String>
+  <sys:String x:Key="BackupFailedStatus">⚠ 備份失敗：{0}</sys:String>
+  <sys:String x:Key="RestoreRowPreRestore">(還原前)</sys:String>
+  <sys:String x:Key="RestoreRowSlot">{0}：{1} / {2}</sys:String>
+  <sys:String x:Key="RestoreNoSource">還原失敗：此備份沒有記錄來源資料夾。請從備份資料夾手動複製檔案回去。</sys:String>
 
   <!-- 欄位明細導覽錯誤 -->
   <sys:String x:Key="DetailsErrorBlockNotFound">目前存檔中找不到區塊 #{0}。</sys:String>
@@ -911,7 +927,7 @@
   <sys:String x:Key="GemSetsHeader">最多 3 組自訂組合,每組最多 5 顆寶石。空的鍵值格在儲存時會略過。</sys:String>
   <sys:String x:Key="GemSetsInvalidKey">第 {0} 組：「{1}」不是有效的 ItemKey（十進位 u32）。已中止儲存。</sys:String>
   <sys:String x:Key="GemSetsSaveFailed">儲存失敗（無法寫入 settings.json）。自訂組合未保存。</sys:String>
-  <sys:String x:Key="GemSetsSaved">已儲存 {0} 個自訂組合定義。關閉並重新開啟鑲嵌槽編輯器即可在「套用組合」工具列使用。</sys:String>
+  <sys:String x:Key="GemSetsSaved">已儲存 {0} 個自訂組合定義，已加入「套用組合」清單。</sys:String>
 
   <!-- 重新命名傭兵對話框 -->
   <sys:String x:Key="JournalCatRenameMercenary">重新命名傭兵</sys:String>
@@ -996,4 +1012,163 @@
   <sys:String x:Key="SocketHeaderStatus">{1} 個道具共 {0} 個插槽（{2} 個已填入）。</sys:String>
   <sys:String x:Key="SocketGemSetsRefreshed">自訂寶石組合已重新整理 — 「套用組合」下拉選單有 {0} 組可用。</sys:String>
 
+  <!-- Write safety, stale-list and validation messages -->
+  <sys:String x:Key="AbsentZeroTitle">要寫入 present 的 0 嗎？</sys:String>
+  <sys:String x:Key="AbsentZeroBody" xml:space="preserve">{0} 目前是 absent。遊戲以「保持 absent」來表示這個欄位的預設值，這和 present 的 0 不同。&#10;&#10;仍要寫入 present 的 0 嗎？</sys:String>
+  <sys:String x:Key="MakeAbsentTitle">要把這個欄位改成 absent 嗎？</sys:String>
+  <sys:String x:Key="MakeAbsentBody" xml:space="preserve">這會從存檔移除 {0}，遊戲改讀預設值。有些欄位必須是 present，遊戲才能載入存檔（例如物品的鍵值）。&#10;&#10;要改成 absent 嗎？</sys:String>
+  <sys:String x:Key="AddItemNewMarkFailed">（物品已加入，但無法設定「新」標記：{0}）</sys:String>
+  <sys:String x:Key="ItemCloneMissingField">要複製的物品沒有 {0}，無法以它建立新物品。</sys:String>
+  <sys:String x:Key="ItemCloneNoSlot">這個容器已經沒有可用的格位編號。</sys:String>
+  <sys:String x:Key="AddItemNoKnowledgeList">存檔沒有知識清單，無法學習該物品的知識。</sys:String>
+  <sys:String x:Key="BulkMarkFailedWhole">批次標記在挑戰 {0} 停止：{3}。在它之前的 {2} 項中已完成 {1} 項；挑戰 {0} 沒有寫入任何內容。</sys:String>
+  <sys:String x:Key="BuybackSnapshotStale">這份清單建立後，存檔已在其他視窗被修改，某一列可能已指向別的項目。移除前請關閉並重新開啟「商人買回」。</sys:String>
+  <sys:String x:Key="BuybackSnapshotStaleRow">存檔已在別處修改 — 請重新開啟此視窗</sys:String>
+  <sys:String x:Key="ContribStale">清單建立後存檔已變更，已重新建立清單。請重新輸入數量。</sys:String>
+  <sys:String x:Key="DyeApplyCommitFailed">提交失敗：{0}（代碼 {1}）— 沒有套用任何變更。</sys:String>
+  <sys:String x:Key="DyeApplyRolledBack">{0} — 沒有套用任何變更。</sys:String>
+  <sys:String x:Key="DyeListRefreshedTitle">清單已更新</sys:String>
+  <sys:String x:Key="DyeListRefreshedBody">清單建立後存檔已變更，已重新建立清單。請重新選擇物品。</sys:String>
+  <sys:String x:Key="DyePickNeedsTheme">請先為此槽位選擇染劑主題，色盤來自主題。</sys:String>
+  <sys:String x:Key="DyeSlotFieldMissing">新的染色元素沒有 _dyeSlotNo 欄位，無法設定其槽位。</sys:String>
+  <sys:String x:Key="DyeSnapshotStale">此編輯器開啟後，存檔已在其他視窗被修改，各列可能已指向別的物品。編輯前請關閉並重新開啟。</sys:String>
+  <sys:String x:Key="DyeSnapshotStaleRow">存檔已在其他視窗變更，請重新開啟此編輯器。</sys:String>
+  <sys:String x:Key="FillStale">確認視窗開著時存檔已變更，因此沒有補滿任何項目。請再執行一次。</sys:String>
+  <sys:String x:Key="GemSetsHeaderPositions">最多 3 組自訂組合，每組最多 5 顆寶石；第 n 格放入第 n 個鑲孔。空白格表示該鑲孔保持不變。</sys:String>
+  <sys:String x:Key="GemSetsNotAGem">組合 {0}：{1} 不是寶石；鑲孔只能放寶石。已取消儲存。</sys:String>
+  <sys:String x:Key="JournalSocketOpened">開啟 {0} 的鑲孔 {1}</sys:String>
+  <sys:String x:Key="SocketOpenedDone">已開啟 {0} 的鑲孔 {1}。</sys:String>
+  <sys:String x:Key="LocalizationLoadFailures">{0} 個資料表載入失敗</sys:String>
+  <sys:String x:Key="MarkFailedWatermark">標記失敗：無法讀取某個任務區塊，因此無法把完成時間排在既有項目之後。</sys:String>
+  <sys:String x:Key="RefreshAfterEditFailed">變更已套用，但重新讀取區塊失敗：{0}</sys:String>
+  <sys:String x:Key="RenameMercClearUnsupported">不支援清除自訂名稱：遊戲以 absent 欄位表示「沒有自訂名稱」，此編輯器無法寫入這種狀態。</sys:String>
+  <sys:String x:Key="RenameMercTooLong">名稱的 UTF-8 長度為 {0} 位元組，最多只寫入 {1} 位元組。</sys:String>
+  <sys:String x:Key="RenameMercUnchanged">名稱沒有變更，未寫入任何內容。</sys:String>
+  <sys:String x:Key="SaStale">清單建立後存檔已變更，已重新建立清單。請確認勾選後再執行一次。</sys:String>
+  <sys:String x:Key="ValueNone">(無)</sys:String>
+  <sys:String x:Key="CountOf">{0:N0} / {1:N0}</sys:String>
+  <sys:String x:Key="ElementCount">{0:N0} 個元素</sys:String>
+  <sys:String x:Key="ElementCountFiltered">{1:N0} 個元素中的 {0:N0} 個</sys:String>
+  <sys:String x:Key="UnknownReason">(原因不明)</sys:String>
+  <sys:String x:Key="SocketEmpty">(空)</sys:String>
+  <sys:String x:Key="SocketCountAll">{0:N0} 個插槽</sys:String>
+  <sys:String x:Key="SocketCountShown">顯示 {1:N0} 個插槽中的 {0:N0} 個</sys:String>
+  <sys:String x:Key="SocketTargetName">{0} · {1}（{2} 個插槽）</sys:String>
+  <sys:String x:Key="SocketNamed">插槽 {0}：{1}</sys:String>
+  <sys:String x:Key="DyeApplied">已套用：{0}</sys:String>
+  <sys:String x:Key="SocketEditorWindowTitle">編輯物品插槽</sys:String>
+  <sys:String x:Key="RenameMercenaryWindowTitle">傭兵改名</sys:String>
+  <sys:String x:Key="CharacterRefsWindowTitle">瀏覽角色參照</sys:String>
+  <sys:String x:Key="SaveChangedMeanwhile">存檔在此期間已於其他視窗變更。未寫入任何內容，請再試一次。</sys:String>
+  <sys:String x:Key="RowMoved">存檔已變更，這筆資料已不在原位。未寫入任何內容，請重新開啟此視窗。</sys:String>
+  <sys:String x:Key="ScanSkippedBlocks">（有 {0} 個區塊無法讀取，已略過）</sys:String>
+  <sys:String x:Key="SocketApplySetRolledBack">套用組合：{0} — 未寫入任何內容：{1}（代碼 {2}）</sys:String>
+  <sys:String x:Key="SocketNotAGem">{0} 不是寶石。</sys:String>
+  <sys:String x:Key="UnhandledErrorTitle">發生錯誤</sys:String>
+  <sys:String x:Key="UnhandledErrorBody" xml:space="preserve">操作失敗：{0}&#10;&#10;編輯器仍在執行，你的變更仍在記憶體中。再試一次前，請先儲存或重新載入存檔。</sys:String>
+  <sys:String x:Key="WriteGateBusy">另一項編輯仍在執行，請等它完成後再試。</sys:String>
+  <sys:String x:Key="ErrIo">無法讀取或寫入檔案。</sys:String>
+  <sys:String x:Key="ErrWrite">無法寫入存檔；原本的檔案沒有變動。</sys:String>
+  <sys:String x:Key="ErrNotASave">這不是 Crimson Desert 的存檔，或檔案已損毀。</sys:String>
+  <sys:String x:Key="ErrVersion">編輯器不支援這個檔案的版本。</sys:String>
+  <sys:String x:Key="ErrDecode">無法解讀資料；可能已損毀，或來自更新的遊戲版本。</sys:String>
+  <sys:String x:Key="ErrMoved">存檔裡找不到這筆資料；請重新開啟視窗再試一次。</sys:String>
+  <sys:String x:Key="ErrField">這個欄位的型別不符合此編輯需求。</sys:String>
+  <sys:String x:Key="ErrList">無法安全地修改這個清單：編輯器無法完整解讀其中的項目。</sys:String>
+  <sys:String x:Key="ErrMutation">這項編輯會讓存檔無法讀取，因此已拒絕。</sys:String>
+  <sys:String x:Key="ErrBatch">另一項編輯仍在進行中。</sys:String>
+  <sys:String x:Key="ErrHmac">這個存檔在開啟時未通過完整性檢查。</sys:String>
+  <sys:String x:Key="ErrCore">存檔核心回報錯誤。</sys:String>
+
+  <!-- Faction node and Abyss gate state labels -->
+  <sys:String x:Key="FactionStateUndiscovered">未發現</sys:String>
+  <sys:String x:Key="FactionStateDiscovered">已發現</sys:String>
+  <sys:String x:Key="FactionStateActive">啟用</sys:String>
+  <sys:String x:Key="FactionStateConquered">已攻佔</sys:String>
+  <sys:String x:Key="FactionStateLost">已失去</sys:String>
+  <sys:String x:Key="AbyssGateStateLocked">鎖定（未觸發）</sys:String>
+  <sys:String x:Key="AbyssGateStateUnlocked">解鎖（已啟動）</sys:String>
+  <sys:String x:Key="AbyssGateStateIdle">閒置（場景）</sys:String>
+  <sys:String x:Key="AbyssGateStateUnknown">未知（0x{0:X8}）</sys:String>
+
+  <!-- Labels the view models build -->
+  <sys:String x:Key="SourceEquipped">已裝備</sys:String>
+  <sys:String x:Key="SourceQuickUseReserve">快捷使用備用</sys:String>
+  <sys:String x:Key="SourceInventory">背包</sys:String>
+  <sys:String x:Key="ValueUnknown">&lt;未知&gt;</sys:String>
+  <sys:String x:Key="ValueUnresolved">&lt;未解析&gt;</sys:String>
+  <sys:String x:Key="FillStackButton">補滿堆疊</sys:String>
+  <sys:String x:Key="FillStacksButton">全部補滿</sys:String>
+  <sys:String x:Key="KnowledgeLearned">已學會</sys:String>
+  <sys:String x:Key="KnowledgeNotLearned">未學會</sys:String>
+  <sys:String x:Key="KnowledgeCategoryAll">全部</sys:String>
+  <sys:String x:Key="WorldMapNoMap">（未選擇地圖）</sys:String>
+  <sys:String x:Key="HmacVerified">已驗證</sys:String>
+  <sys:String x:Key="HmacFailed">失敗</sys:String>
+  <sys:String x:Key="DialogOk">確定</sys:String>
+  <sys:String x:Key="FontSizeDefault14">14（預設）</sys:String>
+
+  <!-- File dialogs and field hints -->
+  <sys:String x:Key="PickerOpenSaveTitle">開啟《赤色沙漠》存檔</sys:String>
+  <sys:String x:Key="PickerSaveAsTitle">另存《赤色沙漠》存檔…</sys:String>
+  <sys:String x:Key="PickerInstallFolderTitle">選擇《赤色沙漠》安裝資料夾</sys:String>
+  <sys:String x:Key="PickerSaveFiles">存檔檔案</sys:String>
+  <sys:String x:Key="PickerImageFiles">圖片檔案</sys:String>
+  <sys:String x:Key="FieldAbsentHint">{0}（absent — 套用後變為 present；absent 不等於 0）</sys:String>
+
+  <!-- List counts, status lines and refusals built in code -->
+  <sys:String x:Key="ListShowingFirst">顯示 {1:N0} 筆中的前 {0:N0} 筆 — 輸入文字以篩選</sys:String>
+  <sys:String x:Key="ListMatchesCapped">{1:N0} 筆中有 {0:N0} 筆以上符合（已達上限）</sys:String>
+  <sys:String x:Key="ListMatches">{1:N0} 筆中有 {0:N0} 筆符合</sys:String>
+  <sys:String x:Key="CharInfoNotLoaded">尚未載入角色資料。</sys:String>
+  <sys:String x:Key="ItemInfoNotLoaded">尚未載入物品資料。</sys:String>
+  <sys:String x:Key="LocalizationNotLoaded">尚未載入在地化資料。</sys:String>
+  <sys:String x:Key="FindItemsNone">載入的存檔沒有任何背包物品。</sys:String>
+  <sys:String x:Key="FindItemsSnapshot">在其他視窗編輯後，請按「重新整理」更新清單。</sys:String>
+  <sys:String x:Key="CharRefsNone">找不到任何 CharacterKey 參照。</sys:String>
+  <sys:String x:Key="CharRefsTotal">共 {0:N0} 個參照。</sys:String>
+  <sys:String x:Key="CharRefsCapped">只顯示前 {0:N0} 個參照。</sys:String>
+  <sys:String x:Key="CustomSetName">自訂組合 {0}</sys:String>
+  <sys:String x:Key="CustomSetUnnamed">自訂組合（{0} 顆寶石）</sys:String>
+  <sys:String x:Key="SocketNoIteminfoRow">未載入遊戲資料：無法得知寶石耐久</sys:String>
+  <sys:String x:Key="SocketStaleRow">存檔已在別處變更：請重新開啟此視窗</sys:String>
+  <sys:String x:Key="SocketFilled">已鑲嵌</sys:String>
+  <sys:String x:Key="SocketFilledClosed">已鑲嵌（槽位原本關閉，下次編輯時開啟）</sys:String>
+  <sys:String x:Key="SocketOpen">開啟</sys:String>
+  <sys:String x:Key="SocketClosed">關閉（鑲嵌時開啟）</sys:String>
+  <sys:String x:Key="DyeLoading">正在載入可染色物品…</sys:String>
+  <sys:String x:Key="DyeNoGameData">未載入染色資料：請先設定遊戲安裝資料夾。</sys:String>
+  <sys:String x:Key="DyeNone">這個存檔沒有可染色的物品。</sys:String>
+  <sys:String x:Key="DyeCount">{0:N0} 件物品</sys:String>
+  <sys:String x:Key="DyeNoPending">沒有待套用的變更。</sys:String>
+  <sys:String x:Key="MaxStackHint">最大堆疊：{0:N0}</sys:String>
+  <sys:String x:Key="IconsInaccessible">圖示：無法存取快取資料夾</sys:String>
+  <sys:String x:Key="IconsEmpty">圖示：無（工具 → 從遊戲資料擷取圖示…）</sys:String>
+  <sys:String x:Key="IconsDecodeFailed">圖示：{0:N0} 個檔案，{1} 個無法解碼（{2}）</sys:String>
+  <sys:String x:Key="IconsCount">圖示：{0:N0} 個檔案</sys:String>
+  <sys:String x:Key="LocStatusNotLoaded">在地化：未載入</sys:String>
+  <sys:String x:Key="LocStatusEntries">{0:N0} 筆</sys:String>
+  <sys:String x:Key="LocStatusNoPaloc">缺少 PALOC</sys:String>
+  <sys:String x:Key="LocStatusItems">{0:N0} 件物品</sys:String>
+  <sys:String x:Key="LocStatus">在地化：{0}</sys:String>
+  <sys:String x:Key="GrantNoInventory">這個存檔沒有背包區塊。</sys:String>
+  <sys:String x:Key="GrantReadFailed">無法讀取背包：{0}</sys:String>
+  <sys:String x:Key="GrantNoContainers">背包沒有任何容器。</sys:String>
+  <sys:String x:Key="GrantNoContainer">這個存檔還沒有代碼 {0} 的容器。</sys:String>
+  <sys:String x:Key="GrantEmptyContainer">容器 {0} 是空的，沒有可複製的物品。請先在遊戲中放入任一物品再試。</sys:String>
+  <sys:String x:Key="GrantFailed">給予失敗：{0}</sys:String>
+  <sys:String x:Key="MountUseSigil">請進入遊戲，使用任務神器中的印記以完成解鎖。</sys:String>
+  <sys:String x:Key="MountUnsupported">不支援的解鎖方式：{0}。</sys:String>
+  <sys:String x:Key="DragonInsertFailed">無法加入飛龍：{0}</sys:String>
+  <sys:String x:Key="MapActiveChar">目前操作的角色：{0}</sys:String>
+  <sys:String x:Key="AbyssNoOwnerLevel">（無關卡名稱）</sys:String>
+  <sys:String x:Key="BackupWriteFailed">無法將備份寫入 {0}：{1}</sys:String>
+  <sys:String x:Key="ChallengeAlreadyComplete">已經完成</sys:String>
+  <sys:String x:Key="ChallengeClaimInGame">已完成：請在遊戲中領取獎勵</sys:String>
+  <sys:String x:Key="ChallengeMultiStep">多階段挑戰（{0}），此方式不支援</sys:String>
+  <sys:String x:Key="ChallengeNotPickedUp">尚未在遊戲中取得對應的神器</sys:String>
+  <sys:String x:Key="ChallengeUnexpectedData">存檔資料不符預期（{0}）</sys:String>
+  <sys:String x:Key="GemPickerPick">選用</sys:String>
+  <sys:String x:Key="GemPickerPickTip">將這顆寶石套用到選取的鑲嵌槽。</sys:String>
+  <sys:String x:Key="ItemPickerToBag">+ 背包</sys:String>
 </ResourceDictionary>

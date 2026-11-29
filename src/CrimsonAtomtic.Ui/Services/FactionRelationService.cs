@@ -84,15 +84,15 @@ public sealed record FactionRelationApplyResult(int Applied, string? Error, int 
 /// </remarks>
 public sealed class FactionRelationService(ISaveLoader loader)
 {
-    private const string FactionClass = "FactionSaveData";
-    private const string ElementList = "_factionElementSaveDataList";
-    private const string RelationList = "_factionRelationDataList";
-    private const string OwnerField = "_ownerFactionKey";
-    private const string LeaderField = "_leaderCharacterKey";
-    private const string GroupField = "_relationGroupKey";
-    private const string TargetField = "_targetFactionKey";
-    private const string TypeField = "_relationTypeRaw";
-    private const string DueDateField = "_dueDate";
+    private const string FactionClass = SaveSchemaNames.FactionSaveData;
+    private const string ElementList = SaveSchemaNames.FactionElementSaveDataList;
+    private const string RelationList = SaveSchemaNames.FactionRelationDataList;
+    private const string OwnerField = SaveSchemaNames.OwnerFactionKey;
+    private const string LeaderField = SaveSchemaNames.LeaderCharacterKey;
+    private const string GroupField = SaveSchemaNames.RelationGroupKey;
+    private const string TargetField = SaveSchemaNames.TargetFactionKey;
+    private const string TypeField = SaveSchemaNames.RelationTypeRaw;
+    private const string DueDateField = SaveSchemaNames.DueDate;
 
     /// <summary><c>CharacterKey</c> of Kliff, the player character.</summary>
     private const uint PlayerCharacterKey = 1;
@@ -137,8 +137,10 @@ public sealed class FactionRelationService(ISaveLoader loader)
         Load(savePath, blocks)?.PlayerFaction;
 
     /// <summary>
-    /// Write each change in both directions. Stops at the first error; the
-    /// count says how many changes fully landed before it.
+    /// Write each change in both directions, each change in its own batch so
+    /// a failure on the second side rolls the first back: a relation is never
+    /// left one-sided by the editor. Stops at the first error; the count says
+    /// how many changes landed before it.
     /// </summary>
     public FactionRelationApplyResult Apply(
         string savePath, IReadOnlyList<BlockSummary> blocks, IReadOnlyList<FactionRelationChange> changes,
@@ -158,20 +160,29 @@ public sealed class FactionRelationService(ISaveLoader loader)
                 {
                     continue;
                 }
-                if (ApplySide(savePath, blocks, player, c.FactionKey, c.Relation) is { } e1)
+                string? sideError = null;
+                try
                 {
-                    return new FactionRelationApplyResult(applied, e1);
+                    loader.RunDeferred(() =>
+                    {
+                        sideError = ApplySide(savePath, blocks, player, c.FactionKey, c.Relation)
+                                    ?? ApplySide(savePath, blocks, c.FactionKey, player, c.Relation);
+                        if (sideError is not null)
+                        {
+                            throw new OperationCanceledException(sideError);
+                        }
+                    });
                 }
-                if (ApplySide(savePath, blocks, c.FactionKey, player, c.Relation) is { } e2)
+                catch (OperationCanceledException)
                 {
-                    return new FactionRelationApplyResult(applied, e2);
+                    return new FactionRelationApplyResult(applied, sideError);
                 }
                 applied++;
             }
         }
         catch (CrimsonSaveException ex)
         {
-            return new FactionRelationApplyResult(applied, ex.Message);
+            return new FactionRelationApplyResult(applied, ErrorText.Of(ex));
         }
         var groups = 0;
         try
@@ -185,13 +196,20 @@ public sealed class FactionRelationService(ISaveLoader loader)
                         UiText.Format("RelErrNoFaction", "Faction {0} is not in this save's faction list.", g.FactionKey), groups);
                 }
                 var path = new[] { new PathStep((uint)ctx.ElementListField, (uint)ei) };
-                SetScalar(ctx.Block, path, ctx.Elements[ei], GroupField, BitConverter.GetBytes((ushort)g.RelationGroupKey));
+                var element = ctx.Elements[ei];
+                var groupIdx = element.Fields.Select((f, i) => (f, i)).FirstOrDefault(x => x.f.Name == GroupField, (null!, -1)).Item2;
+                // The field's own type tag decides the width; an absent field has
+                // none, so it takes the u16 every save seen stores.
+                var groupBytes = groupIdx >= 0 && element.Fields[groupIdx].Present
+                    ? SaveFieldValues.EncodeLike(element, groupIdx, g.RelationGroupKey)
+                    : BitConverter.GetBytes(checked((ushort)g.RelationGroupKey));
+                SetScalar(ctx.Block, path, element, GroupField, groupBytes);
                 groups++;
             }
         }
         catch (CrimsonSaveException ex)
         {
-            return new FactionRelationApplyResult(applied, ex.Message, groups);
+            return new FactionRelationApplyResult(applied, ErrorText.Of(ex), groups);
         }
         return new FactionRelationApplyResult(applied, null, groups);
     }

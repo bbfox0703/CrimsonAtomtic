@@ -134,11 +134,9 @@
         <MenuItem Header="{DynamicResource MenuRenameMercenary}"
                   Click="OnRenameMercenaryClick"
                   IsEnabled="{Binding HasSave}" />
-        <!-- Gated by MainWindowViewModel.IsDyeEditorAvailable (off 2.01 → 2026-11-27,
-             until the 12-byte dye mask was decoded). -->
         <MenuItem Header="{DynamicResource MenuEditItemDyes}"
                   Click="OnEditItemDyesClick"
-                  IsEnabled="{Binding IsDyeEditorAvailable}" />
+                  IsEnabled="{Binding HasSave}" />
         <MenuItem Header="{DynamicResource MenuKnownDyes}"
                   Click="OnKnownDyesClick"
                   IsEnabled="{Binding HasSave}" />
@@ -165,7 +163,7 @@
           <MenuItem Header="10" Click="OnSetFontSizeClick" Tag="10" />
           <MenuItem Header="12" Click="OnSetFontSizeClick" Tag="12" />
           <MenuItem Header="13" Click="OnSetFontSizeClick" Tag="13" />
-          <MenuItem Header="14 (default)" Click="OnSetFontSizeClick" Tag="14" />
+          <MenuItem Header="{DynamicResource FontSizeDefault14}" Click="OnSetFontSizeClick" Tag="14" />
           <MenuItem Header="16" Click="OnSetFontSizeClick" Tag="16" />
           <MenuItem Header="18" Click="OnSetFontSizeClick" Tag="18" />
           <MenuItem Header="20" Click="OnSetFontSizeClick" Tag="20" />
@@ -194,6 +192,7 @@
             ColumnSpacing="16">
         <TextBlock Grid.Column="0"
                    Text="{Binding LocalizationStatus}"
+                   ToolTip.Tip="{Binding LocalizationLoadFailures}"
                    Opacity="0.6"
                    FontSize="{Binding StatusBarFontSize}"
                    TextTrimming="CharacterEllipsis" />
@@ -690,7 +689,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <!-- "Remove" button — length-changing edit (PR B). Drops
+              <!-- "Remove" button — a length-changing edit. Drops
                    this element from the parent list via
                    ISaveLoader.ListRemoveElement, re-emits the body, and
                    refreshes the nav stack so the row disappears in

@@ -40,12 +40,10 @@ namespace CrimsonAtomtic.Ui.ViewModels;
 /// </para>
 ///
 /// <para>
-/// <b>History note:</b> the v1 of this dialog (shipped 2026-05-15)
-/// looked for top-level <c>FieldGimmickSaveData</c> blocks, of
-/// which real saves have zero — every gate sits nested under
-/// <c>FieldSaveData._fieldGimmickSaveDataList</c>. This v2 walks
-/// the correct shape and surfaces gates across both
-/// <c>FieldSaveData</c> roots (typically 2 per save) at once.
+/// Real saves have no top-level <c>FieldGimmickSaveData</c> blocks:
+/// every gate sits nested under
+/// <c>FieldSaveData._fieldGimmickSaveDataList</c>, and the scan covers
+/// every <c>FieldSaveData</c> root (typically 2 per save) at once.
 /// </para>
 /// </summary>
 public sealed partial class AbyssGatesViewModel : ObservableObject
@@ -55,19 +53,19 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
     public const uint IdleDecoration   = 0x150b14d0;
 
     /// <summary>Class name of the per-field container block.</summary>
-    private const string FieldSaveDataClass = "FieldSaveData";
+    private const string FieldSaveDataClass = SaveSchemaNames.FieldSaveData;
 
     /// <summary>
     /// Object-list field on <c>FieldSaveData</c> that holds every
     /// per-gimmick save record (gates + scenery + miscellaneous).
     /// </summary>
-    private const string FieldGimmickListFieldName = "_fieldGimmickSaveDataList";
+    private const string FieldGimmickListFieldName = SaveSchemaNames.FieldGimmickSaveDataList;
 
     /// <summary>Field names read off each nested gimmick element.</summary>
     private const string GimmickInfoKeyField     = "_gimmickInfoKey";
     private const string InitStateNameHashField  = "_initStateNameHash";
     private const string OwnerLevelNameField     = "_ownerLevelName";
-    private const string FieldGimmickSaveKeyField = "_fieldGimmickSaveDataKey";
+    private const string FieldGimmickSaveKeyField = SaveSchemaNames.FieldGimmickSaveDataKey;
 
     /// <summary>
     /// Gimmick-name substrings that mark a row as abyss-related.
@@ -85,6 +83,7 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
     private readonly LocalizationProvider _localization;
     private readonly ChangeJournal _journal;
     private readonly string _savePath;
+    private readonly SnapshotGuard _guard;
 
     /// <summary>
     /// Height above which a gimmick is in the sky. On 2.06 ground ruins sit
@@ -182,6 +181,7 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
         _localization = localization;
         _journal = journal;
         _savePath = savePath;
+        _guard = new SnapshotGuard(loader);
     }
 
     /// <summary>
@@ -348,14 +348,14 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
         foreach (var f in element.Fields)
         {
             if (string.Equals(f.Name, GimmickInfoKeyField, StringComparison.Ordinal)
-                && TryParseScalarUInt(f.Value, out var gk) && gk <= uint.MaxValue)
+                && SaveFieldValues.TryParseUInt(f.Value, out var gk) && gk <= uint.MaxValue)
             {
                 gimmickInfoKey = (uint)gk;
                 haveGimmickKey = true;
             }
             else if (string.Equals(f.Name, InitStateNameHashField, StringComparison.Ordinal)
                      && f.Present
-                     && TryParseScalarUInt(f.Value, out var sh) && sh <= uint.MaxValue)
+                     && SaveFieldValues.TryParseUInt(f.Value, out var sh) && sh <= uint.MaxValue)
             {
                 stateHash = (uint)sh;
                 haveStateHash = true;
@@ -367,7 +367,7 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
                 ownerLevelFieldIdx = f.FieldIndex;
             }
             else if (string.Equals(f.Name, FieldGimmickSaveKeyField, StringComparison.Ordinal)
-                     && TryParseScalarUInt(f.Value, out var fk) && fk <= uint.MaxValue)
+                     && SaveFieldValues.TryParseUInt(f.Value, out var fk) && fk <= uint.MaxValue)
             {
                 fieldGimmickSaveKey = (uint)fk;
             }
@@ -416,7 +416,7 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
             stateHashFieldIdx,
             gimmickInfoKey,
             gimmickName,
-            string.IsNullOrEmpty(ownerLevelName) ? "(no owner-level name)" : ownerLevelName,
+            string.IsNullOrEmpty(ownerLevelName) ? UiText.Get("AbyssNoOwnerLevel", "(no level name)") : ownerLevelName,
             fieldGimmickSaveKey,
             stateHash,
             RegionOfLevel(ownerLevelName),
@@ -458,6 +458,19 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
         {
             return;
         }
+        if (WriteGate.IsBusy)
+        {
+            row.LastError = StatusMessage = UiText.Get("WriteGateBusy",
+                "Another edit is still running; try again when it finishes.");
+            return;
+        }
+        var stale = _guard.IsStale;
+        if (stale && !IsStillAt(row))
+        {
+            row.LastError = StatusMessage = UiText.Get("RowMoved",
+                "The save changed and this entry is no longer where it was. Nothing was written; reopen this window.");
+            return;
+        }
         var bytes = BitConverter.GetBytes(targetHash);
         try
         {
@@ -465,10 +478,15 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
         }
         catch (CrimsonSaveException ex)
         {
-            row.LastError = $"{ex.Message} (code {ex.ErrorCode})";
+            row.LastError = ErrorText.Of(ex);
             StatusMessage = UiText.Format("AbyssGateToggleFailed", "Toggle failed on {0} / {1}: {2}",
-                row.OwnerLevelName, row.GimmickName, ex.Message);
+                row.OwnerLevelName, row.GimmickName, ErrorText.Of(ex));
             return;
+        }
+        // After someone else's write the other rows still have to be checked.
+        if (!stale)
+        {
+            _guard.Resync();
         }
         row.LastError = null;
         row.CurrentStateHash = targetHash;
@@ -478,6 +496,26 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
                 row.OwnerLevelName, row.GimmickName, AbyssGateRow.LabelForHash(targetHash)));
         StatusMessage = UiText.Format("AbyssGateToggleDone", "Set {0} / {1} → {2}.",
             row.OwnerLevelName, row.GimmickName, AbyssGateRow.LabelForHash(targetHash));
+    }
+
+    /// <summary>Whether <paramref name="row"/>'s path still names its gimmick.</summary>
+    private bool IsStillAt(AbyssGateRow row)
+    {
+        try
+        {
+            var step = row.Path[0];
+            var elements = _loader.LoadBlockDetails(_savePath, row.BlockIndex)
+                .Fields[(int)step.FieldIndex].Elements;
+            return elements is not null && step.ElementIndex < elements.Count
+                && SaveFieldValues.Field(elements[(int)step.ElementIndex], FieldGimmickSaveKeyField) is { } key
+                && SaveFieldValues.TryU64(key) == row.FieldGimmickSaveDataKey
+                && SaveFieldValues.Field(elements[(int)step.ElementIndex], GimmickInfoKeyField) is { } info
+                && SaveFieldValues.TryU64(info) == row.GimmickInfoKey;
+        }
+        catch (CrimsonSaveException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -516,20 +554,6 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
         return formatted;
     }
 
-    private static bool TryParseScalarUInt(string formatted, out ulong value)
-    {
-        value = 0;
-        if (!ScalarFieldEditing.TryParse(formatted, out var rawText, out var tag))
-        {
-            return false;
-        }
-        if (tag is not ("u8" or "u16" or "u32" or "u64"))
-        {
-            return false;
-        }
-        return ulong.TryParse(rawText, NumberStyles.Integer, CultureInfo.InvariantCulture,
-                              out value);
-    }
 }
 
 /// <summary>
@@ -626,6 +650,8 @@ public sealed partial class AbyssGateRow : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanLock))]
     [NotifyPropertyChangedFor(nameof(CanUnlock))]
     [NotifyPropertyChangedFor(nameof(StateHashText))]
+    [NotifyCanExecuteChangedFor(nameof(LockCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UnlockCommand))]
     private uint _currentStateHash;
 
     [ObservableProperty]
@@ -650,10 +676,10 @@ public sealed partial class AbyssGateRow : ObservableObject
 
     public static string LabelForHash(uint hash) => hash switch
     {
-        AbyssGatesViewModel.DefaultUntouched => "Locked (untouched)",
-        AbyssGatesViewModel.ActivatedCrossed => "Unlocked (activated)",
-        AbyssGatesViewModel.IdleDecoration   => "Idle (scenery)",
-        _                                    => $"Unknown (0x{hash:X8})",
+        AbyssGatesViewModel.DefaultUntouched => UiText.Get("AbyssGateStateLocked", "Locked (untouched)"),
+        AbyssGatesViewModel.ActivatedCrossed => UiText.Get("AbyssGateStateUnlocked", "Unlocked (activated)"),
+        AbyssGatesViewModel.IdleDecoration   => UiText.Get("AbyssGateStateIdle", "Idle (scenery)"),
+        _                                    => UiText.Format("AbyssGateStateUnknown", "Unknown (0x{0:X8})", hash),
     };
 
     [RelayCommand(CanExecute = nameof(CanUnlock))]

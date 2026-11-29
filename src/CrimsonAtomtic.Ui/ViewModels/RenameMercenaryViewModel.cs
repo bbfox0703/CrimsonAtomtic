@@ -28,12 +28,8 @@ namespace CrimsonAtomtic.Ui.ViewModels;
 /// <see cref="LocalizationProvider.ResolveByFieldTypeName"/> — same
 /// source as the main window's <c>mercenaryDataList</c> Name column.
 /// That makes rows recognisable as e.g. "Damiane / 德米安" instead of
-/// raw numbers. The user's <i>custom</i> rename (stored as
-/// <c>InlineBytes</c> in <c>_mercenaryName</c>) is still not shown —
-/// the FFI exposes an
-/// <see cref="ISaveLoader.SetInlineBytesField">inline_bytes setter</see>
-/// but no symmetric getter. A read-side FFI is the natural next
-/// iteration.
+/// raw numbers. The custom name (<c>InlineBytes</c> in
+/// <c>_mercenaryName</c>) is read back into the textbox.
 /// </para>
 /// </remarks>
 public sealed partial class RenameMercenaryViewModel : ObservableObject
@@ -42,21 +38,21 @@ public sealed partial class RenameMercenaryViewModel : ObservableObject
     /// Class name of the top-level block holding the mercenary list.
     /// One per save.
     /// </summary>
-    private const string MercenaryClanClass = "MercenaryClanSaveData";
+    private const string MercenaryClanClass = SaveSchemaNames.MercenaryClanSaveData;
 
     /// <summary>Name of the list field inside <see cref="MercenaryClanClass"/>.</summary>
-    private const string MercenaryListField = "_mercenaryDataList";
+    private const string MercenaryListField = SaveSchemaNames.MercenaryDataList;
 
     /// <summary>
     /// Element class name we expect under the list. Used as a sanity
     /// guard when the schema drifts between game patches.
     /// </summary>
-    private const string MercenaryElementClass = "MercenarySaveData";
+    private const string MercenaryElementClass = SaveSchemaNames.MercenarySaveData;
 
     /// <summary>Per-element fields we read / write.</summary>
-    private const string MercenaryNumberField = "_mercenaryNo";
-    private const string MercenaryCharacterKeyField = "_characterKey";
-    private const string MercenaryNameField = "_mercenaryName";
+    private const string MercenaryNumberField = SaveSchemaNames.MercenaryNo;
+    private const string MercenaryCharacterKeyField = SaveSchemaNames.CharacterKey;
+    private const string MercenaryNameField = SaveSchemaNames.MercenaryName;
 
     private readonly ISaveLoader _loader;
     private readonly LocalizationProvider _localization;
@@ -68,6 +64,7 @@ public sealed partial class RenameMercenaryViewModel : ObservableObject
     /// </summary>
     internal PortraitProvider Portraits => _localization.Portraits;
     private readonly string _savePath;
+    private readonly SnapshotGuard _guard;
     private readonly int _topBlockIdx;
     private readonly int _listFieldIdx;
     private readonly int _nameFieldIdx;
@@ -90,6 +87,7 @@ public sealed partial class RenameMercenaryViewModel : ObservableObject
         _localization = localization;
         _journal = journal;
         _savePath = savePath;
+        _guard = new SnapshotGuard(loader);
         _topBlockIdx = topBlockIdx;
         _listFieldIdx = listFieldIdx;
         _nameFieldIdx = nameFieldIdx;
@@ -191,6 +189,7 @@ public sealed partial class RenameMercenaryViewModel : ObservableObject
                 {
                     row.NewName = System.Text.Encoding.UTF8.GetString(nameBytes);
                 }
+                row.OriginalName = row.NewName ?? string.Empty;
             }
             catch (CrimsonSaveException)
             {
@@ -218,12 +217,12 @@ public sealed partial class RenameMercenaryViewModel : ObservableObject
         foreach (var f in element.Fields)
         {
             if (string.Equals(f.Name, MercenaryNumberField, StringComparison.Ordinal)
-                && TryParseScalarUInt(f.Value, out var mn))
+                && SaveFieldValues.TryParseUInt(f.Value, out var mn))
             {
                 mercNo = mn;
             }
             else if (string.Equals(f.Name, MercenaryCharacterKeyField, StringComparison.Ordinal)
-                     && TryParseScalarUInt(f.Value, out var ck)
+                     && SaveFieldValues.TryParseUInt(f.Value, out var ck)
                      && ck <= uint.MaxValue)
             {
                 characterKey = (uint)ck;
@@ -304,21 +303,60 @@ public sealed partial class RenameMercenaryViewModel : ObservableObject
     /// write via <see cref="ISaveLoader.SetInlineBytesField"/>. Sets
     /// <see cref="MercenaryRow.AppliedName"/> on success.
     /// </summary>
-    internal void ApplyRename(MercenaryRow row)
+    internal async Task ApplyRenameAsync(MercenaryRow row)
     {
         var newName = row.NewName ?? string.Empty;
+        if (newName == (row.AppliedName ?? row.OriginalName))
+        {
+            StatusMessage = UiText.Get("RenameMercUnchanged", "The name is unchanged; nothing written.");
+            return;
+        }
+        // The game leaves _mercenaryName absent when there is no custom name;
+        // an empty write would make a present empty name, a shape it never
+        // writes, so clearing is refused rather than guessed.
+        if (newName.Length == 0)
+        {
+            row.LastError = StatusMessage = UiText.Get("RenameMercClearUnsupported",
+                "Clearing a custom name is not supported: the game stores \"no custom name\" as an absent "
+                + "field, which this editor cannot write.");
+            return;
+        }
         var bytes = Encoding.UTF8.GetBytes(newName);
+        if (bytes.Length > MaxNameBytes)
+        {
+            row.LastError = StatusMessage = UiText.Format("RenameMercTooLong",
+                "The name is {0} bytes in UTF-8; at most {1} are written.", bytes.Length, MaxNameBytes);
+            return;
+        }
+        if (WriteGate.IsBusy)
+        {
+            row.LastError = StatusMessage = UiText.Get("WriteGateBusy",
+                "Another edit is still running; try again when it finishes.");
+            return;
+        }
+        var stale = _guard.IsStale;
+        if (stale && !IsStillAt(row))
+        {
+            row.LastError = StatusMessage = UiText.Get("RowMoved",
+                "The save changed and this entry is no longer where it was. Nothing was written; reopen this window.");
+            return;
+        }
         var path = new[] { new PathStep((uint)_listFieldIdx, (uint)row.Index) };
         try
         {
-            _loader.SetInlineBytesField(_topBlockIdx, path, _nameFieldIdx, bytes);
+            await WriteGate.RunAsync(() => _loader.SetInlineBytesField(_topBlockIdx, path, _nameFieldIdx, bytes));
         }
         catch (CrimsonSaveException ex)
         {
             StatusMessage = UiText.Format("RenameMercFailed", "Rename failed for index {0}: {1}",
-                row.Index, ex.Message);
-            row.LastError = ex.Message;
+                row.Index, ErrorText.Of(ex));
+            row.LastError = ErrorText.Of(ex);
             return;
+        }
+        // After someone else's write the other rows still have to be checked.
+        if (!stale)
+        {
+            _guard.Resync();
         }
         row.AppliedName = newName;
         row.LastError = null;
@@ -337,6 +375,26 @@ public sealed partial class RenameMercenaryViewModel : ObservableObject
                 : UiText.Format("JournalRenameSet", "Renamed {0} → \"{1}\"", identity, newName));
     }
 
+    /// <summary>Whether <paramref name="row"/>'s index still names its mercenary.</summary>
+    private bool IsStillAt(MercenaryRow row)
+    {
+        try
+        {
+            var elements = _loader.LoadBlockDetails(_savePath, _topBlockIdx).Fields[_listFieldIdx].Elements;
+            return elements is not null && row.Index < elements.Count
+                && SaveFieldValues.Field(elements[row.Index], MercenaryNumberField) is { } number
+                && SaveFieldValues.TryU64(number) == row.MercNo;
+        }
+        catch (CrimsonSaveException)
+        {
+            return false;
+        }
+    }
+
+    // The longest name accepted. The game's own limit is unknown; this keeps
+    // a pasted paragraph out of the save while allowing any real name.
+    private const int MaxNameBytes = 64;
+
     /// <summary>
     /// Becomes true after the first successful Apply. The hosting
     /// MainWindowViewModel reads this on dialog close to flip its own
@@ -344,27 +402,6 @@ public sealed partial class RenameMercenaryViewModel : ObservableObject
     /// </summary>
     public bool IsDirty { get; private set; }
 
-    /// <summary>
-    /// Pre-formatted scalar value (<c>"123 &lt;u32&gt;"</c>) →
-    /// <see cref="ulong"/>. Returns false on signed / float / bytes
-    /// values so the caller can skip the field instead of writing a
-    /// wrong number.
-    /// </summary>
-    private static bool TryParseScalarUInt(string formatted, out ulong value)
-    {
-        value = 0;
-        if (!ScalarFieldEditing.TryParse(formatted, out var rawText, out var tag))
-        {
-            return false;
-        }
-        if (tag is not ("u8" or "u16" or "u32" or "u64"))
-        {
-            return false;
-        }
-        return ulong.TryParse(rawText, System.Globalization.NumberStyles.Integer,
-                              System.Globalization.CultureInfo.InvariantCulture,
-                              out value);
-    }
 }
 
 /// <summary>
@@ -397,6 +434,9 @@ public enum MercenaryCategory
 /// </summary>
 public sealed partial class MercenaryRow : ObservableObject
 {
+    /// <summary>The custom name the save held when the dialog opened ("" for none).</summary>
+    public string OriginalName { get; set; } = string.Empty;
+
     private readonly RenameMercenaryViewModel _parent;
 
     public MercenaryRow(
@@ -518,15 +558,9 @@ public sealed partial class MercenaryRow : ObservableObject
     [ObservableProperty]
     private string? _lastError;
 
-    // Apply is always enabled. Empty NewName clears the custom rename
-    // (see ApplyRename's "(empty)" / "Cleared custom name on …" branch),
-    // which is a legitimate user action. The earlier CanApply gate
-    // depended on a manually-implemented bool that wasn't wired to
-    // ApplyCommand.NotifyCanExecuteChanged — the button effectively
-    // stuck disabled until you tabbed out of the textbox, which
-    // surfaced as "Apply 沒反應" against an obviously-typed value.
-    // Dropping the gate fixes the bug AND enables the clear-name flow
-    // without an extra "Clear" button.
+    // Always enabled: the textbox commits on focus loss, so a CanExecute
+    // tied to the typed text would lag behind it. ApplyRename refuses an
+    // empty or unchanged name and says why.
     [RelayCommand]
-    private void Apply() => _parent.ApplyRename(this);
+    private Task ApplyAsync() => _parent.ApplyRenameAsync(this);
 }

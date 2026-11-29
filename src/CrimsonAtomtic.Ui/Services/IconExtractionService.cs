@@ -185,7 +185,7 @@ public static class IconExtractionService
         {
             ddsBytes = ExtractIcon(paz, gameRoot, pamtPath, localization.ItemDlcName(itemKey), ddsName);
         }
-        catch (CrimsonSaveException ex) when (ex.ErrorCode == NotFoundErrorCode)
+        catch (CrimsonSaveException ex) when (ex.ErrorCode == CrimsonErrorCode.NotFound)
         {
             // DDS not in the icon directory — typically a stale prefab
             // reference for a dev / cut item.
@@ -224,18 +224,24 @@ public static class IconExtractionService
             return;
         }
 
+        // Written under a temporary name and renamed: a write cut short (a
+        // cancel, a full disk) must not leave a file the next run skips as
+        // already cached.
+        var temp = targetPath + ".tmp";
         try
         {
-            await File.WriteAllBytesAsync(targetPath, webp, cancellationToken).ConfigureAwait(false);
+            await File.WriteAllBytesAsync(temp, webp, cancellationToken).ConfigureAwait(false);
+            File.Move(temp, targetPath, overwrite: true);
             stats.Written++;
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
-            RecordFailure(stats, failureSamples,
-                $"itemKey={itemKey} ({prefabName}): write failed — {ex.Message}");
-        }
-        catch (UnauthorizedAccessException ex)
-        {
+            try { File.Delete(temp); }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
+            if (ex is OperationCanceledException)
+            {
+                throw;
+            }
             RecordFailure(stats, failureSamples,
                 $"itemKey={itemKey} ({prefabName}): write failed — {ex.Message}");
         }
@@ -260,7 +266,7 @@ public static class IconExtractionService
                 {
                     return paz.ExtractFile(dlcPamt, IconDirectoryInPaz, ddsName);
                 }
-                catch (CrimsonSaveException ex) when (ex.ErrorCode == NotFoundErrorCode)
+                catch (CrimsonSaveException ex) when (ex.ErrorCode == CrimsonErrorCode.NotFound)
                 {
                 }
             }
@@ -268,9 +274,6 @@ public static class IconExtractionService
         return paz.ExtractFile(basePamt, IconDirectoryInPaz, ddsName);
     }
 
-    // Mirror of NativeMethods.NOT_FOUND; kept local so the service
-    // doesn't reach into the RustInterop namespace for a single code.
-    private const int NotFoundErrorCode = -16;
 
     private static void RecordFailure(
         ExtractionStats stats, List<string> samples, string message)

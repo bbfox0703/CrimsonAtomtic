@@ -119,8 +119,8 @@ public sealed class LocalizationProviderTests
     }
 
     /// <summary>
-    /// <c>FactionKey</c> resolves through the <c>faction</c> table. It used to
-    /// go through PALOC type byte 0x30, which is <c>character.paloc</c>'s:
+    /// <c>FactionKey</c> resolves through the <c>faction</c> table, not PALOC
+    /// type byte 0x30, which is <c>character.paloc</c>'s:
     /// factions and characters share the 1,000,000+ key range, so the
     /// player's own faction 1000000 read as <c>CharacterKey 1000000</c>
     /// "Hernandian Guard", and 1000035 / 1000058 / 1000063 all read as
@@ -230,6 +230,36 @@ public sealed class LocalizationProviderTests
                 playerFaction = faction;
             }
         }
+    }
+
+    /// <summary>
+    /// The gem set covers DLC items too: a DLC gem left out of it would be
+    /// refused by the socket editor. Items outside the table's category are
+    /// not gems, whatever their internal name says.
+    /// </summary>
+    [Fact]
+    public void IsGem_IsExactlyTheGemCategory_BaseAndDlc()
+    {
+        if (!File.Exists("crimson_rs.dll")) return;
+        var pamt = LiveInstall.FindGroupPamt(GameDataLayout.GameDataGroup);
+        if (pamt is null) return;
+        using var loc = new LocalizationProvider(new NativePazExtractor());
+        Assert.True(loc.TryBootstrapFromGameRoot(Path.GetDirectoryName(Path.GetDirectoryName(pamt))));
+
+        var gems = 0;
+        var wrong = new List<string>();
+        for (var i = 0; i < loc.ItemCount; i++)
+        {
+            if (loc.GetItem(i) is not { } item || loc.LookupItemInfoSummary(item.ItemKey) is not { } info) continue;
+            var expected = info is { ItemType: 74, CategoryInfo: 2501 };
+            if (expected) gems++;
+            if (loc.IsGem(item.ItemKey) != expected)
+            {
+                wrong.Add($"{item.ItemKey} {item.StringKey} (dlc {loc.ItemDlcName(item.ItemKey) ?? "none"})");
+            }
+        }
+        Assert.True(gems > 0);
+        Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong.Take(20)));
     }
 
     private static uint? TryU32(DecodedFieldRow f) =>

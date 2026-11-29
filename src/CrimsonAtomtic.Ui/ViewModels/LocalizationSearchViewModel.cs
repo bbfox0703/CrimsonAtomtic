@@ -98,15 +98,15 @@ public sealed partial class LocalizationSearchViewModel : ObservableObject
         {
             if (TotalEntries == 0)
             {
-                return "Localization not loaded.";
+                return UiText.Get("LocalizationNotLoaded", "Localization not loaded.");
             }
             if (string.IsNullOrEmpty(SearchText))
             {
-                return $"Showing first {Results.Count:N0} of {TotalEntries:N0} entries — type to filter.";
+                return UiText.Format("ListShowingFirst", "Showing first {0:N0} of {1:N0} — type to filter.", Results.Count, TotalEntries);
             }
             return Results.Count >= MaxResults
-                ? $"{Results.Count:N0}+ matches (capped) of {TotalEntries:N0}."
-                : $"{Results.Count:N0} matches of {TotalEntries:N0}.";
+                ? UiText.Format("ListMatchesCapped", "{0:N0}+ matches (capped) of {1:N0}.", Results.Count, TotalEntries)
+                : UiText.Format("ListMatches", "{0:N0} matches of {1:N0}.", Results.Count, TotalEntries);
         }
     }
 

@@ -8,11 +8,12 @@ a time) and `diff/` (exactly two inputs).
 | `dump_save_fields.py`           | Flatten a `.save` into one-row-per-field JSONL — feeds duckdb/pandas RE on unknown Key types  |
 | `dump_catalogs.py`              | Dump iteminfo + PALOC (per language) out of an install as JSONL — the JOIN tables for the above |
 | `extract_keycases.py`           | Real-case pack per Key TypeName — denormalized rows with siblings + catalog resolves baked in. Hand-off to the crimson_rs RE session |
-| `analyze_item_distribution.py`  | Tier / type / price distribution across the iteminfo table (TODO)                             |
-| `analyze_save_corpus.py`        | Roll up stats across all saves under a save root (TODO)                                       |
+| `dump_challenges.py`            | Every `Challenge_*` row from missioninfo (body + `.staticinfoheader`), with the completion state from `--save` if given. |
 
-Output is always written as a report file (`.md` / `.json` / `.jsonl`) —
-not just printed to stdout. Reports go to `out/analyze/<date>_<topic>/`.
+`dump_catalogs.py` writes into its `--out` folder and `extract_keycases.py`
+to its `--out` file; `dump_save_fields.py` and `dump_challenges.py` write
+JSONL to stdout unless `--out` is given. Keep reports under
+`out/analyze/<date>_<topic>/` (gitignored).
 
 ## `dump_save_fields.py`
 
@@ -32,7 +33,7 @@ queries don't need any cast. Object lists and locators are recursed into;
 Recipe (single save → duckdb correlation):
 
 ```powershell
-python tools\analyze\dump_save_fields.py `
+uv run python tools\analyze\dump_save_fields.py `
     --save "$env:LOCALAPPDATA\Pearl Abyss\CD\save\<userid>\slot0\save.save" `
     --include-array-elements `
     --out out\analyze\<date>_save_fields\slot0.jsonl
@@ -50,7 +51,8 @@ GROUP  BY type ORDER BY rows DESC;
 ## `dump_catalogs.py`
 
 The lookup tables `dump_save_fields.py` needs to JOIN against. Pulls
-`iteminfo.pabgb` and the localization PALOC for the requested language(s)
+the iteminfo table (body + header, so `string_key` is filled in on 2.06)
+and the localization PALOC for the requested language(s)
 out of the game install, runs them through `crimson_rs.extract_file` +
 `parse_*_from_bytes`, and writes:
 
@@ -66,10 +68,10 @@ Recipe — full RE workflow (save + catalog dumps + cross-resolve):
 
 ```powershell
 $out = "out/analyze/$(Get-Date -Format yyyy-MM-dd)"
-python tools\analyze\dump_save_fields.py `
+uv run python tools\analyze\dump_save_fields.py `
     --save "$env:LOCALAPPDATA\Pearl Abyss\CD\save\<userid>\slot0\save.save" `
     --out  "$out\save_fields\slot0.jsonl"
-python tools\analyze\dump_catalogs.py --out "$out\catalogs"
+uv run python tools\analyze\dump_catalogs.py --out "$out\catalogs"
 ```
 
 Then ask each catalog whether it recognises every distinct Key value in
@@ -100,9 +102,8 @@ ORDER  BY s.type, s.value;
   Adding `parse_string_info_from_bytes` to `vendor/crimson-rs/src/python.rs`
   is a small upstream PR (mirror of `parse_iteminfo_from_bytes` shape).
   Without it, icon-filename hashes can't be labelled in the JSONL.
-- **`skill.pabgb` + `skill.pabgh`** has Python bindings but the dict
-  shape is more involved than iteminfo; add when the `skill_info`
-  bridge follow-up in `docs/status.md#2-n` lands.
+- **skillinfo** has a Python binding (`parse_skillinfo_from_bytes`) but
+  isn't dumped: `--catalog` takes only `iteminfo` and `paloc`.
 
 ## `extract_keycases.py`
 
@@ -121,17 +122,17 @@ still sees the block has more structure underneath.
 
 ```powershell
 # Quest-family focused
-python tools\analyze\extract_keycases.py `
+uv run python tools\analyze\extract_keycases.py `
     --save     "$env:LOCALAPPDATA\Pearl Abyss\CD\save\<userid>\slot0\save.save" `
     --catalogs "out\analyze\<date>_catalogs" `
     --type     MissionKey --type QuestKey --type QuestGaugeKey --type KnowledgeKey `
     --out      "out\analyze\<date>_keycases\quest_family.jsonl"
 
 # Full hand-off bundle: every *Key TypeName + the unresolved worklist
-python tools\analyze\extract_keycases.py `
+uv run python tools\analyze\extract_keycases.py `
     --save "..." --catalogs "..." `
     --out  "out\analyze\handoff\keycases_full.jsonl"
-python tools\analyze\extract_keycases.py `
+uv run python tools\analyze\extract_keycases.py `
     --save "..." --catalogs "..." --unresolved-only `
     --out  "out\analyze\handoff\keycases_unresolved.jsonl"
 ```

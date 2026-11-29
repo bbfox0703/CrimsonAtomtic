@@ -38,10 +38,12 @@ public sealed partial class CustomGemSetsEditorViewModel : ObservableObject
     /// </summary>
     public bool Saved { get; private set; }
 
-    public CustomGemSetsEditorViewModel(IPlatformPaths paths, IReadOnlyList<CustomGemSet>? existing)
+    public CustomGemSetsEditorViewModel(IPlatformPaths paths, IReadOnlyList<CustomGemSet>? existing,
+        Func<uint, bool?>? isGem = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
         _paths = paths;
+        _isGem = isGem;
         // Seed each of the 3 fixed slots, padding existing with empty
         // entries when the user has fewer than SlotCount stored.
         for (var i = 0; i < SlotCount; i++)
@@ -49,12 +51,16 @@ public sealed partial class CustomGemSetsEditorViewModel : ObservableObject
             var src = (existing is { } e && i < e.Count) ? e[i] : null;
             Rows.Add(CustomGemSetEditorRow.From(src, i));
         }
-        StatusMessage = UiText.Get("GemSetsHeader",
-            "Up to 3 custom sets, each with up to 5 gems. Empty key cells are skipped at Save.");
+        StatusMessage = UiText.Get("GemSetsHeaderPositions",
+            "Up to 3 custom sets, each with up to 5 gems; the n-th cell goes into socket n. An empty cell "
+            + "leaves that socket as it is.");
     }
 
+    // Tells a gem from any other item; null when iteminfo is not loaded.
+    private readonly Func<uint, bool?>? _isGem;
+
     [RelayCommand]
-    private void Save()
+    private async Task SaveAsync()
     {
         // Build the persisted shape: drop empty / non-numeric cells.
         var built = new List<CustomGemSet>(SlotCount);
@@ -64,7 +70,11 @@ public sealed partial class CustomGemSetsEditorViewModel : ObservableObject
             foreach (var cell in row.Cells)
             {
                 var text = cell.KeyText?.Trim();
-                if (string.IsNullOrEmpty(text)) continue;
+                if (string.IsNullOrEmpty(text))
+                {
+                    keys.Add(0);
+                    continue;
+                }
                 if (!uint.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var k))
                 {
                     StatusMessage = UiText.Format("GemSetsInvalidKey",
@@ -72,19 +82,29 @@ public sealed partial class CustomGemSetsEditorViewModel : ObservableObject
                         row.Index + 1, text);
                     return;
                 }
-                if (k == 0) continue;
+                if (k != 0 && _isGem?.Invoke(k) == false)
+                {
+                    StatusMessage = UiText.Format("GemSetsNotAGem",
+                        "Set {0}: {1} is not a gem; a socket only holds gems. Save aborted.",
+                        row.Index + 1, k);
+                    return;
+                }
                 keys.Add(k);
+            }
+            // Keep each key in its socket's position; an empty cell is 0
+            // ("leave this socket"), and trailing ones carry nothing.
+            while (keys.Count > 0 && keys[^1] == 0)
+            {
+                keys.RemoveAt(keys.Count - 1);
             }
             built.Add(new CustomGemSet
             {
-                Label = string.IsNullOrWhiteSpace(row.Label) ? $"Custom Set {row.Index + 1}" : row.Label,
+                Label = string.IsNullOrWhiteSpace(row.Label) ? UiText.Format("CustomSetName", "Custom Set {0}", row.Index + 1) : row.Label,
                 GemKeys = keys.ToArray(),
             });
         }
-        // Persist via the existing AppSettingsStore.
-        var existing = AppSettingsStore.Load(_paths.LocalAppDataDirectory);
-        var updated = existing with { CustomGemSets = built.ToArray() };
-        if (!AppSettingsStore.TrySave(_paths.LocalAppDataDirectory, updated))
+        if (!await AppSettingsStore.UpdateAsync(
+                _paths.LocalAppDataDirectory, s => s with { CustomGemSets = built.ToArray() }))
         {
             StatusMessage = UiText.Get("GemSetsSaveFailed",
                 "Save failed (couldn't write settings.json). Custom sets not persisted.");
@@ -92,7 +112,7 @@ public sealed partial class CustomGemSetsEditorViewModel : ObservableObject
         }
         Saved = true;
         StatusMessage = UiText.Format("GemSetsSaved",
-            "Saved {0} custom set definition(s). Close and reopen the Sockets editor to use them in the Apply Set toolbar.",
+            "Saved {0} custom set definition(s). They are in the Apply Set list now.",
             built.Count);
     }
 
@@ -102,7 +122,7 @@ public sealed partial class CustomGemSetsEditorViewModel : ObservableObject
     /// </summary>
     public IReadOnlyList<CustomGemSet> GetCurrentlyPersistedSets()
     {
-        var settings = AppSettingsStore.Load(_paths.LocalAppDataDirectory);
+        var settings = AppSettingsStore.Current(_paths.LocalAppDataDirectory);
         return settings.CustomGemSets ?? Array.Empty<CustomGemSet>();
     }
 }
@@ -128,7 +148,7 @@ public sealed partial class CustomGemSetEditorRow : ObservableObject
 
     public static CustomGemSetEditorRow From(CustomGemSet? source, int index)
     {
-        var label = source?.Label ?? $"Custom Set {index + 1}";
+        var label = source?.Label ?? UiText.Format("CustomSetName", "Custom Set {0}", index + 1);
         var row = new CustomGemSetEditorRow(index, label);
         for (var i = 0; i < CustomGemSetsEditorViewModel.MaxGemsPerSet; i++)
         {

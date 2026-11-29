@@ -304,7 +304,7 @@
   <sys:String x:Key="SaConfirmBody" xml:space="preserve">Pattern B v1 で {0} 件のチャレンジを完了としてマークしますか？&#10;&#10;チャレンジごとの書き込み:FAR トラッカー _state ← 5 + _completedTime を記録 + 可視性タグを追加;X_2 サブミッション項目を FAR から複製 (欠落時)。カタログ行と隣接ツイン:変更なし — 報酬受領時にエンジンが補完します。&#10;&#10;実績はゲーム内完了が必要です。書き込み前に %LOCALAPPDATA%\CrimsonAtomtic\Backups\ へバックアップ済み;ファイル → バックアップから復元… で元に戻せます。&#10;&#10;続行しますか？</sys:String>
   <sys:String x:Key="SaApplying">{0} 件のチャレンジに Pattern B v1 を適用中…</sys:String>
   <sys:String x:Key="SaDone">完了:{1} 件中 {0} 件のチャレンジを Pattern B v1 で完了しました。</sys:String>
-  <sys:String x:Key="SaFailed">0x{0} で失敗 ({1}/{2} 適用後):{3}。セーブ状態は部分適用です — 書き込まずに再読み込みすると元に戻せます。</sys:String>
+  <sys:String x:Key="SaFailed">0x{0} で失敗:{3}。それより前の {1}/{2} 件は完了しています。この項目には何も書き込んでいません。</sys:String>
   <sys:String x:Key="FactionNodeWindowTitle">勢力拠点を編集</sys:String>
   <sys:String x:Key="FactionNodeHeader">勢力拠点を発見したり状態を設定します。行をチェックし、対象の状態を選んで「選択を設定」を押します。または「すべて発見」で未発見の拠点をすべてアクティブにします。状態のみを変更します（その他のフィールドはカタログ/ワールド側で整合）。次回のファイル → 保存で書き込まれます。</sys:String>
   <sys:String x:Key="FactionNodeSearchHint">地名、内部名、キー、状態で絞り込み…</sys:String>
@@ -390,7 +390,6 @@
   <!-- アイテム追加ステータス。 -->
   <sys:String x:Key="AddItemStatusOpenBag">先にバッグを開いてください (_inventorylist[N]._itemList へ展開)。</sys:String>
   <sys:String x:Key="AddItemStatusWrongList">このリストは {0} を保持しており、ItemSaveData ではありません。ここへの追加は未対応です。</sys:String>
-  <sys:String x:Key="AddItemStatusMissingFields">コピー元の要素に _itemKey / _stackCount / _slotNo / _itemNo のいずれかがありません — バッグ構造がクローン＆パッチ方式に対応していません。</sys:String>
   <sys:String x:Key="AddItemStatusProgress">アイテム {0} を追加中 (テンプレート: {1})…</sys:String>
   <sys:String x:Key="AddItemStatusSuccess">{1} からアイテム {0} を追加しました (数量 {2}、スロット {3}、itemNo {4})。</sys:String>
   <sys:String x:Key="AddItemStatusFailed">追加に失敗しました: {0}</sys:String>
@@ -634,6 +633,14 @@
   <!-- 構造的（長さが変わる）保存の警告 -->
   <sys:String x:Key="StructuralEditWarningTitle">構造的な変更 — 読み込めない可能性</sys:String>
   <sys:String x:Key="StructuralEditWarningBody" xml:space="preserve">このセーブには長さが変わる（構造的な）変更が含まれています。封印アビス遺物チャレンジの完了や、リスト項目の追加／削除などです。&#10;&#10;データ自体は正しく書き込まれますが、Crimson Desert 本体のセーブローダーにはバグがあり、一部の高進行度セーブはこうした変更後の読み込みでクラッシュすることがあります。その場での変更（アイテム数・状態・ゲート/フラグの切り替え）は安全です。&#10;&#10;元ファイルのバックアップは保持されます。それでも保存しますか？</sys:String>
+  <sys:String x:Key="HmacRewrapWarningTitle">セーブの整合性チェックに失敗</sys:String>
+  <sys:String x:Key="HmacRewrapWarningBody" xml:space="preserve">このセーブは開いたときに HMAC の検証に失敗しました。ファイルが壊れているか、別のツールで編集された可能性があります。&#10;&#10;保存すると署名し直されるため、ゲームは現在の内容をそのまま受け入れます。元ファイルのバックアップは保持されます。それでも保存しますか？</sys:String>
+  <sys:String x:Key="DyeSlotPickerSlotLabel">スロット {0}</sys:String>
+  <sys:String x:Key="DyeSlotAdded">{0} を追加しました。色を選んでから適用してください。</sys:String>
+  <sys:String x:Key="DyeSlotAddFailed">{0} を追加できませんでした: {1}（コード {2}）</sys:String>
+  <sys:String x:Key="DyeSlotRemoved">{0} を削除しました。</sys:String>
+  <sys:String x:Key="JournalDyeSlotAdded">{1} に染色 {0} を追加</sys:String>
+  <sys:String x:Key="JournalDyeSlotRemoved">{1} から染色 {0} を削除</sys:String>
 
   <!-- 封印遺物「チャレンジ完了をマーク」確認ダイアログ。Detail は書式文字列：
        {0}=チャレンジキー、{1}=内部名、{2}=ツインキー、{3}=FAR idx、{4}=FAR key、
@@ -645,7 +652,7 @@
   <sys:String x:Key="MarkChallengeFollowUpExists" xml:space="preserve">  • X_2 サブミッション項目は既に存在します。挿入をスキップしました。&#10;</sys:String>
   <sys:String x:Key="MarkChallengeFollowUpNew" xml:space="preserve">  • 新しい MissionStateData 項目を追加しました（FAR トラッカーから複製し、_key と _branchedTime を X_2 サブミッションの形に修正）。&#10;</sys:String>
   <sys:String x:Key="MarkChallengeConfirmDetail" xml:space="preserve">Pattern B v1 のレシピでこのチャレンジを完了としてマークしますか？&#10;&#10;  チャレンジキー: {0}&#10;  内部名: {1}&#10;  隣接する可視性ツインキー: {2}&#10;  FAR トラッカー: idx {3}, key {4}&#10;  {5}する X_2 サブミッション: key {6} ({7})&#10;&#10;書き込まれる内容:&#10;  • FAR トラッカー _state ← 5 + _completedTime を記録。&#10;  • FAR トラッカー _usedTagList: {8} → {9} 件（可視性 magic tag を追加）。&#10;{10}  • カタログ行と隣接ツイン: 変更なし。報酬受領時にエンジンが処理します。&#10;&#10;</sys:String>
-  <sys:String x:Key="MarkChallengeConfirmWarnings" xml:space="preserve">[!! 対応する遺物を所持していること] 「この」特定のチャレンジに対応する封印アビス遺物が現在インベントリにあることを確認してください。このボタンは SA 遺物（任意の種類）を1つ以上所持しているときのみ有効になりますが、次回読み込み時のゲーム内報酬受領フローは、このチャレンジに対応する遺物がバッグにある場合のみ完了します。Pattern B v1 単体では不十分です — 遺物の取得こそがエンジンのゲート判定シグナルです。&#10;&#10;[!! SLOT102 の Shield II / Spear I / Hooves II / Slash III で検証済み] Pattern B v1 は、エンジンによる Hooves II の自然な完了（slot102 → 実機 slot103 への遷移）からリバースエンジニアリングしたものです。このレシピは受領前の状態を書き込み、次回読み込み時にエンジンが残りの記帳を補完します。受領後の状態を直接書き込もうとした以前のパターンはいずれもゲーム内 UI を壊しました。操作前にセーブをバックアップしてあることを確認してください（自動バックアップは %LOCALAPPDATA%\CrimsonAtomtic\Backups\ — ファイル → バックアップから復元… で元に戻せます）。&#10;&#10;[!! ゲーム進行に影響します] FAR トラッカーを強制的に state=5 にすると、エンジンにこのチャレンジが完了したと伝えることになります。このチャレンジの完了に依存する後続コンテンツ／NPC 会話がトリガーされます。&#10;&#10;[!! 実績は解除されません] Steam／プラットフォーム実績は実際のゲーム内完了でのみ発火します。ファイル編集によるマークでは実績はトリガーされず、いったんこの状態になるとエンジンはその後の正規完了でも再発火しません。後で正規に完了する予定のチャレンジにはこの機能を使わないでください。&#10;&#10;続行しますか？</sys:String>
+  <sys:String x:Key="MarkChallengeConfirmWarnings" xml:space="preserve">[!! 対応する遺物を所持していること] 「この」特定のチャレンジに対応する封印アビス遺物が現在インベントリにあることを確認してください。エディタはインベントリを確認しません。次回読み込み時のゲーム内報酬受領フローは、このチャレンジに対応する遺物がバッグにある場合のみ完了します。Pattern B v1 単体では不十分です — 遺物の取得こそがエンジンのゲート判定シグナルです。&#10;&#10;[!! SLOT102 の Shield II / Spear I / Hooves II / Slash III で検証済み] Pattern B v1 は、エンジンによる Hooves II の自然な完了（slot102 → 実機 slot103 への遷移）からリバースエンジニアリングしたものです。このレシピは受領前の状態を書き込み、次回読み込み時にエンジンが残りの記帳を補完します。受領後の状態を直接書き込もうとした以前のパターンはいずれもゲーム内 UI を壊しました。操作前にセーブをバックアップしてあることを確認してください（自動バックアップは %LOCALAPPDATA%\CrimsonAtomtic\Backups\ — ファイル → バックアップから復元… で元に戻せます）。&#10;&#10;[!! ゲーム進行に影響します] FAR トラッカーを強制的に state=5 にすると、エンジンにこのチャレンジが完了したと伝えることになります。このチャレンジの完了に依存する後続コンテンツ／NPC 会話がトリガーされます。&#10;&#10;[!! 実績は解除されません] Steam／プラットフォーム実績は実際のゲーム内完了でのみ発火します。ファイル編集によるマークでは実績はトリガーされず、いったんこの状態になるとエンジンはその後の正規完了でも再発火しません。後で正規に完了する予定のチャレンジにはこの機能を使わないでください。&#10;&#10;続行しますか？</sys:String>
   <sys:String x:Key="MarkChallengeCancelled">マークをキャンセルしました。</sys:String>
 
   <sys:String x:Key="ConfirmDialogYes">はい</sys:String>
@@ -663,14 +670,14 @@
   <sys:String x:Key="ItemPickerAddToBagTip">このアイテムを、メインウィンドウが現在表示しているインベントリリストに追加します。先にバッグを開いて (_inventorylist[N]._itemList へドリルダウン) ください。さもないとクリック時に必要条件がステータスバーに表示されます。</sys:String>
   <sys:String x:Key="MenuRestoreFromBackup">バックアップから復元…</sys:String>
   <sys:String x:Key="RestoreFromBackupTitle">バックアップから復元</sys:String>
-  <sys:String x:Key="RestoreFromBackupColumnHint">行の「復元」をクリックすると、そのスナップショットで現セーブを上書きします。現在の状態はバックアップされません — バックアップはエディタで保存したときのみ作成されます。</sys:String>
+  <sys:String x:Key="RestoreFromBackupColumnHint">行の「復元」をクリックすると、そのスナップショットを戻します。スロットの現在のファイルは先に復元前スナップショットへ移され、ここに「(復元前)」として表示されます。</sys:String>
   <sys:String x:Key="RestoreColSlot">Slot (ユーザー / 名前)</sys:String>
   <sys:String x:Key="RestoreColTimestamp">バックアップ取得時刻</sys:String>
   <sys:String x:Key="RestoreColFiles">ファイル</sys:String>
   <sys:String x:Key="RestoreColSize">サイズ</sys:String>
   <sys:String x:Key="RestoreColAction">操作</sys:String>
   <sys:String x:Key="RestoreButton">⤺ 復元</sys:String>
-  <sys:String x:Key="RestoreButtonTip">このバックアップで現セーブを上書きします。現在の状態は事前にバックアップされません — 残したい場合はエディタで先に保存してください。</sys:String>
+  <sys:String x:Key="RestoreButtonTip">このバックアップをスロットに戻します。スロットの現在のファイルは復元前スナップショットとして保持されます。</sys:String>
   <sys:String x:Key="EditPanelNestedReadOnly">ネストされたフィールドの編集はまだサポートされていません。Back でトップレベル block に戻ってください。</sys:String>
   <sys:String x:Key="ElementsColIcon">アイコン</sys:String>
   <sys:String x:Key="ElementsColIndex">#</sys:String>
@@ -725,7 +732,7 @@
   <sys:String x:Key="JournalMarkOne">チャレンジ {0}（{1}）を完了としてマーク（Pattern B v1）</sys:String>
   <sys:String x:Key="MarkDoneExisting">{0}（{1}）を Pattern B v1 で完了としてマーク — FAR トラッカー idx {2} を反転（X_2 サブミッションは既存）。</sys:String>
   <sys:String x:Key="MarkDoneNew">{0}（{1}）を Pattern B v1 で完了としてマーク — FAR トラッカー idx {2} を反転、X_2 サブミッション項目を idx {3} に作成。</sys:String>
-  <sys:String x:Key="MarkFailedGeneric">マーク失敗：{0}。セーブ状態は部分的かもしれません — 書き込まずに再読み込みすると元に戻せます。</sys:String>
+  <sys:String x:Key="MarkFailedGeneric">マーク失敗: {0}。変更は行われていません。</sys:String>
   <sys:String x:Key="BulkMarkProgress">Pattern B v1 を適用中：{0} / {1}…</sys:String>
   <sys:String x:Key="BulkMarkProgressKey">Pattern B v1 を適用中：{0} / {1} — チャレンジ 0x{2}</sys:String>
   <sys:String x:Key="JournalBulkMark">封印アビス遺物チャレンジ {0} 件を一括完了（Pattern B v1）</sys:String>
@@ -856,15 +863,24 @@
   <!-- バックアップ/復元ステータス -->
   <sys:String x:Key="BackupOk">バックアップ：{0} @ {1}（{2:N0} B）。</sys:String>
   <sys:String x:Key="BackupOkPruned">バックアップ：{0} @ {1}（{2:N0} B、{3} 件削除）。</sys:String>
-  <sys:String x:Key="BackupFailed">⚠ バックアップ失敗（セーブは書き込み済み）：{0}</sys:String>
   <sys:String x:Key="RestoreNoHook">復元には確認ダイアログのフックが必要です — UI のバグです。報告してください。</sys:String>
   <sys:String x:Key="RestoreNoRoot">復元失敗：このマシンで {0} のセーブルートが検出されません。元のセーブを書いたランチャーがここにインストールされていない可能性があります。</sys:String>
   <sys:String x:Key="RestoreConfirmTitle">バックアップから復元しますか？</sys:String>
-  <sys:String x:Key="RestoreConfirmBody" xml:space="preserve">{1} に取得したバックアップから {0} を復元しますか？&#10;&#10;プラットフォーム：{2}&#10;ファイル：{3}（{4:N0} bytes）&#10;対象：{5}&#10;&#10;これはそのスロットの現在のセーブを上書きします。現在の状態はバックアップされません — バックアップはエディタで保存したときのみ取得されます。</sys:String>
+  <sys:String x:Key="RestoreConfirmBody" xml:space="preserve">{1} に取得したバックアップから {0} を復元しますか？&#10;&#10;プラットフォーム：{2}&#10;ファイル：{3}（{4:N0} bytes）&#10;対象：{5}&#10;&#10;スロットの現在のファイルは先に復元前スナップショットへ移され、この一覧に表示されます。</sys:String>
   <sys:String x:Key="RestoreCancelled">復元をキャンセルしました。</sys:String>
   <sys:String x:Key="RestoreFailed">復元失敗：{0}</sys:String>
   <sys:String x:Key="RestoreDone">{1} から {0} を復元しました。</sys:String>
   <sys:String x:Key="RestoreReloadFailed">復元しましたが、再読み込みに失敗：{0}</sys:String>
+  <sys:String x:Key="ExternalChangeBody" xml:space="preserve">{0} は開いた後に別のもの（ゲームや別のツール）によって書き込まれました。&#10;&#10;保存するとその内容がこのエディタの内容で置き換わります。現在のファイルのバックアップは保持されます。上書きしますか？</sys:String>
+  <sys:String x:Key="ExternalChangeTitle">セーブがディスク上で変更されています</sys:String>
+  <sys:String x:Key="SaveAsReloadFailed">{0} に保存しましたが、開き直しに失敗しました：{1}</sys:String>
+  <sys:String x:Key="SaveFailedStatus">保存に失敗しました：{0}</sys:String>
+  <sys:String x:Key="BackupFailedBody" xml:space="preserve">上書きされるファイルのバックアップを書き込めませんでした：&#10;{0}&#10;&#10;バックアップなしで保存しますか？</sys:String>
+  <sys:String x:Key="BackupFailedTitle">バックアップ失敗</sys:String>
+  <sys:String x:Key="BackupFailedStatus">⚠ バックアップ失敗：{0}</sys:String>
+  <sys:String x:Key="RestoreRowPreRestore">(復元前)</sys:String>
+  <sys:String x:Key="RestoreRowSlot">{0}：{1} / {2}</sys:String>
+  <sys:String x:Key="RestoreNoSource">復元に失敗しました：このバックアップには元のフォルダーが記録されていません。バックアップフォルダーから手動でコピーしてください。</sys:String>
 
   <!-- フィールド詳細のナビゲーションエラー -->
   <sys:String x:Key="DetailsErrorBlockNotFound">現在のセーブにブロック #{0} が見つかりません。</sys:String>
@@ -912,7 +928,7 @@
   <sys:String x:Key="GemSetsHeader">最大 3 つのカスタムセット、各最大 5 個の宝石。空のキーセルは保存時にスキップされます。</sys:String>
   <sys:String x:Key="GemSetsInvalidKey">セット {0}：「{1}」は有効な ItemKey（10進 u32）ではありません。保存を中止しました。</sys:String>
   <sys:String x:Key="GemSetsSaveFailed">保存に失敗（settings.json を書き込めません）。カスタムセットは保存されていません。</sys:String>
-  <sys:String x:Key="GemSetsSaved">{0} 個のカスタムセット定義を保存しました。ソケットエディタを閉じて再度開くと「セット適用」ツールバーで使用できます。</sys:String>
+  <sys:String x:Key="GemSetsSaved">{0} 個のカスタムセット定義を保存しました。「セット適用」の一覧に追加されています。</sys:String>
 
   <!-- 傭兵の名前変更ダイアログ -->
   <sys:String x:Key="JournalCatRenameMercenary">傭兵の名前変更</sys:String>
@@ -997,4 +1013,163 @@
   <sys:String x:Key="SocketHeaderStatus">{1} 個のアイテムで {0} スロット（{2} 個充填済み）。</sys:String>
   <sys:String x:Key="SocketGemSetsRefreshed">カスタム宝石セットを更新 — 「セット適用」ドロップダウンで {0} セット利用可能。</sys:String>
 
+  <!-- Write safety, stale-list and validation messages -->
+  <sys:String x:Key="AbsentZeroTitle">0 を書き込みますか？</sys:String>
+  <sys:String x:Key="AbsentZeroBody" xml:space="preserve">{0} は absent です。ゲームはこのフィールドの既定値を absent のままにして保存しており、present の 0 とは別の状態です。&#10;&#10;それでも present の 0 を書き込みますか？</sys:String>
+  <sys:String x:Key="MakeAbsentTitle">このフィールドを absent にしますか？</sys:String>
+  <sys:String x:Key="MakeAbsentBody" xml:space="preserve">セーブから {0} を取り除き、ゲームは既定値を読み込みます。フィールドによっては present でないとセーブを読み込めません（アイテムのキーなど）。&#10;&#10;absent にしますか？</sys:String>
+  <sys:String x:Key="AddItemNewMarkFailed">（アイテムは追加されましたが、「新着」マークを設定できませんでした：{0}）</sys:String>
+  <sys:String x:Key="ItemCloneMissingField">コピー元のアイテムに {0} がないため、新しいアイテムを作成できません。</sys:String>
+  <sys:String x:Key="ItemCloneNoSlot">このコンテナーには空きスロット番号が残っていません。</sys:String>
+  <sys:String x:Key="AddItemNoKnowledgeList">セーブに知識リストがないため、アイテムの知識を習得できませんでした。</sys:String>
+  <sys:String x:Key="BulkMarkFailedWhole">一括マークはチャレンジ {0} で停止しました：{3}。それより前の {2} 件中 {1} 件は完了済みで、チャレンジ {0} には何も書き込まれていません。</sys:String>
+  <sys:String x:Key="BuybackSnapshotStale">この一覧の作成後に別のウィンドウでセーブが変更されたため、行が別の項目を指している可能性があります。削除する前に「買い戻し」を開き直してください。</sys:String>
+  <sys:String x:Key="BuybackSnapshotStaleRow">セーブが他で変更されました — 開き直してください</sys:String>
+  <sys:String x:Key="ContribStale">一覧の作成後にセーブが変更されたため、作り直しました。数量をもう一度入力してください。</sys:String>
+  <sys:String x:Key="DyeApplyCommitFailed">コミットに失敗しました：{0}（コード {1}）— 何も適用されていません。</sys:String>
+  <sys:String x:Key="DyeApplyRolledBack">{0} — 何も適用されていません。</sys:String>
+  <sys:String x:Key="DyeListRefreshedTitle">一覧を更新しました</sys:String>
+  <sys:String x:Key="DyeListRefreshedBody">一覧の作成後にセーブが変更されたため、作り直しました。アイテムをもう一度選んでください。</sys:String>
+  <sys:String x:Key="DyePickNeedsTheme">先にこのスロットの染料テーマを選んでください。パレットはテーマから決まります。</sys:String>
+  <sys:String x:Key="DyeSlotFieldMissing">新しい染色要素に _dyeSlotNo フィールドがないため、スロットを設定できません。</sys:String>
+  <sys:String x:Key="DyeSnapshotStale">このエディタを開いた後に別のウィンドウでセーブが変更されたため、行が別のアイテムを指している可能性があります。編集する前に開き直してください。</sys:String>
+  <sys:String x:Key="DyeSnapshotStaleRow">別のウィンドウでセーブが変更されました。このエディタを開き直してください。</sys:String>
+  <sys:String x:Key="FillStale">確認中にセーブが変更されたため、何も補充していません。もう一度実行してください。</sys:String>
+  <sys:String x:Key="GemSetsHeaderPositions">最大 3 つのカスタムセット、各最大 5 個の宝石。n 番目のセルがソケット n に入ります。空のセルはそのソケットをそのままにします。</sys:String>
+  <sys:String x:Key="GemSetsNotAGem">セット {0}：{1} は宝石ではありません。ソケットには宝石しか入りません。保存を中止しました。</sys:String>
+  <sys:String x:Key="JournalSocketOpened">{0} のソケット {1} を開放</sys:String>
+  <sys:String x:Key="SocketOpenedDone">{0} のソケット {1} を開放しました。</sys:String>
+  <sys:String x:Key="LocalizationLoadFailures">{0} 個のテーブルの読み込みに失敗</sys:String>
+  <sys:String x:Key="MarkFailedWatermark">マークに失敗しました：クエストのブロックを読み込めなかったため、完了時刻を既存のものより後に設定できません。</sys:String>
+  <sys:String x:Key="RefreshAfterEditFailed">変更は適用されましたが、ブロックの再読み込みに失敗しました：{0}</sys:String>
+  <sys:String x:Key="RenameMercClearUnsupported">カスタム名の消去には対応していません。ゲームは「カスタム名なし」を absent のフィールドとして保存しますが、このエディタはそれを書き込めません。</sys:String>
+  <sys:String x:Key="RenameMercTooLong">名前は UTF-8 で {0} バイトです。書き込めるのは最大 {1} バイトです。</sys:String>
+  <sys:String x:Key="RenameMercUnchanged">名前は変わっていないため、何も書き込んでいません。</sys:String>
+  <sys:String x:Key="SaStale">一覧の作成後にセーブが変更されたため、作り直しました。チェックを確認してもう一度実行してください。</sys:String>
+  <sys:String x:Key="ValueNone">(なし)</sys:String>
+  <sys:String x:Key="CountOf">{1:N0} 件中 {0:N0} 件</sys:String>
+  <sys:String x:Key="ElementCount">{0:N0} 要素</sys:String>
+  <sys:String x:Key="ElementCountFiltered">{1:N0} 要素中 {0:N0} 件</sys:String>
+  <sys:String x:Key="UnknownReason">(理由不明)</sys:String>
+  <sys:String x:Key="SocketEmpty">(空)</sys:String>
+  <sys:String x:Key="SocketCountAll">{0:N0} スロット</sys:String>
+  <sys:String x:Key="SocketCountShown">{1:N0} スロット中 {0:N0} 件を表示</sys:String>
+  <sys:String x:Key="SocketTargetName">{0} · {1}（{2} スロット）</sys:String>
+  <sys:String x:Key="SocketNamed">ソケット {0}：{1}</sys:String>
+  <sys:String x:Key="DyeApplied">適用しました：{0}</sys:String>
+  <sys:String x:Key="SocketEditorWindowTitle">アイテムのソケットを編集</sys:String>
+  <sys:String x:Key="RenameMercenaryWindowTitle">傭兵の名前を変更</sys:String>
+  <sys:String x:Key="CharacterRefsWindowTitle">キャラクター参照を参照</sys:String>
+  <sys:String x:Key="SaveChangedMeanwhile">その間に別のウィンドウでセーブが変更されました。何も書き込んでいません。もう一度実行してください。</sys:String>
+  <sys:String x:Key="RowMoved">セーブが変更され、この項目は元の位置にありません。何も書き込んでいません。ウィンドウを開き直してください。</sys:String>
+  <sys:String x:Key="ScanSkippedBlocks">（{0} 個のブロックを読み込めず、除外しました）</sys:String>
+  <sys:String x:Key="SocketApplySetRolledBack">セット適用：{0} — 何も書き込んでいません：{1}（コード {2}）</sys:String>
+  <sys:String x:Key="SocketNotAGem">{0} は宝石ではありません。</sys:String>
+  <sys:String x:Key="UnhandledErrorTitle">問題が発生しました</sys:String>
+  <sys:String x:Key="UnhandledErrorBody" xml:space="preserve">操作に失敗しました：{0}&#10;&#10;エディタは動作を続けており、変更はメモリに残っています。もう一度試す前に、保存するかセーブを読み込み直してください。</sys:String>
+  <sys:String x:Key="WriteGateBusy">別の編集を実行中です。終わってからもう一度試してください。</sys:String>
+  <sys:String x:Key="ErrIo">ファイルの読み書きができませんでした。</sys:String>
+  <sys:String x:Key="ErrWrite">セーブを書き込めませんでした。元のファイルは変更されていません。</sys:String>
+  <sys:String x:Key="ErrNotASave">Crimson Desert のセーブではないか、破損しています。</sys:String>
+  <sys:String x:Key="ErrVersion">このファイルのバージョンには対応していません。</sys:String>
+  <sys:String x:Key="ErrDecode">データを解読できませんでした。破損しているか、より新しいゲームのデータの可能性があります。</sys:String>
+  <sys:String x:Key="ErrMoved">編集対象がセーブ内の想定位置にありません。ウィンドウを開き直してやり直してください。</sys:String>
+  <sys:String x:Key="ErrField">この項目の型では編集できません。</sys:String>
+  <sys:String x:Key="ErrList">このリストは内容を完全に解読できないため、安全に変更できません。</sys:String>
+  <sys:String x:Key="ErrMutation">この編集を行うとセーブが読めなくなるため、拒否されました。</sys:String>
+  <sys:String x:Key="ErrBatch">別の編集がまだ実行中です。</sys:String>
+  <sys:String x:Key="ErrHmac">このセーブは開いたときの整合性チェックに失敗しています。</sys:String>
+  <sys:String x:Key="ErrCore">セーブ処理でエラーが発生しました。</sys:String>
+
+  <!-- Faction node and Abyss gate state labels -->
+  <sys:String x:Key="FactionStateUndiscovered">未発見</sys:String>
+  <sys:String x:Key="FactionStateDiscovered">発見済み</sys:String>
+  <sys:String x:Key="FactionStateActive">有効</sys:String>
+  <sys:String x:Key="FactionStateConquered">制圧済み</sys:String>
+  <sys:String x:Key="FactionStateLost">喪失</sys:String>
+  <sys:String x:Key="AbyssGateStateLocked">ロック（未操作）</sys:String>
+  <sys:String x:Key="AbyssGateStateUnlocked">解放（起動済み）</sys:String>
+  <sys:String x:Key="AbyssGateStateIdle">待機（背景）</sys:String>
+  <sys:String x:Key="AbyssGateStateUnknown">不明（0x{0:X8}）</sys:String>
+
+  <!-- Labels the view models build -->
+  <sys:String x:Key="SourceEquipped">装備中</sys:String>
+  <sys:String x:Key="SourceQuickUseReserve">クイック使用予備</sys:String>
+  <sys:String x:Key="SourceInventory">インベントリ</sys:String>
+  <sys:String x:Key="ValueUnknown">&lt;不明&gt;</sys:String>
+  <sys:String x:Key="ValueUnresolved">&lt;未解決&gt;</sys:String>
+  <sys:String x:Key="FillStackButton">スタック補充</sys:String>
+  <sys:String x:Key="FillStacksButton">スタック一括補充</sys:String>
+  <sys:String x:Key="KnowledgeLearned">習得済み</sys:String>
+  <sys:String x:Key="KnowledgeNotLearned">未習得</sys:String>
+  <sys:String x:Key="KnowledgeCategoryAll">すべて</sys:String>
+  <sys:String x:Key="WorldMapNoMap">（地図未選択）</sys:String>
+  <sys:String x:Key="HmacVerified">検証済み</sys:String>
+  <sys:String x:Key="HmacFailed">失敗</sys:String>
+  <sys:String x:Key="DialogOk">OK</sys:String>
+  <sys:String x:Key="FontSizeDefault14">14（既定）</sys:String>
+
+  <!-- File dialogs and field hints -->
+  <sys:String x:Key="PickerOpenSaveTitle">Crimson Desert のセーブを開く</sys:String>
+  <sys:String x:Key="PickerSaveAsTitle">Crimson Desert のセーブに名前を付けて保存…</sys:String>
+  <sys:String x:Key="PickerInstallFolderTitle">Crimson Desert のインストールフォルダーを選択</sys:String>
+  <sys:String x:Key="PickerSaveFiles">セーブファイル</sys:String>
+  <sys:String x:Key="PickerImageFiles">画像ファイル</sys:String>
+  <sys:String x:Key="FieldAbsentHint">{0}（absent — 適用すると present になります。absent は 0 ではありません）</sys:String>
+
+  <!-- List counts, status lines and refusals built in code -->
+  <sys:String x:Key="ListShowingFirst">{1:N0} 件中、先頭 {0:N0} 件を表示 — 入力して絞り込み</sys:String>
+  <sys:String x:Key="ListMatchesCapped">{1:N0} 件中 {0:N0} 件以上が一致（上限）</sys:String>
+  <sys:String x:Key="ListMatches">{1:N0} 件中 {0:N0} 件が一致</sys:String>
+  <sys:String x:Key="CharInfoNotLoaded">キャラクター情報が読み込まれていません。</sys:String>
+  <sys:String x:Key="ItemInfoNotLoaded">アイテム情報が読み込まれていません。</sys:String>
+  <sys:String x:Key="LocalizationNotLoaded">ローカライズが読み込まれていません。</sys:String>
+  <sys:String x:Key="FindItemsNone">読み込んだセーブに所持アイテムがありません。</sys:String>
+  <sys:String x:Key="FindItemsSnapshot">他のウィンドウで編集した後は「更新」で一覧を作り直してください。</sys:String>
+  <sys:String x:Key="CharRefsNone">CharacterKey の参照が見つかりません。</sys:String>
+  <sys:String x:Key="CharRefsTotal">参照は合計 {0:N0} 件です。</sys:String>
+  <sys:String x:Key="CharRefsCapped">先頭の {0:N0} 件のみ表示しています。</sys:String>
+  <sys:String x:Key="CustomSetName">カスタムセット {0}</sys:String>
+  <sys:String x:Key="CustomSetUnnamed">カスタムセット（宝石 {0} 個）</sys:String>
+  <sys:String x:Key="SocketNoIteminfoRow">ゲームデータ未読込：宝石の耐久値が不明です</sys:String>
+  <sys:String x:Key="SocketStaleRow">他の画面でセーブが変更されました：ウィンドウを開き直してください</sys:String>
+  <sys:String x:Key="SocketFilled">装着済み</sys:String>
+  <sys:String x:Key="SocketFilledClosed">装着済み（スロットは閉じています。次の編集で開きます）</sys:String>
+  <sys:String x:Key="SocketOpen">空き</sys:String>
+  <sys:String x:Key="SocketClosed">閉（装着時に開きます）</sys:String>
+  <sys:String x:Key="DyeLoading">染色できるアイテムを読み込み中…</sys:String>
+  <sys:String x:Key="DyeNoGameData">染色のゲームデータが読み込まれていません。先にゲームのフォルダーを設定してください。</sys:String>
+  <sys:String x:Key="DyeNone">このセーブに染色できるアイテムはありません。</sys:String>
+  <sys:String x:Key="DyeCount">{0:N0} 件</sys:String>
+  <sys:String x:Key="DyeNoPending">変更はありません。</sys:String>
+  <sys:String x:Key="MaxStackHint">最大スタック: {0:N0}</sys:String>
+  <sys:String x:Key="IconsInaccessible">アイコン: キャッシュフォルダーにアクセスできません</sys:String>
+  <sys:String x:Key="IconsEmpty">アイコン: なし（ツール → ゲームデータからアイコンを抽出…）</sys:String>
+  <sys:String x:Key="IconsDecodeFailed">アイコン: {0:N0} ファイル、{1} 件が読み込めません（{2}）</sys:String>
+  <sys:String x:Key="IconsCount">アイコン: {0:N0} ファイル</sys:String>
+  <sys:String x:Key="LocStatusNotLoaded">ローカライズ: 未読込</sys:String>
+  <sys:String x:Key="LocStatusEntries">{0:N0} 件</sys:String>
+  <sys:String x:Key="LocStatusNoPaloc">PALOC なし</sys:String>
+  <sys:String x:Key="LocStatusItems">アイテム {0:N0} 件</sys:String>
+  <sys:String x:Key="LocStatus">ローカライズ: {0}</sys:String>
+  <sys:String x:Key="GrantNoInventory">このセーブに所持品のブロックがありません。</sys:String>
+  <sys:String x:Key="GrantReadFailed">所持品を読み込めませんでした: {0}</sys:String>
+  <sys:String x:Key="GrantNoContainers">所持品にコンテナーがありません。</sys:String>
+  <sys:String x:Key="GrantNoContainer">このセーブにはキー {0} のコンテナーがまだありません。</sys:String>
+  <sys:String x:Key="GrantEmptyContainer">コンテナー {0} は空のため、コピー元のアイテムがありません。先にゲーム内で何か入れてからやり直してください。</sys:String>
+  <sys:String x:Key="GrantFailed">付与に失敗しました: {0}</sys:String>
+  <sys:String x:Key="MountUseSigil">ゲームを起動し、クエストアーティファクトの印章を使うと解放が完了します。</sys:String>
+  <sys:String x:Key="MountUnsupported">対応していない解放方法です: {0}</sys:String>
+  <sys:String x:Key="DragonInsertFailed">ドラゴンを追加できませんでした: {0}</sys:String>
+  <sys:String x:Key="MapActiveChar">操作中のキャラクター: {0}</sys:String>
+  <sys:String x:Key="AbyssNoOwnerLevel">（レベル名なし）</sys:String>
+  <sys:String x:Key="BackupWriteFailed">バックアップを {0} に書き込めませんでした: {1}</sys:String>
+  <sys:String x:Key="ChallengeAlreadyComplete">既に完了しています</sys:String>
+  <sys:String x:Key="ChallengeClaimInGame">完了済み：報酬はゲーム内で受け取ってください</sys:String>
+  <sys:String x:Key="ChallengeMultiStep">複数段階のチャレンジ（{0}）のため、この方法では対応できません</sys:String>
+  <sys:String x:Key="ChallengeNotPickedUp">アーティファクトをまだゲーム内で入手していません</sys:String>
+  <sys:String x:Key="ChallengeUnexpectedData">想定外のセーブデータ（{0}）</sys:String>
+  <sys:String x:Key="GemPickerPick">選択</sys:String>
+  <sys:String x:Key="GemPickerPickTip">この宝石を選択したソケットに装着します。</sys:String>
+  <sys:String x:Key="ItemPickerToBag">+ バッグ</sys:String>
 </ResourceDictionary>

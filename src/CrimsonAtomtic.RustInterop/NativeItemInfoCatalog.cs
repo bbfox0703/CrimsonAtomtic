@@ -1,5 +1,4 @@
 using System.Buffers;
-using System.Runtime.InteropServices;
 using System.Text;
 
 namespace CrimsonAtomtic.RustInterop;
@@ -40,7 +39,7 @@ public sealed class NativeItemInfoCatalog : IItemInfoCatalog
             throw new CrimsonSaveException(rc,
                 $"crimson_iteminfo_load_from_file({path}) failed: {ErrorName(rc)}");
         }
-        return Build(CrimsonItemInfoHandle.FromOwnedPointer(raw));
+        return Build(OwnedHandle.Own<CrimsonItemInfoHandle>(raw));
     }
 
     /// <summary>Load iteminfo from already-extracted bytes (preferred).</summary>
@@ -56,7 +55,7 @@ public sealed class NativeItemInfoCatalog : IItemInfoCatalog
                     throw new CrimsonSaveException(rc,
                         $"crimson_iteminfo_load_from_bytes(bytes={bytes.Length}) failed: {ErrorName(rc)}");
                 }
-                return Build(CrimsonItemInfoHandle.FromOwnedPointer(raw));
+                return Build(OwnedHandle.Own<CrimsonItemInfoHandle>(raw));
             }
         }
     }
@@ -79,16 +78,44 @@ public sealed class NativeItemInfoCatalog : IItemInfoCatalog
                     p, (nuint)body.Length, h, (nuint)header.Length, out var raw);
                 if (rc == NativeMethods.BODY_PARSE)
                 {
-                    return LoadFromBytes(body);
+                    // Pre-2.06 data: the names are in the body. If the body-only
+                    // load names nothing, the header was a 2.06 one the parser
+                    // refused, and nameless items would only hide that.
+                    var bodyOnly = LoadFromBytes(body);
+                    if (!bodyOnly.NamesAnyOfFirst(64))
+                    {
+                        bodyOnly.Dispose();
+                        throw new CrimsonSaveException(rc,
+                            "crimson_iteminfo_load_from_bytes_with_header refused the header "
+                            + $"({ErrorName(rc)}), and the body alone names no item.");
+                    }
+                    return bodyOnly;
                 }
                 if (rc != NativeMethods.OK)
                 {
                     throw new CrimsonSaveException(rc,
                         $"crimson_iteminfo_load_from_bytes_with_header(bytes={body.Length}, header={header.Length}) failed: {ErrorName(rc)}");
                 }
-                return Build(CrimsonItemInfoHandle.FromOwnedPointer(raw));
+                return Build(OwnedHandle.Own<CrimsonItemInfoHandle>(raw));
             }
         }
+    }
+
+    // True when at least one of the first <paramref name="sample"/> rows has a name.
+    private bool NamesAnyOfFirst(int sample)
+    {
+        for (var i = 0; i < sample; i++)
+        {
+            if (GetEntry(i) is not { } e)
+            {
+                return false;
+            }
+            if (!string.IsNullOrEmpty(e.StringKey))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static NativeItemInfoCatalog Build(CrimsonItemInfoHandle handle)
@@ -429,42 +456,14 @@ public sealed class NativeItemInfoCatalog : IItemInfoCatalog
         _handle.Dispose();
     }
 
-    private static string ErrorName(int code) => code switch
-    {
-        NativeMethods.OK                    => "OK",
-        NativeMethods.NULL_ARG              => "NULL_ARG",
-        NativeMethods.INVALID_PATH          => "INVALID_PATH",
-        NativeMethods.IO                    => "IO",
-        NativeMethods.BODY_PARSE            => "BODY_PARSE",
-        NativeMethods.OUT_OF_RANGE          => "OUT_OF_RANGE",
-        NativeMethods.BUFFER_TOO_SMALL      => "BUFFER_TOO_SMALL",
-        NativeMethods.NOT_FOUND             => "NOT_FOUND",
-        NativeMethods.PANIC                 => "PANIC",
-        _                                   => $"UNKNOWN({code})",
-    };
+    private static string ErrorName(int code) => CrimsonErrorCode.Name(code);
 }
 
 /// <summary>
 /// SafeHandle wrapper for the native <c>CrimsonItemInfoHandle*</c>.
 /// Releases via <c>crimson_iteminfo_free</c>.
 /// </summary>
-internal sealed class CrimsonItemInfoHandle : SafeHandle
+internal sealed class CrimsonItemInfoHandle : OwnedHandle
 {
-    // CA1419: parameterless ctor matching the type's visibility.
-    public CrimsonItemInfoHandle() : base(IntPtr.Zero, ownsHandle: true) { }
-
-    public static CrimsonItemInfoHandle FromOwnedPointer(IntPtr ptr)
-    {
-        var h = new CrimsonItemInfoHandle();
-        h.SetHandle(ptr);
-        return h;
-    }
-
-    public override bool IsInvalid => handle == IntPtr.Zero;
-
-    protected override bool ReleaseHandle()
-    {
-        NativeMethods.ItemInfoFree(handle);
-        return true;
-    }
+    private protected override void Free(IntPtr ptr) => NativeMethods.ItemInfoFree(ptr);
 }

@@ -38,9 +38,8 @@ public sealed partial class FindItemsViewModel : ObservableObject
 
     /// <summary>
     /// Snapshot version captured at the last successful list call.
-    /// Surfaced via <see cref="SnapshotInfoText"/> so the user can
-    /// tell whether their snapshot is fresh against the current
-    /// save state — see <see cref="IsStale"/>.
+    /// A different one in the loader means the rows are stale
+    /// (<see cref="IsStale"/>).
     /// </summary>
     private ulong _snapshotVersion;
 
@@ -66,10 +65,26 @@ public sealed partial class FindItemsViewModel : ObservableObject
 
     /// <summary>
     /// Invoked by the code-behind click handler when the user clicks
-    /// the "Go" button. Public so the AXAML.cs in this assembly can
-    /// call it without reaching into private state.
+    /// the "Go" button. When the save changed since the list was built,
+    /// the row's position may name a different item, so the list is
+    /// rebuilt first and the item found again by its inventory and item
+    /// number; an item that is gone is not navigated to.
     /// </summary>
-    public void RequestGoto(FindItemsRow row) => GotoRequested?.Invoke(row);
+    public void RequestGoto(FindItemsRow row)
+    {
+        if (IsStale)
+        {
+            Refresh();
+            var again = _allRows.Find(r => r.InventoryKey == row.InventoryKey && r.ItemNo == row.ItemNo);
+            if (again is null)
+            {
+                return;
+            }
+            SelectedRow = again;
+            row = again;
+        }
+        GotoRequested?.Invoke(row);
+    }
 
     public string? SecondaryLanguage { get; }
     public bool HasSecondary => !string.IsNullOrEmpty(SecondaryLanguage);
@@ -118,31 +133,23 @@ public sealed partial class FindItemsViewModel : ObservableObject
         {
             if (TotalSlots == 0)
             {
-                return "Loaded save has no inventory items.";
+                return UiText.Get("FindItemsNone", "The loaded save has no inventory items.");
             }
             if (string.IsNullOrEmpty(SearchText))
             {
-                return $"Showing first {Results.Count:N0} of {TotalSlots:N0} slots — type to filter.";
+                return UiText.Format("ListShowingFirst", "Showing first {0:N0} of {1:N0} — type to filter.", Results.Count, TotalSlots);
             }
             return Results.Count >= MaxResults
-                ? $"{Results.Count:N0}+ matches (capped) of {TotalSlots:N0}."
-                : $"{Results.Count:N0} matches of {TotalSlots:N0}.";
+                ? UiText.Format("ListMatchesCapped", "{0:N0}+ matches (capped) of {1:N0}.", Results.Count, TotalSlots)
+                : UiText.Format("ListMatches", "{0:N0} matches of {1:N0}.", Results.Count, TotalSlots);
         }
     }
 
     /// <summary>
-    /// Footer hint about the snapshot freshness. The actual live
-    /// version check fires on demand via <see cref="IsStale"/>; this
-    /// string just describes the snapshot the dialog is currently
-    /// showing.
-    /// </summary>
-    public string SnapshotInfoText =>
-        $"Snapshot v{_snapshotVersion}. Click Refresh after editing elsewhere to re-list.";
-
-    /// <summary>
     /// True iff the loaded save has bumped its mutation version since
-    /// this dialog last listed. Calls one cheap FFI (u64 read). Used
-    /// by the Refresh button's CanExecute and the footer indicator.
+    /// this dialog last listed. Calls one cheap FFI (u64 read). Checked
+    /// before a Go-to (see <see cref="RequestGoto"/>) and shown by the
+    /// footer indicator.
     /// </summary>
     public bool IsStale
     {
@@ -192,7 +199,6 @@ public sealed partial class FindItemsViewModel : ObservableObject
             return c != 0 ? c : a.SlotNo.CompareTo(b.SlotNo);
         });
         ApplyFilter();
-        OnPropertyChanged(nameof(SnapshotInfoText));
         OnPropertyChanged(nameof(IsStale));
     }
 
@@ -379,21 +385,11 @@ public sealed record ItemFlagChipModel(string Label, string Tooltip)
         foreach (var d in defs)
         {
             if ((flags & d.Bit) == 0) continue;
-            var label = LookupUiResourceString(d.LabelKey) ?? d.LabelFallback;
-            var tip = LookupUiResourceString(d.TipKey) ?? d.TipFallback;
+            var label = UiText.Find(d.LabelKey) ?? d.LabelFallback;
+            var tip = UiText.Find(d.TipKey) ?? d.TipFallback;
             chips.Add(new ItemFlagChipModel(label, tip));
         }
         return chips;
-    }
-
-    private static string? LookupUiResourceString(string key)
-    {
-        if (Avalonia.Application.Current?.TryGetResource(key, null, out var v) == true
-            && v is string s)
-        {
-            return s;
-        }
-        return null;
     }
 
     private readonly record struct FlagDef(

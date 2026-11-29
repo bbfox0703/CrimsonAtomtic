@@ -21,12 +21,12 @@ from common.cli import require_args
 
 def main():
     p = argparse.ArgumentParser(
-        prog="extract_iteminfo.py",
-        description="Extract iteminfo.pabgb from a Crimson Desert install "
-                    "and emit one JSON record per item.",
+        prog="extract_save.py",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    p.add_argument("--game-dir", required=True, help="path to a Crimson Desert install")
-    p.add_argument("--out", required=True, help="output directory")
+    p.add_argument("--save", type=Path, help="path to a save.save file")
+    p.add_argument("--out", type=Path, required=True, help="output directory")
     require_args(p)  # prints help + sys.exit(2) when no args are given
     args = p.parse_args()
     ...
@@ -40,11 +40,10 @@ Without `require_args`, argparse exits silently with a one-line error when a req
 ### 2. Docstring header on every script
 
 ```python
-"""extract_iteminfo.py — pull iteminfo.pabgb and emit JSONL.
+"""extract_save.py — decrypt + decompress a Crimson Desert .save file.
 
-Input:  --game-dir <CrimsonDesert install root>
-Output: <out>/items.jsonl (one item record per line)
-Versions tested: 1.05, 1.06.
+Reads a single save file and writes <out>/<slot>.json (metadata) and
+<out>/<slot>.bin (the decompressed body).
 """
 ```
 
@@ -62,13 +61,13 @@ The docstring is what `--help` prints as the description. Keep it usable.
 
 ### 5. Shared helpers go in `common/`
 
-- CLI boilerplate: `common/cli.py`
+- CLI boilerplate, and loading `crimson_rs` (`load_crimson_rs()`, never `import crimson_rs` in a tool): `common/cli.py`
 - Game path discovery / version detection: `common/paths.py`
 - Anything reused by more than one script: add to `common/`, don't copy-paste.
 
 ### 6. `crimson_rs` is the only allowed binary-format dependency
 
-Tools call `import crimson_rs`. They **do not** re-implement byte-level parsing in Python. If a format isn't yet in `crimson-rs`, either:
+Tools get it from `load_crimson_rs()`. They **do not** re-implement byte-level parsing in Python. If a format isn't yet in `crimson-rs`, either:
 
 - Add it to `crimson-rs` (preferred); or
 - Write the Python prototype in a clearly-named scratch file (e.g. `inspect/_proto_<format>.py`) and remove it once `crimson-rs` lands the parser.
@@ -78,13 +77,17 @@ The `_proto_` prefix marks scratch code that **will be deleted**, not maintained
 ### 7. No data committed under `tools/`
 
 - Outputs go to `../data/<version>/` (gitignored) or `../out/` (gitignored).
-- If a tool needs a fixture, it goes under `tests/fixtures/` with a `README.md` explaining what it is.
+- Test data is built in the test or in `tests/conftest.py`. A fixture file, if one is ever needed, goes under `tests/fixtures/` (none yet) with a `README.md` explaining what it is.
+
+### 8. `uv run ruff check tools` is clean
+
+CI runs it. A finding is fixed in the code; a rule is switched off in `pyproject.toml` only with a written reason.
 
 ## Naming convention
 
-- File: `<verb>_<target>.py` — `extract_iteminfo.py`, `diff_paloc.py`, `inspect_save.py`.
+- File: `<verb>_<target>.py` — `extract_save.py`, `dump_challenges.py`, `inspect_save_body.py`.
 - Folder: by verb category — `extract/`, `diff/`, `inspect/`, `analyze/`.
-- No `_test_*.py` / `_trace*.py` / `diag_*.py` clutter at top level. Real tests go in `tests/` (when we have any); throwaway scripts go in `inspect/_proto_*.py` and get deleted.
+- No `_test_*.py` / `_trace*.py` / `diag_*.py` clutter at top level. Real tests go in `tests/` (run `uv run pytest`); throwaway scripts go in `inspect/_proto_*.py` and get deleted.
 
 ## Adding a new tool
 
@@ -106,7 +109,7 @@ From the project root:
 .\scripts\setup_python_env.ps1
 
 # Then any tool:
-python tools\extract\extract_iteminfo.py --game-dir "D:\SteamLibrary\steamapps\common\Crimson Desert" --out data\1.06\
+uv run python tools\extract\extract_save.py --save <path to save.save> --out data\_saves\
 ```
 
-The setup script creates `.venv\`, installs `crimson_rs` from `vendor/crimson-rs` via `maturin develop`, and is idempotent.
+The setup script creates `.venv\` with uv, builds `crimson_rs` from `vendor/crimson-rs` into it, and is idempotent. Never call `python` or `pip` directly: [docs/dev-workflow.md](../docs/dev-workflow.md#python).

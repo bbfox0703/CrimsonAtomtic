@@ -35,7 +35,7 @@ Versions tested: 1.06.
 Example — dump every key field across two save snapshots into one file,
 ready for duckdb:
 
-    python tools/analyze/dump_save_fields.py \\
+    uv run python tools/analyze/dump_save_fields.py \\
         --save "C:/path/to/slot0/save.save" \\
         --save "X:/backups/1.06/2026-04-29/slot0/save.save" \\
         --include-array-elements \\
@@ -52,13 +52,15 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Iterator, TextIO
+from types import ModuleType
+from typing import Any, TextIO
 
 # Make tools/ importable when run as a plain script.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from common.cli import require_args  # noqa: E402
+from common.cli import load_crimson_rs, require_args  # noqa: E402
 
 SCALAR_KINDS = ("fixed_prefix", "fixed_suffix")
 
@@ -292,13 +294,12 @@ def _dynamic_array_rows(
 
 
 def process_save(
+    crimson_rs: ModuleType,
     save_path: Path,
     save_id: str,
     include_array: bool,
     sink: TextIO,
 ) -> tuple[int, int]:
-    import crimson_rs  # type: ignore[import-not-found]
-
     parsed = crimson_rs.parse_save_from_file(str(save_path))
     body: bytes = parsed["body"]
     decoded = crimson_rs.decode_save_body_blocks(body)
@@ -316,17 +317,7 @@ def main() -> int:
     require_args(parser)
     args = parser.parse_args()
 
-    try:
-        import crimson_rs  # noqa: F401
-    except ImportError as e:
-        print(
-            "crimson_rs is not importable. "
-            "Run scripts\\setup_python_env.ps1 to install it from "
-            "vendor/crimson-rs.\n"
-            f"  underlying error: {e}",
-            file=sys.stderr,
-        )
-        return 1
+    crimson_rs = load_crimson_rs()
 
     saves: list[Path] = []
     for s in args.save:
@@ -356,7 +347,7 @@ def main() -> int:
         for s in saves:
             sid = args.save_id if args.save_id else derive_save_id(s)
             block_count, row_count = process_save(
-                s, sid, args.include_array_elements, out_handle
+                crimson_rs, s, sid, args.include_array_elements, out_handle
             )
             total_rows += row_count
             print(
