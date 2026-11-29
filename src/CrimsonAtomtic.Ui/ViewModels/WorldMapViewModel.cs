@@ -163,7 +163,7 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
         ISaveLoader loader, IPlatformPaths paths, LocalizationProvider localization)
     {
         ArgumentNullException.ThrowIfNull(paths);
-        var saved = AppSettingsStore.Load(paths.LocalAppDataDirectory).WorldMapPath;
+        var saved = AppSettingsStore.Current(paths.LocalAppDataDirectory).WorldMapPath;
         var bitmap = await Task.Run(() => WorldMapBasemapService.TryLoad(saved));
         return new WorldMapViewModel(loader, paths, localization, bitmap, bitmap is null ? null : saved);
     }
@@ -351,10 +351,7 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
 
     private void PersistPathToSettings(string path)
     {
-        var existing = AppSettingsStore.Load(_paths.LocalAppDataDirectory);
-        AppSettingsStore.TrySave(
-            _paths.LocalAppDataDirectory,
-            existing with { WorldMapPath = path });
+        AppSettingsStore.UpdateAsync(_paths.LocalAppDataDirectory, s => s with { WorldMapPath = path }).SafeFireAndForget();
     }
 
     /// <summary>

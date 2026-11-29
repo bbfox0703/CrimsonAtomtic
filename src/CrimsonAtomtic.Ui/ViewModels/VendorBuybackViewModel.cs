@@ -329,7 +329,7 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
     /// removed one (list-shift contract — without this, a follow-up
     /// remove on a sibling would target the wrong element).
     /// </summary>
-    internal void ApplyRemove(VendorBuybackRow row)
+    internal async Task ApplyRemoveAsync(VendorBuybackRow row)
     {
         if (WriteGate.IsBusy)
         {
@@ -351,17 +351,20 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
                                          && r.StoreElementIdx == row.StoreElementIdx);
         try
         {
-            if (isLast)
+            await WriteGate.RunAsync(() =>
             {
-                _loader.SetObjectListPresent(row.BlockIndex, path, (int)row.BuybackListFieldIdx, makePresent: false);
-            }
-            else
-            {
-                _loader.ListRemoveElement(
-                    row.BlockIndex, path,
-                    (int)row.BuybackListFieldIdx,
-                    (int)row.BuybackElementIdx);
-            }
+                if (isLast)
+                {
+                    _loader.SetObjectListPresent(row.BlockIndex, path, (int)row.BuybackListFieldIdx, makePresent: false);
+                }
+                else
+                {
+                    _loader.ListRemoveElement(
+                        row.BlockIndex, path,
+                        (int)row.BuybackListFieldIdx,
+                        (int)row.BuybackElementIdx);
+                }
+            });
         }
         catch (CrimsonSaveException ex)
         {
@@ -502,7 +505,7 @@ public sealed partial class VendorBuybackRow : ObservableObject
     }
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
-    private void Remove() => _parent.ApplyRemove(this);
+    private Task RemoveAsync() => _parent.ApplyRemoveAsync(this);
 
     /// <summary>
     /// Jump to this sold item's ItemSaveData in the main window's

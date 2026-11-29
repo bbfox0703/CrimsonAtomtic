@@ -180,7 +180,7 @@ public sealed class ConcurrentEditTests(GameDataFixture game)
         var before = LiveEdit.Dump(s.Loader.LoadBlockDetails(s.Save.Path, block.Index));
         row.NewName = "Moved";
 
-        rename.ApplyRename(row);
+        await rename.ApplyRenameAsync(row);
 
         Assert.NotNull(row.LastError);
         Assert.False(rename.IsDirty);

@@ -61,7 +61,7 @@ public sealed partial class MainWindowViewModel
             return paths.FallbackSaveRoot;
         }
 
-        var preferred = AppSettingsStore.Load(paths.LocalAppDataDirectory).PreferredPlatform;
+        var preferred = AppSettingsStore.Current(paths.LocalAppDataDirectory).PreferredPlatform;
         if (!string.IsNullOrEmpty(preferred)
             && Enum.TryParse<SavePlatform>(preferred, ignoreCase: true, out var preferredEnum))
         {
@@ -102,14 +102,14 @@ public sealed partial class MainWindowViewModel
         {
             return;
         }
-        var existing = AppSettingsStore.Load(paths.LocalAppDataDirectory);
+        var existing = AppSettingsStore.Current(paths.LocalAppDataDirectory);
         var serialized = platform.ToString();
         if (string.Equals(existing.PreferredPlatform, serialized, StringComparison.Ordinal))
         {
             return; // already at this value; skip the write
         }
-        AppSettingsStore.TrySave(paths.LocalAppDataDirectory,
-            existing with { PreferredPlatform = serialized });
+        AppSettingsStore.UpdateAsync(
+            paths.LocalAppDataDirectory, s => s with { PreferredPlatform = serialized }).SafeFireAndForget();
     }
 
     /// <summary>
@@ -124,6 +124,8 @@ public sealed partial class MainWindowViewModel
         {
             return;
         }
+        // An edit under way still writes to the document it started on.
+        using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
         // Parsing and decoding a save takes seconds on a big one; the UI
         // stays responsive meanwhile. A failure throws to the caller.
         IsBusy = true;
@@ -215,9 +217,14 @@ public sealed partial class MainWindowViewModel
         }
         if (!await ConfirmStructuralEditOrAbortAsync()
             || !await ConfirmHmacRewrapOrAbortAsync()
-            || !await ConfirmOverwriteExternalChangeAsync(path)
-            || !await BackupBeforeWriteAsync(path)
-            || !await TryWriteAsync(path))
+            || !await ConfirmOverwriteExternalChangeAsync(path))
+        {
+            return;
+        }
+        // Held until the document is marked clean, so no edit falls between
+        // the file and the count of unsaved ones.
+        using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
+        if (!await BackupBeforeWriteAsync(path) || !await TryWriteAsync(path))
         {
             return;
         }
@@ -239,7 +246,7 @@ public sealed partial class MainWindowViewModel
     {
         try
         {
-            loader.WriteToFile(path);
+            await Task.Run(() => loader.WriteToFile(path));
             return true;
         }
         catch (Exception ex) when (ex is CrimsonSaveException or IOException or UnauthorizedAccessException
@@ -385,6 +392,7 @@ public sealed partial class MainWindowViewModel
         {
             return;
         }
+        using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
         // Save As to a brand-new path has nothing to back up (SkippedNoSource).
         if (!await BackupBeforeWriteAsync(destinationPath) || !await TryWriteAsync(destinationPath))
         {
@@ -401,7 +409,7 @@ public sealed partial class MainWindowViewModel
         // The write already succeeded, so a reload failure says so.
         try
         {
-            Summary = loader.Load(destinationPath);
+            Summary = await Task.Run(() => loader.Load(destinationPath));
         }
         catch (CrimsonSaveException ex)
         {

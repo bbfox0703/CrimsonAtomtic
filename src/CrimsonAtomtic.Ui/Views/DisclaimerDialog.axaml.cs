@@ -62,9 +62,8 @@ public sealed partial class DisclaimerDialog : Window
         var accepted = result == true;
         if (accepted)
         {
-            AppSettingsStore.TrySave(
-                localAppDataDirectory,
-                settings with { DisclaimerAcceptedVersion = CurrentVersion });
+            await AppSettingsStore.UpdateAsync(
+                localAppDataDirectory, s => s with { DisclaimerAcceptedVersion = CurrentVersion });
         }
         return accepted;
     }

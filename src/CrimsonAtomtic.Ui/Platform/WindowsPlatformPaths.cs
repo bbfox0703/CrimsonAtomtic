@@ -159,7 +159,7 @@ public sealed class WindowsPlatformPaths : IPlatformPaths
         get
         {
             // 1) User override from settings.json.
-            var stored = AppSettingsStore.Load(LocalAppDataDirectory).GameInstallRoot;
+            var stored = AppSettingsStore.Current(LocalAppDataDirectory).GameInstallRoot;
             if (!string.IsNullOrWhiteSpace(stored)
                 && SteamLibraryProbe.LooksLikeCrimsonDesertInstall(stored))
             {

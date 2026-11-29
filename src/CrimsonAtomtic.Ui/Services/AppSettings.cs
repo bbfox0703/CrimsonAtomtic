@@ -152,7 +152,8 @@ public sealed record CustomGemSet
 public sealed partial class AppSettingsJsonContext : JsonSerializerContext;
 
 /// <summary>
-/// Read / write helpers for <see cref="AppSettings"/>. A missing or
+/// The settings of a run: read from disk once, at startup, kept in memory,
+/// and written in the background on every change. A missing or
 /// unreadable file loads as the default settings; a file that is not
 /// valid settings JSON is renamed aside (<c>settings.corrupt-*.json</c>)
 /// first, so the user's choices are not overwritten by the next save.
@@ -160,6 +161,54 @@ public sealed partial class AppSettingsJsonContext : JsonSerializerContext;
 public static class AppSettingsStore
 {
     public const string FileName = "settings.json";
+
+    private static readonly Lock Sync = new();
+    private static readonly Dictionary<string, AppSettings> InMemory = new(StringComparer.OrdinalIgnoreCase);
+    private static Task _writes = Task.CompletedTask;
+
+    /// <summary>The settings as they are now; only the first call reads the file.</summary>
+    public static AppSettings Current(string localAppDataDirectory)
+    {
+        lock (Sync)
+        {
+            if (!InMemory.TryGetValue(localAppDataDirectory, out var settings))
+            {
+                InMemory[localAppDataDirectory] = settings = Load(localAppDataDirectory);
+            }
+            return settings;
+        }
+    }
+
+    /// <summary>
+    /// Change the settings. <see cref="Current"/> has the change at once; the
+    /// task is the file's write, in order after the earlier ones, and says
+    /// whether it succeeded.
+    /// </summary>
+    public static Task<bool> UpdateAsync(string localAppDataDirectory, Func<AppSettings, AppSettings> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        lock (Sync)
+        {
+            var updated = change(Current(localAppDataDirectory));
+            InMemory[localAppDataDirectory] = updated;
+            var write = _writes.ContinueWith(
+                _ => TrySave(localAppDataDirectory, updated),
+                CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            _writes = write;
+            return write;
+        }
+    }
+
+    /// <summary>Wait for the writes still under way, for the end of the run.</summary>
+    public static bool Flush(TimeSpan timeout)
+    {
+        Task writes;
+        lock (Sync)
+        {
+            writes = _writes;
+        }
+        return writes.Wait(timeout);
+    }
 
     /// <summary>Load settings from <paramref name="localAppDataDirectory"/>. Never throws.</summary>
     public static AppSettings Load(string localAppDataDirectory)

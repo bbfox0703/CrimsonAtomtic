@@ -303,7 +303,7 @@ public sealed partial class RenameMercenaryViewModel : ObservableObject
     /// write via <see cref="ISaveLoader.SetInlineBytesField"/>. Sets
     /// <see cref="MercenaryRow.AppliedName"/> on success.
     /// </summary>
-    internal void ApplyRename(MercenaryRow row)
+    internal async Task ApplyRenameAsync(MercenaryRow row)
     {
         var newName = row.NewName ?? string.Empty;
         if (newName == (row.AppliedName ?? row.OriginalName))
@@ -344,7 +344,7 @@ public sealed partial class RenameMercenaryViewModel : ObservableObject
         var path = new[] { new PathStep((uint)_listFieldIdx, (uint)row.Index) };
         try
         {
-            _loader.SetInlineBytesField(_topBlockIdx, path, _nameFieldIdx, bytes);
+            await WriteGate.RunAsync(() => _loader.SetInlineBytesField(_topBlockIdx, path, _nameFieldIdx, bytes));
         }
         catch (CrimsonSaveException ex)
         {
@@ -562,5 +562,5 @@ public sealed partial class MercenaryRow : ObservableObject
     // tied to the typed text would lag behind it. ApplyRename refuses an
     // empty or unchanged name and says why.
     [RelayCommand]
-    private void Apply() => _parent.ApplyRename(this);
+    private Task ApplyAsync() => _parent.ApplyRenameAsync(this);
 }

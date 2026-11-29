@@ -117,7 +117,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         var row = h.Vm.Slots[0];
         var red = row.R = Other(row.R);
 
-        row.ApplyCommand.Execute(null);
+        await row.ApplyCommand.ExecuteAsync(null);
 
         Assert.Equal("Applied: R.", row.LastError);
         Assert.Equal(1, h.Loader.Count(nameof(ISaveLoader.RunDeferred)));
@@ -144,14 +144,14 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         var row = h.Vm.Slots[0];
 
         row.Grime = 40;
-        row.ApplyCommand.Execute(null);
+        await row.ApplyCommand.ExecuteAsync(null);
         Assert.Equal("Applied: Grime.", row.LastError);
         Assert.Equal(40, LiveEdit.Scalar(h.Elements()[0], SaveSchemaNames.GrimeOpacity));
         Assert.Equal(0, h.Loader.Count(nameof(ISaveLoader.SetScalarField)));
 
         // The field is present now, so the second Apply writes it in place.
         row.Grime = -3;
-        row.ApplyCommand.Execute(null);
+        await row.ApplyCommand.ExecuteAsync(null);
         Assert.Equal("Applied: Grime.", row.LastError);
         Assert.Equal(1, h.Loader.Count(nameof(ISaveLoader.SetScalarField)));
         Assert.Equal(-3, LiveEdit.Scalar(h.ElementsOnDisk()[0], SaveSchemaNames.GrimeOpacity));
@@ -166,17 +166,17 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         var original = row.R;
 
         row.R = Other(original);
-        row.ApplyCommand.Execute(null);
+        await row.ApplyCommand.ExecuteAsync(null);
         Assert.Equal(Other(original), LiveEdit.Scalar(h.Elements()[0], SaveSchemaNames.DyeColorR));
 
         row.R = original;
-        row.ApplyCommand.Execute(null);
+        await row.ApplyCommand.ExecuteAsync(null);
         Assert.Equal("Applied: R.", row.LastError);
         Assert.Equal(original, LiveEdit.Scalar(h.ElementsOnDisk()[0], SaveSchemaNames.DyeColorR));
         Assert.Equal(2, h.Journal.Count);
 
         var version = h.Loader.GetMutationVersion();
-        row.ApplyCommand.Execute(null);
+        await row.ApplyCommand.ExecuteAsync(null);
         Assert.Equal("No pending changes.", row.LastError);
         Assert.Equal(version, h.Loader.GetMutationVersion());
         Assert.Equal(2, h.Journal.Count);
@@ -192,7 +192,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
     {
         using var h = await FindAddableAsync();
         if (h is null) return;
-        h.Vm.AddSlotCommand.Execute(null);
+        await h.Vm.AddSlotCommand.ExecuteAsync(null);
         var row = h.Vm.Slots[^1];
         var theme = h.Vm.ColorGroupOptions[^1];
         var material = h.Vm.MaterialOptions[^1];
@@ -201,7 +201,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         row.SelectedColorGroup = theme;
         row.SelectedMaterial = material;
 
-        row.ApplyCommand.Execute(null);
+        await row.ApplyCommand.ExecuteAsync(null);
 
         Assert.Equal("Applied: R, G, A, ColorGroup, Material.", row.LastError);
         var e = h.ElementsOnDisk()[^1];
@@ -230,7 +230,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         var green = row.G = Other(row.G);
         h.Loader.Fail = c => c.Op == nameof(ISaveLoader.SetScalarField) && c.Ordinal == 2;
 
-        row.ApplyCommand.Execute(null);
+        await row.ApplyCommand.ExecuteAsync(null);
 
         Assert.Equal(1, h.Loader.Injected);
         Assert.Contains("nothing applied", row.LastError, StringComparison.Ordinal);
@@ -238,7 +238,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         Assert.False(h.Vm.IsDirty);
         Assert.Equal(0, h.Journal.Count);
 
-        row.ApplyCommand.Execute(null);
+        await row.ApplyCommand.ExecuteAsync(null);
         Assert.Equal("Applied: R, G.", row.LastError);
         Assert.Equal(red, LiveEdit.Scalar(h.Elements()[0], SaveSchemaNames.DyeColorR));
         Assert.Equal(green, LiveEdit.Scalar(h.Elements()[0], SaveSchemaNames.DyeColorG));
@@ -255,7 +255,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         h.Loader.ErrorCode = CrimsonErrorCode.MutationInvalid;
         h.Loader.Fail = c => c.Op == FaultInjectingLoader.Commit && c.Ordinal == 1;
 
-        row.ApplyCommand.Execute(null);
+        await row.ApplyCommand.ExecuteAsync(null);
 
         Assert.Equal(1, h.Loader.Injected);
         Assert.Contains("nothing applied", row.LastError, StringComparison.Ordinal);
@@ -263,7 +263,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         Assert.False(h.Vm.IsDirty);
         Assert.Equal(0, h.Journal.Count);
 
-        row.ApplyCommand.Execute(null);
+        await row.ApplyCommand.ExecuteAsync(null);
         Assert.Equal("Applied: R.", row.LastError);
         Assert.Equal(red, LiveEdit.Scalar(h.Elements()[0], SaveSchemaNames.DyeColorR));
     }
@@ -281,12 +281,12 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         LiveEdit.TouchElsewhere(h.Loader, h.Save.Path);
         var version = h.Loader.GetMutationVersion();
 
-        row.ApplyCommand.Execute(null);
+        await row.ApplyCommand.ExecuteAsync(null);
         Assert.Contains("another window", row.LastError, StringComparison.Ordinal);
         Assert.Equal(version, h.Loader.GetMutationVersion());
-        h.Vm.AddSlotCommand.Execute(null);
+        await h.Vm.AddSlotCommand.ExecuteAsync(null);
         Assert.Equal(version, h.Loader.GetMutationVersion());
-        row.RemoveCommand.Execute(null);
+        await row.RemoveCommand.ExecuteAsync(null);
         Assert.Equal(version, h.Loader.GetMutationVersion());
 
         Assert.Equal(before, LiveEdit.Dump(h.Item()));
@@ -312,7 +312,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         var row = h.Vm.Slots[0];
         row.R = Other(row.R);
 
-        row.ApplyCommand.Execute(null);
+        await row.ApplyCommand.ExecuteAsync(null);
 
         Assert.Contains("another window", row.LastError, StringComparison.Ordinal);
         Assert.Equal(block, LiveEdit.Dump(h.Loader.LoadBlockDetails(h.Save.Path, h.Row.BlockIndex)));
@@ -325,12 +325,12 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         if (h is null) return;
         var count = h.Vm.Slots.Count;
 
-        h.Vm.AddSlotCommand.Execute(null);
+        await h.Vm.AddSlotCommand.ExecuteAsync(null);
         Assert.Equal(count + 1, h.Vm.Slots.Count);
         h.Vm.Slots[0].R = Other(h.Vm.Slots[0].R);
-        h.Vm.Slots[0].ApplyCommand.Execute(null);
+        await h.Vm.Slots[0].ApplyCommand.ExecuteAsync(null);
         Assert.Equal("Applied: R.", h.Vm.Slots[0].LastError);
-        h.Vm.Slots[^1].RemoveCommand.Execute(null);
+        await h.Vm.Slots[^1].RemoveCommand.ExecuteAsync(null);
 
         Assert.Equal(count, h.Vm.Slots.Count);
         Assert.Equal(count, h.Elements().Count);
@@ -366,7 +366,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         var pick = h.Vm.AddableSlots.Last(s => s.SlotIndex > 0);
         h.Vm.SelectedAddSlot = pick;
 
-        h.Vm.AddSlotCommand.Execute(null);
+        await h.Vm.AddSlotCommand.ExecuteAsync(null);
 
         Assert.True(h.Vm.IsDirty);
         Assert.Equal(1, h.Journal.Count);
@@ -394,13 +394,13 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         if (h is null) return;
         while (h.Vm.Slots.Count > 0)
         {
-            h.Vm.Slots[0].RemoveCommand.Execute(null);
+            await h.Vm.Slots[0].RemoveCommand.ExecuteAsync(null);
             Assert.Equal(h.Vm.Slots.Count, h.Elements().Count);
         }
         Assert.False(h.DyeList().Present);
 
         h.Vm.SelectedAddSlot = h.Vm.AddableSlots.Single(s => s.SlotIndex == 0);
-        h.Vm.AddSlotCommand.Execute(null);
+        await h.Vm.AddSlotCommand.ExecuteAsync(null);
 
         var e = Assert.Single(h.ElementsOnDisk());
         Assert.All(e.Fields, f => Assert.False(f.Present, $"{f.Name} should be absent on a blank slot 0"));
@@ -408,7 +408,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
 
         // The rebuilt slot takes a colour like any other.
         h.Vm.Slots[0].B = 9;
-        h.Vm.Slots[0].ApplyCommand.Execute(null);
+        await h.Vm.Slots[0].ApplyCommand.ExecuteAsync(null);
         e = Assert.Single(h.ElementsOnDisk());
         Assert.Equal(9, LiveEdit.Scalar(e, SaveSchemaNames.DyeColorB));
         Assert.Equal(255, LiveEdit.Scalar(e, SaveSchemaNames.DyeColorA));
@@ -429,13 +429,13 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         {
             if (h.Vm.Slots[i].SlotNo <= 0)
             {
-                h.Vm.Slots[i].RemoveCommand.Execute(null);
+                await h.Vm.Slots[i].RemoveCommand.ExecuteAsync(null);
             }
         }
         Assert.True(LiveEdit.Field(h.Elements()[0], SaveSchemaNames.DyeSlotNo).Present);
 
         h.Vm.SelectedAddSlot = h.Vm.AddableSlots.Single(s => s.SlotIndex == 0);
-        h.Vm.AddSlotCommand.Execute(null);
+        await h.Vm.AddSlotCommand.ExecuteAsync(null);
 
         Assert.False(LiveEdit.Field(h.ElementsOnDisk()[^1], SaveSchemaNames.DyeSlotNo).Present);
     }
@@ -447,7 +447,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         if (h is null) return;
         var before = h.Elements();
 
-        h.Vm.Slots[1].RemoveCommand.Execute(null);
+        await h.Vm.Slots[1].RemoveCommand.ExecuteAsync(null);
 
         var after = h.ElementsOnDisk();
         Assert.Equal(before.Where((_, i) => i != 1).Select(LiveEdit.Dump), after.Select(LiveEdit.Dump));
@@ -468,7 +468,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         var before = h.Elements().Select(LiveEdit.Dump).ToList();
         h.Loader.Fail = c => c.Op == failingOp && c.Ordinal == 1;
 
-        h.Vm.AddSlotCommand.Execute(null);
+        await h.Vm.AddSlotCommand.ExecuteAsync(null);
 
         Assert.Equal(1, h.Loader.Injected);
         Assert.Equal(before, h.Elements().Select(LiveEdit.Dump));
@@ -477,7 +477,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         Assert.False(h.Vm.IsDirty);
         Assert.Equal(0, h.Journal.Count);
 
-        h.Vm.AddSlotCommand.Execute(null);
+        await h.Vm.AddSlotCommand.ExecuteAsync(null);
         Assert.Equal(before.Count + 1, h.Elements().Count);
     }
 
@@ -490,18 +490,18 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
     {
         using var h = await FindAsync((vm, _, _) => vm.Slots.Count == 1);
         if (h is null) return;
-        h.Vm.Slots[0].RemoveCommand.Execute(null);
+        await h.Vm.Slots[0].RemoveCommand.ExecuteAsync(null);
         Assert.False(h.DyeList().Present);
         h.Loader.Fail = c => c.Op == FaultInjectingLoader.Commit;
 
-        h.Vm.AddSlotCommand.Execute(null);
+        await h.Vm.AddSlotCommand.ExecuteAsync(null);
 
         Assert.Equal(1, h.Loader.Injected);
         Assert.False(h.DyeList().Present);
         Assert.Empty(h.Vm.Slots);
 
         h.Loader.Fail = null;
-        h.Vm.AddSlotCommand.Execute(null);
+        await h.Vm.AddSlotCommand.ExecuteAsync(null);
         Assert.Single(h.Elements());
     }
 }

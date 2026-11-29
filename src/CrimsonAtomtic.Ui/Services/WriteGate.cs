@@ -43,6 +43,18 @@ public static class WriteGate
         }
     }
 
+    /// <summary>
+    /// Run <paramref name="write"/> on a background thread while holding the
+    /// gate. The caller's continuation runs before the next waiter's, so it
+    /// can account for the write first.
+    /// </summary>
+    public static async Task RunAsync(Action write)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        using var held = await EnterAsync().ConfigureAwait(true);
+        await Task.Run(write).ConfigureAwait(true);
+    }
+
     private sealed class Releaser(bool release) : IDisposable
     {
         private int _disposed;

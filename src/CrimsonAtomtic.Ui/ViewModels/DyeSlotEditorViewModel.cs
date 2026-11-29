@@ -163,7 +163,7 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
     /// rows are dropped.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanAddSlot))]
-    private void AddSlot()
+    private async Task AddSlotAsync()
     {
         if (SelectedAddSlot is not { } pick) return;
         if (RejectIfStale()) return;
@@ -178,7 +178,7 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
         var materialising = false;
         try
         {
-            _loader.RunDeferred(() =>
+            await WriteGate.RunAsync(() => _loader.RunDeferred(() =>
             {
                 if (index == 0)
                 {
@@ -222,7 +222,7 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
                     throw new InvalidOperationException(UiText.Get("DyeSlotFieldMissing",
                         "The new dye element has no _dyeSlotNo field, so its slot cannot be set."));
                 }
-            });
+            }));
         }
         catch (CrimsonSaveException ex) when (materialising && ex.ErrorCode == CrimsonErrorCode.NotFound)
         {
@@ -250,21 +250,25 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
     /// Remove one dye element. Removing the last one makes the list absent,
     /// which is how the game stores an undyed item. Reloads the rows.
     /// </summary>
-    internal void RemoveSlot(DyeSlotRow row)
+    internal async Task RemoveSlotAsync(DyeSlotRow row)
     {
         if (RejectIfStale()) return;
         var itemPath = _itemRow.BuildPathToItem();
         var listField = (int)_itemRow.DyeListFieldIndex;
+        var isLast = Slots.Count == 1;
         try
         {
-            if (Slots.Count == 1)
+            await WriteGate.RunAsync(() =>
             {
-                _loader.SetObjectListPresent(_itemRow.BlockIndex, itemPath, listField, makePresent: false);
-            }
-            else
-            {
-                _loader.ListRemoveElement(_itemRow.BlockIndex, itemPath, listField, row.SlotIndex);
-            }
+                if (isLast)
+                {
+                    _loader.SetObjectListPresent(_itemRow.BlockIndex, itemPath, listField, makePresent: false);
+                }
+                else
+                {
+                    _loader.ListRemoveElement(_itemRow.BlockIndex, itemPath, listField, row.SlotIndex);
+                }
+            });
         }
         catch (CrimsonSaveException ex)
         {
@@ -439,7 +443,7 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
     /// pass-through so the loader instance itself stays private to
     /// the parent VM.
     /// </summary>
-    internal void LoaderRunDeferred(Action body) => _loader.RunDeferred(body);
+    internal Task WriteBatchAsync(Action body) => WriteGate.RunAsync(() => _loader.RunDeferred(body));
 
     /// <summary>
     /// Refuse a write when the save changed in another window since these
@@ -495,38 +499,21 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
     /// absent → present when needed via <c>SetScalarFieldPresent</c>;
     /// otherwise patches in place via <c>SetScalarField</c>.
     /// </summary>
-    internal bool TryWriteScalar(int slotIndex, int scalarFieldIndex,
-                                 bool wasPresent, ReadOnlySpan<byte> bytes,
-                                 out string errorMessage)
+    internal void WriteScalar(int slotIndex, int scalarFieldIndex, bool wasPresent, ReadOnlySpan<byte> bytes)
     {
-        errorMessage = string.Empty;
         // Path = item-path + (dyeList, slotIdx). Item-path is the
         // first/second-step pair the row carries (inventory descent or
         // equipment descent, transparent to this writer).
-        var itemPath = _itemRow.BuildPathToItem();
-        var path = new PathStep[itemPath.Length + 1];
-        Array.Copy(itemPath, path, itemPath.Length);
-        path[^1] = new PathStep(_itemRow.DyeListFieldIndex, (uint)slotIndex);
-        try
+        PathStep[] path = [.. _itemRow.BuildPathToItem(), new PathStep(_itemRow.DyeListFieldIndex, (uint)slotIndex)];
+        if (wasPresent)
         {
-            if (!wasPresent)
-            {
-                _loader.SetScalarFieldPresent(
-                    _itemRow.BlockIndex, path, scalarFieldIndex,
-                    makePresent: true, initialBytes: bytes);
-            }
-            else
-            {
-                _loader.SetScalarField(
-                    _itemRow.BlockIndex, path, scalarFieldIndex, bytes);
-            }
+            _loader.SetScalarField(_itemRow.BlockIndex, path, scalarFieldIndex, bytes);
         }
-        catch (CrimsonSaveException ex)
+        else
         {
-            errorMessage = ErrorText.Of(ex);
-            return false;
+            _loader.SetScalarFieldPresent(
+                _itemRow.BlockIndex, path, scalarFieldIndex, makePresent: true, initialBytes: bytes);
         }
-        return true;
     }
 
     /// <summary>
@@ -749,9 +736,9 @@ public sealed partial class DyeSlotRow : ObservableObject
     [RelayCommand]
     private void RequestPickColor() => _parent.RequestPickColor(this);
 
-    /// <summary>Remove this dye slot from the item (see <see cref="DyeSlotEditorViewModel.RemoveSlot"/>).</summary>
+    /// <summary>Remove this dye slot from the item (see <see cref="DyeSlotEditorViewModel.RemoveSlotAsync"/>).</summary>
     [RelayCommand]
-    private void Remove() => _parent.RemoveSlot(this);
+    private Task RemoveAsync() => _parent.RemoveSlotAsync(this);
 
     /// <summary>
     /// Called by the editor window's code-behind after the modal
@@ -774,7 +761,7 @@ public sealed partial class DyeSlotRow : ObservableObject
     }
 
     [RelayCommand]
-    private void Apply()
+    private async Task ApplyAsync()
     {
         LastError = null;
         if (_parent.RejectIfStale())
@@ -826,55 +813,36 @@ public sealed partial class DyeSlotRow : ObservableObject
             return;
         }
 
-        var appliedLabels = new List<string>(writes.Count);
-        // Wrap the per-Apply writes in a deferred-redecode batch (see
-        // vendor/crimson-rs/docs/save-deferred-redecode.md). Up to 7
-        // scalar mutations land per Apply; any absent→present
-        // transition (SetScalarFieldPresent) is length-changing and
-        // would otherwise trigger one full body re-decode per call
-        // (~25ms on a 5MB body). With the batch every write stays in
-        // the in-memory tree and the trailing commit does ONE encode +
-        // parse + decode pass.
-        //
-        // TryWriteScalar catches CrimsonSaveException internally,
-        // surfaces the error via the out parameter, and we break out of
-        // the foreach on first failure. RunDeferred sees the normal
-        // return and commits whatever already landed (matches the
-        // pre-batch partial-success behaviour where the writes that
-        // succeeded before the failure stayed). A commit-time
-        // MUTATION_INVALID is caught at the outer level and surfaced.
+        // One batch: the first write that fails throws out of it, which rolls
+        // back the ones before it too. The fields can be edited while it
+        // runs, so what it wrote is kept aside.
+        var sent = new Values(R, G, B, A, Grime, SelectedColorGroup, SelectedMaterial);
+        var appliedLabels = writes.Select(w => w.Label).ToList();
+        string? writing = null;
         try
         {
-            _parent.LoaderRunDeferred(() =>
+            await _parent.WriteBatchAsync(() =>
             {
                 foreach (var w in writes)
                 {
-                    if (!_parent.TryWriteScalar(SlotIndex, w.FieldIdx, w.WasPresent, w.Bytes,
-                                                out var err))
-                    {
-                        // Throwing rolls back the writes before this one too.
-                        throw new OperationCanceledException($"{w.Label}: {err}");
-                    }
-                    appliedLabels.Add(w.Label);
+                    writing = w.Label;
+                    _parent.WriteScalar(SlotIndex, w.FieldIdx, w.WasPresent, w.Bytes);
                 }
+                writing = null;
             });
         }
-        catch (OperationCanceledException failed)
+        catch (CrimsonSaveException ex)
         {
             _parent.ResyncSnapshot();
-            LastError = UiText.Format("DyeApplyRolledBack", "{0} — nothing applied.", failed.Message);
-            return;
-        }
-        catch (CrimsonSaveException commitEx)
-        {
-            _parent.ResyncSnapshot();
-            LastError = UiText.Format("DyeApplyCommitFailed", "Commit failed: {0} (code {1}) — nothing applied.",
-                ErrorText.Of(commitEx), commitEx.ErrorCode);
+            LastError = writing is not null
+                ? UiText.Format("DyeApplyRolledBack", "{0} — nothing applied.", $"{writing}: {ErrorText.Of(ex)}")
+                : UiText.Format("DyeApplyCommitFailed", "Commit failed: {0} (code {1}) — nothing applied.",
+                    ErrorText.Of(ex), ex.ErrorCode);
             return;
         }
         _parent.ResyncSnapshot();
         _parent.MarkApplied();
-        Rebaseline(writes.Select(w => w.FieldIdx).ToHashSet());
+        Rebaseline(writes.Select(w => w.FieldIdx).ToHashSet(), sent);
         // Single per-slot journal entry aggregates which scalars
         // flipped, so the user's change list reads "Edited dye on
         // Robe slot 1 (R,G,B,Material)" not 4 separate lines.
@@ -886,24 +854,27 @@ public sealed partial class DyeSlotRow : ObservableObject
     /// After a committed Apply, take the written values as the save's, so
     /// changing a field back to its earlier value writes it again.
     /// </summary>
-    private void Rebaseline(HashSet<int> written)
+    private void Rebaseline(HashSet<int> written, Values sent)
     {
-        if (written.Contains(_fields.R)) { _origR = R; _origRPresent = true; }
-        if (written.Contains(_fields.G)) { _origG = G; _origGPresent = true; }
-        if (written.Contains(_fields.B)) { _origB = B; _origBPresent = true; }
-        if (written.Contains(_fields.A)) { _origA = A; _origAPresent = true; }
-        if (written.Contains(_fields.Grime)) { _origGrime = Grime; _origGrimePresent = true; }
-        if (written.Contains(_fields.ColorGroup) && SelectedColorGroup is { } cg)
+        if (written.Contains(_fields.R)) { _origR = sent.R; _origRPresent = true; }
+        if (written.Contains(_fields.G)) { _origG = sent.G; _origGPresent = true; }
+        if (written.Contains(_fields.B)) { _origB = sent.B; _origBPresent = true; }
+        if (written.Contains(_fields.A)) { _origA = sent.A; _origAPresent = true; }
+        if (written.Contains(_fields.Grime)) { _origGrime = sent.Grime; _origGrimePresent = true; }
+        if (written.Contains(_fields.ColorGroup) && sent.ColorGroup is { } cg)
         {
             _origColorGroupKey = cg.Key;
             _origColorGroupPresent = true;
         }
-        if (written.Contains(_fields.Material) && SelectedMaterial is { } mat)
+        if (written.Contains(_fields.Material) && sent.Material is { } mat)
         {
             _origMaterialKey = (ushort)mat.Key;
             _origMaterialPresent = true;
         }
     }
+
+    private readonly record struct Values(
+        byte R, byte G, byte B, byte A, sbyte Grime, DyeColorGroupOption? ColorGroup, DyeMaterialOption? Material);
 
     // ── Helpers: parse pre-formatted "<value> <tag>" scalar strings ──────────
 

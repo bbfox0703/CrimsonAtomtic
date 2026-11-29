@@ -89,15 +89,15 @@ public sealed class VendorBuybackTests(GameDataFixture game)
     /// the entry it shows.
     /// </summary>
     [Fact]
-    public void Remove_TakesTheNamedEntryAndTheOtherRowsKeepTheirs()
+    public async Task Remove_TakesTheNamedEntryAndTheOtherRowsKeepTheirs()
     {
         if (Open(3) is not var (h, any)) return;
         using var _ = h;
         var before = h.SoldList(any).Elements!.Select(LiveEdit.Dump).ToList();
         var rows = h.Store(any);
 
-        rows[0].RemoveCommand.Execute(null);
-        rows[1].RemoveCommand.Execute(null);
+        await rows[0].RemoveCommand.ExecuteAsync(null);
+        await rows[1].RemoveCommand.ExecuteAsync(null);
 
         Assert.True(h.Vm.IsDirty);
         Assert.Equal(2, h.Journal.Count);
@@ -111,7 +111,7 @@ public sealed class VendorBuybackTests(GameDataFixture game)
     /// A store with nothing sold has the list absent, not present and empty.
     /// </summary>
     [Fact]
-    public void RemovingTheLastEntry_MakesTheListAbsent()
+    public async Task RemovingTheLastEntry_MakesTheListAbsent()
     {
         if (Open(2) is not var (h, any)) return;
         using var _ = h;
@@ -121,7 +121,7 @@ public sealed class VendorBuybackTests(GameDataFixture game)
         foreach (var row in rows)
         {
             Assert.True(h.SoldList(any).Present);
-            row.RemoveCommand.Execute(null);
+            await row.RemoveCommand.ExecuteAsync(null);
             Assert.Null(row.LastError);
         }
 
@@ -131,7 +131,7 @@ public sealed class VendorBuybackTests(GameDataFixture game)
     }
 
     [Fact]
-    public void Remove_IsRefusedOnceTheSaveChangedElsewhere()
+    public async Task Remove_IsRefusedOnceTheSaveChangedElsewhere()
     {
         if (Open(1) is not var (h, any)) return;
         using var _ = h;
@@ -139,7 +139,7 @@ public sealed class VendorBuybackTests(GameDataFixture game)
         LiveEdit.TouchElsewhere(h.Loader, h.Save.Path);
         var version = h.Loader.GetMutationVersion();
 
-        any.RemoveCommand.Execute(null);
+        await any.RemoveCommand.ExecuteAsync(null);
 
         Assert.NotNull(any.LastError);
         Assert.Contains(any, h.Vm.Items);
@@ -150,21 +150,21 @@ public sealed class VendorBuybackTests(GameDataFixture game)
     }
 
     [Fact]
-    public void Remove_ThatFails_KeepsTheRowAndCanBeRetried()
+    public async Task Remove_ThatFails_KeepsTheRowAndCanBeRetried()
     {
         if (Open(2) is not var (h, any)) return;
         using var _ = h;
         var before = h.SoldList(any).Elements!.Count;
         h.Loader.Fail = c => c.Op == nameof(ISaveLoader.ListRemoveElement) && c.Ordinal == 1;
 
-        any.RemoveCommand.Execute(null);
+        await any.RemoveCommand.ExecuteAsync(null);
 
         Assert.NotNull(any.LastError);
         Assert.Contains(any, h.Vm.Items);
         Assert.Equal(before, h.SoldList(any).Elements!.Count);
         Assert.False(h.Vm.IsDirty);
 
-        any.RemoveCommand.Execute(null);
+        await any.RemoveCommand.ExecuteAsync(null);
         Assert.DoesNotContain(any, h.Vm.Items);
         Assert.Equal(before - 1, h.SoldList(any).Elements!.Count);
     }

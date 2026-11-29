@@ -64,7 +64,7 @@ public sealed partial class MainWindowViewModel(
     /// </summary>
     internal IReadOnlyList<CustomGemSet> LoadCustomGemSets()
     {
-        var settings = AppSettingsStore.Load(paths.LocalAppDataDirectory);
+        var settings = AppSettingsStore.Current(paths.LocalAppDataDirectory);
         return settings.CustomGemSets ?? Array.Empty<CustomGemSet>();
     }
 
@@ -437,7 +437,7 @@ public sealed partial class MainWindowViewModel(
     [NotifyPropertyChangedFor(nameof(IsSummaryExpanded))]
     [NotifyPropertyChangedFor(nameof(SummaryToggleGlyph))]
     private bool _isSummaryCollapsed
-        = AppSettingsStore.Load(paths.LocalAppDataDirectory).SummaryCollapsed ?? false;
+        = AppSettingsStore.Current(paths.LocalAppDataDirectory).SummaryCollapsed ?? false;
 
     /// <summary>Inverse of <see cref="IsSummaryCollapsed"/> — easier to bind for visibility.</summary>
     public bool IsSummaryExpanded => !IsSummaryCollapsed;
@@ -465,9 +465,7 @@ public sealed partial class MainWindowViewModel(
     public void ToggleSummaryCollapsed()
     {
         IsSummaryCollapsed = !IsSummaryCollapsed;
-        var existing = AppSettingsStore.Load(paths.LocalAppDataDirectory);
-        AppSettingsStore.TrySave(paths.LocalAppDataDirectory,
-            existing with { SummaryCollapsed = IsSummaryCollapsed });
+        AppSettingsStore.UpdateAsync(paths.LocalAppDataDirectory, s => s with { SummaryCollapsed = IsSummaryCollapsed }).SafeFireAndForget();
     }
 
     /// <summary>
@@ -481,7 +479,7 @@ public sealed partial class MainWindowViewModel(
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusBarFontSize))]
     private double _fontSize = Math.Clamp(
-        AppSettingsStore.Load(paths.LocalAppDataDirectory).FontSize ?? AppSettings.DefaultFontSize,
+        AppSettingsStore.Current(paths.LocalAppDataDirectory).FontSize ?? AppSettings.DefaultFontSize,
         AppSettings.MinFontSize, AppSettings.MaxFontSize);
 
     /// <summary>
@@ -511,9 +509,7 @@ public sealed partial class MainWindowViewModel(
             return;
         }
         FontSize = clamped;
-        var existing = AppSettingsStore.Load(paths.LocalAppDataDirectory);
-        AppSettingsStore.TrySave(paths.LocalAppDataDirectory,
-            existing with { FontSize = clamped });
+        AppSettingsStore.UpdateAsync(paths.LocalAppDataDirectory, s => s with { FontSize = clamped }).SafeFireAndForget();
     }
 
     /// <summary>
@@ -905,6 +901,7 @@ public sealed partial class MainWindowViewModel(
             row.EditError = err;
             return;
         }
+        var readAt = CurrentMutationVersion();
         // Absent and zero are different states: the game stores a default by
         // leaving the field absent (an unopened socket count, an undyed slot),
         // so writing a present zero makes a shape it never writes.
@@ -929,15 +926,22 @@ public sealed partial class MainWindowViewModel(
             //    with `bytes`; encoder rewrites the block's body and all
             //    cascading TOC offsets in one pass).
             var pathArr = row.EnclosingPath is PathStep[] a ? a : row.EnclosingPath.ToArray();
-            if (row.Present)
+            var present = row.Present;
+            if (!await WriteFieldAsync(row, readAt, () =>
+                {
+                    if (present)
+                    {
+                        loader.SetScalarField(block.Index, pathArr, row.FieldIndex, bytes);
+                    }
+                    else
+                    {
+                        loader.SetScalarFieldPresent(
+                            block.Index, pathArr, row.FieldIndex,
+                            makePresent: true, bytes);
+                    }
+                }))
             {
-                loader.SetScalarField(block.Index, pathArr, row.FieldIndex, bytes);
-            }
-            else
-            {
-                loader.SetScalarFieldPresent(
-                    block.Index, pathArr, row.FieldIndex,
-                    makePresent: true, bytes);
+                return;
             }
         }
         catch (CrimsonSaveException ex)
@@ -1000,6 +1004,7 @@ public sealed partial class MainWindowViewModel(
         {
             return;
         }
+        var readAt = CurrentMutationVersion();
         if (ConfirmRequested is { } ask
             && !await ask(UiText.Get("MakeAbsentTitle", "Make this field absent?"),
                 UiText.Format("MakeAbsentBody",
@@ -1011,9 +1016,12 @@ public sealed partial class MainWindowViewModel(
         try
         {
             var pathArr = row.EnclosingPath is PathStep[] a ? a : row.EnclosingPath.ToArray();
-            loader.SetScalarFieldPresent(
-                block.Index, pathArr, row.FieldIndex,
-                makePresent: false, ReadOnlySpan<byte>.Empty);
+            if (!await WriteFieldAsync(row, readAt, () => loader.SetScalarFieldPresent(
+                    block.Index, pathArr, row.FieldIndex,
+                    makePresent: false, ReadOnlySpan<byte>.Empty)))
+            {
+                return;
+            }
         }
         catch (CrimsonSaveException ex)
         {
@@ -1029,13 +1037,32 @@ public sealed partial class MainWindowViewModel(
     }
 
     /// <summary>
+    /// Run one field write off the UI thread. False, with nothing written,
+    /// when the save changed since <paramref name="readAt"/>: the field's
+    /// path holds element indices, which may have moved.
+    /// </summary>
+    private async Task<bool> WriteFieldAsync(FieldRowViewModel row, ulong readAt, Action write)
+    {
+        using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
+        if (CurrentMutationVersion() != readAt)
+        {
+            row.EditError = UiText.Get("SaveChangedMeanwhile",
+                "The save was changed in another window meanwhile. Nothing was written; try again.");
+            return false;
+        }
+        await Task.Run(write).ConfigureAwait(true);
+        return true;
+    }
+
+    /// <summary>
     /// Re-read block <paramref name="blockIndex"/> after an edit and refresh
     /// the open frames in place. A failed read shows in the details pane
     /// instead of escaping the edit command.
     /// </summary>
     private void RefreshAfterEdit(int blockIndex)
     {
-        if (_loadedPath is null)
+        // Another block may have been selected while the write ran.
+        if (_loadedPath is null || SelectedBlock?.Index != blockIndex)
         {
             return;
         }

@@ -97,7 +97,7 @@ public sealed partial class DyeEditorViewModel : ObservableObject
     /// <summary>
     /// Raised when the user clicks a row's "+ Add" button (un-dyed
     /// equipped item, slot count resolvable). The hosting MainWindow asks
-    /// for the slot and calls <see cref="AddDye"/>.
+    /// for the slot and calls <see cref="AddDyeAsync"/>.
     /// </summary>
     public event Action<DyeEditorItemRow>? AddDyeRequested;
 
@@ -119,7 +119,7 @@ public sealed partial class DyeEditorViewModel : ObservableObject
     /// which rolls everything back, so an item never keeps a dye element on
     /// the wrong slot.
     /// </summary>
-    public (string Title, string Body)? AddDye(DyeEditorItemRow row, int slotNo)
+    public async Task<(string Title, string Body)?> AddDyeAsync(DyeEditorItemRow row, int slotNo)
     {
         ArgumentNullException.ThrowIfNull(row);
         var failed = UiText.Get("DyeEditorAddFailedTitle", "Could not add dye");
@@ -130,7 +130,7 @@ public sealed partial class DyeEditorViewModel : ObservableObject
         var materialising = false;
         try
         {
-            _loader.RunDeferred(() =>
+            await WriteGate.RunAsync(() => _loader.RunDeferred(() =>
             {
                 materialising = true;
                 _loader.SetObjectListPresent(
@@ -151,7 +151,7 @@ public sealed partial class DyeEditorViewModel : ObservableObject
                     _loader.SetScalarFieldPresent(
                         row.BlockIndex, element, slotNoField, makePresent: true, initialBytes: [(byte)slotNo]);
                 }
-            });
+            }));
         }
         catch (InvalidOperationException ex)
         {

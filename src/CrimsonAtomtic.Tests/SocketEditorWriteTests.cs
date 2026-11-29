@@ -108,7 +108,7 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
     // ── The stale gate ──────────────────────────────────────────────
 
     [Fact]
-    public void EveryWriteIsRefusedOnceTheSaveChangedElsewhere()
+    public async Task EveryWriteIsRefusedOnceTheSaveChangedElsewhere()
     {
         using var h = Open(vm => ClosedEmpty(vm) is not null && Filled(vm) is not null);
         if (h is null) return;
@@ -119,20 +119,20 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
         LiveEdit.TouchElsewhere(h.Loader, h.Save.Path);
         var version = h.Loader.GetMutationVersion();
 
-        Assert.Equal(GemPickResult.Failed, h.Vm.ApplyGemPick(empty, durable));
+        Assert.Equal(GemPickResult.Failed, await h.Vm.ApplyGemPickAsync(empty, durable));
         Assert.NotNull(empty.LastError);
         Assert.False(empty.IsFilled);
 
-        Assert.Equal(GemPickResult.Failed, h.Vm.ApplyGemPick(filled, filled.CurrentGemKey == durable ? Gems().Durationless : durable));
+        Assert.Equal(GemPickResult.Failed, await h.Vm.ApplyGemPickAsync(filled, filled.CurrentGemKey == durable ? Gems().Durationless : durable));
 
         filled.LastError = null;
-        filled.ClearGemCommand.Execute(null);
+        await filled.ClearGemCommand.ExecuteAsync(null);
         Assert.NotNull(filled.LastError);
         Assert.True(filled.IsFilled);
 
         h.Vm.SelectedTarget = h.Vm.ApplySetTargets.First(t => t.ItemIdentity == empty.ItemIdentity);
         h.Vm.SelectedSet = new GemSetOption("test", [durable], "test");
-        h.Vm.ApplyGemSetCommand.Execute(null);
+        await h.Vm.ApplyGemSetCommand.ExecuteAsync(null);
 
         Assert.Equal(version, h.Loader.GetMutationVersion());
         Assert.Equal(before, (LiveEdit.Dump(h.Item(empty)), LiveEdit.Dump(h.Item(filled))));
@@ -142,22 +142,22 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
     }
 
     [Fact]
-    public void TheEditorsOwnWritesDoNotMakeItStale()
+    public async Task TheEditorsOwnWritesDoNotMakeItStale()
     {
         using var h = Open(vm => ClosedEmpty(vm) is not null);
         if (h is null) return;
         var (durable, durationless) = Gems();
         var row = ClosedEmpty(h.Vm)!;
 
-        Assert.Equal(GemPickResult.Changed, h.Vm.ApplyGemPick(row, durable));
-        Assert.Equal(GemPickResult.Changed, h.Vm.ApplyGemPick(row, durationless));
-        row.ClearGemCommand.Execute(null);
+        Assert.Equal(GemPickResult.Changed, await h.Vm.ApplyGemPickAsync(row, durable));
+        Assert.Equal(GemPickResult.Changed, await h.Vm.ApplyGemPickAsync(row, durationless));
+        await row.ClearGemCommand.ExecuteAsync(null);
         Assert.False(row.IsFilled);
         h.Vm.SelectedTarget = h.Vm.ApplySetTargets.First(t => t.ItemIdentity == row.ItemIdentity);
         h.Vm.SelectedSet = new GemSetOption("test", [durable], "test");
-        h.Vm.ApplyGemSetCommand.Execute(null);
+        await h.Vm.ApplyGemSetCommand.ExecuteAsync(null);
         Assert.Equal(durable, row.CurrentGemKey);
-        Assert.Equal(GemPickResult.Changed, h.Vm.ApplyGemPick(row, durationless));
+        Assert.Equal(GemPickResult.Changed, await h.Vm.ApplyGemPickAsync(row, durationless));
 
         Assert.Equal(5, h.Journal.Count);
         var (fresh, _) = LiveEdit.WriteAndReload(h.Loader, h.Save);
@@ -185,7 +185,7 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void SameGemOnAClosedSocket_OpensItAndCountsAsAnEdit(bool countAbsent)
+    public async Task SameGemOnAClosedSocket_OpensItAndCountsAsAnEdit(bool countAbsent)
     {
         SocketRow? broken = null;
         using var h = Open(vm => (broken = Filled(vm)) is not null, (hh, _) => CloseSockets(hh, broken!, countAbsent));
@@ -195,7 +195,7 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
         var socketsBefore = LiveEdit.Field(h.Item(row), SaveSchemaNames.SocketSaveDataList).Elements!
             .Select(LiveEdit.Dump).ToList();
 
-        Assert.Equal(GemPickResult.Changed, h.Vm.ApplyGemPick(row, row.CurrentGemKey));
+        Assert.Equal(GemPickResult.Changed, await h.Vm.ApplyGemPickAsync(row, row.CurrentGemKey));
 
         Assert.Null(row.LastError);
         Assert.True(h.Vm.IsDirty);
@@ -206,7 +206,7 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
 
         // The repair was this editor's own write: the next edit goes through.
         var other = h.Vm.Sockets.First(r => r.ItemIdentity == row.ItemIdentity && !r.IsFilled);
-        Assert.Equal(GemPickResult.Changed, h.Vm.ApplyGemPick(other, Gems().Durable));
+        Assert.Equal(GemPickResult.Changed, await h.Vm.ApplyGemPickAsync(other, Gems().Durable));
 
         var (fresh, _) = LiveEdit.WriteAndReload(h.Loader, h.Save);
         using (fresh)
@@ -218,14 +218,14 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
     }
 
     [Fact]
-    public void SameGemOnAnOpenSocket_WritesNothing()
+    public async Task SameGemOnAnOpenSocket_WritesNothing()
     {
         using var h = Open(vm => Filled(vm) is { } r && r.SocketIndex < r.CurrentValidSocketCount);
         if (h is null) return;
         var row = Filled(h.Vm)!;
         var version = h.Loader.GetMutationVersion();
 
-        Assert.Equal(GemPickResult.NoChange, h.Vm.ApplyGemPick(row, row.CurrentGemKey));
+        Assert.Equal(GemPickResult.NoChange, await h.Vm.ApplyGemPickAsync(row, row.CurrentGemKey));
 
         Assert.Equal(version, h.Loader.GetMutationVersion());
         Assert.False(h.Vm.IsDirty);
@@ -234,7 +234,7 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
 
     /// <summary>A set that only opens sockets still changed the save.</summary>
     [Fact]
-    public void ApplySet_OfTheGemsAClosedItemHolds_RepairsIt()
+    public async Task ApplySet_OfTheGemsAClosedItemHolds_RepairsIt()
     {
         SocketRow? broken = null;
         using var h = Open(vm => (broken = vm.Sockets.FirstOrDefault(r => r is { IsFilled: true, SocketIndex: 0, ValidSocketCountPresent: true })) is not null
@@ -245,7 +245,7 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
         h.Vm.SelectedTarget = h.Vm.ApplySetTargets.First(t => t.ItemIdentity == row.ItemIdentity);
         h.Vm.SelectedSet = new GemSetOption("test", [row.CurrentGemKey], "test");
 
-        h.Vm.ApplyGemSetCommand.Execute(null);
+        await h.Vm.ApplyGemSetCommand.ExecuteAsync(null);
 
         Assert.Equal(1, LiveEdit.Scalar(h.Item(row), SaveSchemaNames.ValidSocketCount));
         Assert.True(h.Vm.IsDirty);
@@ -260,14 +260,14 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
     /// locked out by its own write.
     /// </summary>
     [Fact]
-    public void Fill_WhoseGemWriteFails_AccountsForTheOpenedSocket()
+    public async Task Fill_WhoseGemWriteFails_AccountsForTheOpenedSocket()
     {
         using var h = Open(vm => ClosedEmpty(vm) is not null);
         if (h is null) return;
         var row = ClosedEmpty(h.Vm)!;
         h.Loader.Fail = c => c.Op == nameof(ISaveLoader.SetScalarFieldsPresentBatch) && c.Ordinal == 1;
 
-        Assert.Equal(GemPickResult.Failed, h.Vm.ApplyGemPick(row, Gems().Durable));
+        Assert.Equal(GemPickResult.Failed, await h.Vm.ApplyGemPickAsync(row, Gems().Durable));
 
         Assert.Equal(1, h.Loader.Injected);
         Assert.NotNull(row.LastError);
@@ -276,12 +276,12 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
         Assert.True(h.Vm.IsDirty);
         Assert.Equal(1, h.Journal.Count);
 
-        Assert.Equal(GemPickResult.Changed, h.Vm.ApplyGemPick(row, Gems().Durable));
+        Assert.Equal(GemPickResult.Changed, await h.Vm.ApplyGemPickAsync(row, Gems().Durable));
         Assert.Null(row.LastError);
     }
 
     [Fact]
-    public void Fill_WhoseSocketCannotBeOpened_WritesNoGem()
+    public async Task Fill_WhoseSocketCannotBeOpened_WritesNoGem()
     {
         using var h = Open(vm => ClosedEmpty(vm) is not null);
         if (h is null) return;
@@ -289,7 +289,7 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
         var before = LiveEdit.Dump(h.Item(row));
         h.Loader.Fail = c => c.Op == nameof(ISaveLoader.SetScalarFieldPresent);
 
-        Assert.Equal(GemPickResult.Failed, h.Vm.ApplyGemPick(row, Gems().Durable));
+        Assert.Equal(GemPickResult.Failed, await h.Vm.ApplyGemPickAsync(row, Gems().Durable));
 
         Assert.Equal(before, LiveEdit.Dump(h.Item(row)));
         Assert.False(row.IsFilled);
@@ -303,7 +303,7 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
     /// before anything is written, the socket count included.
     /// </summary>
     [Fact]
-    public void Fill_WithoutItemInfo_WritesNothing()
+    public async Task Fill_WithoutItemInfo_WritesNothing()
     {
         using var h = Open(vm => ClosedEmpty(vm) is not null);
         if (h is null) return;
@@ -313,7 +313,7 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
         var row = ClosedEmpty(vm)!;
         var version = h.Loader.GetMutationVersion();
 
-        Assert.Equal(GemPickResult.Failed, vm.ApplyGemPick(row, Gems().Durable));
+        Assert.Equal(GemPickResult.Failed, await vm.ApplyGemPickAsync(row, Gems().Durable));
 
         Assert.NotNull(row.LastError);
         Assert.Equal(version, h.Loader.GetMutationVersion());
@@ -329,7 +329,7 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
     [Theory]
     [InlineData(nameof(ISaveLoader.SetScalarFieldsPresentBatch), 2)]
     [InlineData(FaultInjectingLoader.Commit, 1)]
-    public void ApplySet_ThatFails_IsUndoneWhole(string failingOp, int ordinal)
+    public async Task ApplySet_ThatFails_IsUndoneWhole(string failingOp, int ordinal)
     {
         using var h = Open(vm => ClosedEmpty(vm) is { MaxSocketCount: >= 2 });
         if (h is null) return;
@@ -341,7 +341,7 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
         h.Vm.SelectedSet = new GemSetOption("test", [durable, durationless], "test");
         h.Loader.Fail = c => c.Op == failingOp && c.Ordinal == ordinal;
 
-        h.Vm.ApplyGemSetCommand.Execute(null);
+        await h.Vm.ApplyGemSetCommand.ExecuteAsync(null);
 
         Assert.Equal(1, h.Loader.Injected);
         Assert.Equal(before, LiveEdit.Dump(h.Item(row)));
@@ -355,7 +355,7 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
         Assert.Equal(0, h.Journal.Count);
         Assert.Contains("nothing written", h.Vm.StatusMessage, StringComparison.Ordinal);
 
-        h.Vm.ApplyGemSetCommand.Execute(null);
+        await h.Vm.ApplyGemSetCommand.ExecuteAsync(null);
         Assert.Equal([durable, durationless], rows.OrderBy(r => r.SocketIndex).Take(2).Select(r => r.CurrentGemKey));
         Assert.Equal(1, h.Journal.Count);
         Assert.Equal(2, LiveEdit.Scalar(h.Item(row), SaveSchemaNames.ValidSocketCount));
@@ -363,7 +363,7 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
 
     /// <summary>A set that names something that is not a gem writes none of its gems.</summary>
     [Fact]
-    public void ApplySet_WithANonGem_WritesNothing()
+    public async Task ApplySet_WithANonGem_WritesNothing()
     {
         using var h = Open(vm => ClosedEmpty(vm) is { MaxSocketCount: >= 2 } r && game.Localization!.IsGem(r.ItemKey) == false);
         if (h is null) return;
@@ -372,7 +372,7 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
         h.Vm.SelectedTarget = h.Vm.ApplySetTargets.First(t => t.ItemIdentity == row.ItemIdentity);
         h.Vm.SelectedSet = new GemSetOption("test", [Gems().Durable, row.ItemKey], "test");
 
-        h.Vm.ApplyGemSetCommand.Execute(null);
+        await h.Vm.ApplyGemSetCommand.ExecuteAsync(null);
 
         Assert.Equal(before, LiveEdit.Dump(h.Item(row)));
         Assert.False(row.IsFilled);

@@ -99,9 +99,7 @@ public sealed partial class MainWindowViewModel
         {
             return false;
         }
-        var existing = AppSettingsStore.Load(paths.LocalAppDataDirectory);
-        AppSettingsStore.TrySave(paths.LocalAppDataDirectory,
-            existing with { GameInstallRoot = installRoot });
+        AppSettingsStore.UpdateAsync(paths.LocalAppDataDirectory, s => s with { GameInstallRoot = installRoot }).SafeFireAndForget();
         // Re-bootstrap against the new root (best-effort: a failure leaves
         // the provider degraded), and re-seed the portrait provider, which
         // extracts from the install's 0012/0.pamt.
@@ -220,9 +218,7 @@ public sealed partial class MainWindowViewModel
         // Preserve every other field — re-creating AppSettings from
         // scratch would otherwise drop the user's icon path, font
         // size, summary state, etc.
-        var existing = AppSettingsStore.Load(paths.LocalAppDataDirectory);
-        AppSettingsStore.TrySave(paths.LocalAppDataDirectory,
-            existing with { SecondaryLanguage = localization.SecondaryLanguage });
+        AppSettingsStore.UpdateAsync(paths.LocalAppDataDirectory, s => s with { SecondaryLanguage = localization.SecondaryLanguage }).SafeFireAndForget();
     }
 
     /// <summary>
@@ -240,7 +236,7 @@ public sealed partial class MainWindowViewModel
     /// next to the auto-detected concrete code.
     /// </summary>
     public bool IsUiLanguageAuto => _uiLanguageAuto ??=
-        string.IsNullOrEmpty(AppSettingsStore.Load(paths.LocalAppDataDirectory).UiLanguage);
+        string.IsNullOrEmpty(AppSettingsStore.Current(paths.LocalAppDataDirectory).UiLanguage);
 
     // Read from settings once; SetUiLanguage keeps it current.
     private bool? _uiLanguageAuto;
@@ -259,7 +255,6 @@ public sealed partial class MainWindowViewModel
         // persist null but still need to figure out what to actually
         // render now, which is the same auto-detect path App.axaml.cs
         // uses at startup.
-        var existing = AppSettingsStore.Load(paths.LocalAppDataDirectory);
         // ResolveActiveFromOs uses the Win32 detector — required because
         // the build sets <InvariantGlobalization>true</InvariantGlobalization>
         // (see App.axaml.cs for the rationale).
@@ -270,8 +265,7 @@ public sealed partial class MainWindowViewModel
         // resolved effective code — otherwise "Auto" would freeze to
         // whatever the OS reported on the last machine the settings
         // travelled to.
-        AppSettingsStore.TrySave(paths.LocalAppDataDirectory,
-            existing with { UiLanguage = code });
+        AppSettingsStore.UpdateAsync(paths.LocalAppDataDirectory, s => s with { UiLanguage = code }).SafeFireAndForget();
         _uiLanguageAuto = string.IsNullOrEmpty(code);
 
         OnPropertyChanged(nameof(CurrentUiLanguage));

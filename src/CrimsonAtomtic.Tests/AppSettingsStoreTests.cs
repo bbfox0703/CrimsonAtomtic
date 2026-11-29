@@ -35,6 +35,22 @@ public sealed class AppSettingsStoreTests : IDisposable
         Assert.Equal(content, File.ReadAllText(aside));
     }
 
+    /// <summary>A change is there at once; the file follows, in order, and keeps every other field.</summary>
+    [Fact]
+    public async Task Update_IsCurrentAtOnceAndReachesTheFile()
+    {
+        var first = AppSettingsStore.UpdateAsync(_dir, s => s with { UiLanguage = "ja" });
+        var second = AppSettingsStore.UpdateAsync(_dir, s => s with { FontSize = 18 });
+
+        Assert.Equal("ja", AppSettingsStore.Current(_dir).UiLanguage);
+        Assert.Equal(18, AppSettingsStore.Current(_dir).FontSize);
+        Assert.True(await first);
+        Assert.True(await second);
+        var stored = AppSettingsStore.Load(_dir);
+        Assert.Equal("ja", stored.UiLanguage);
+        Assert.Equal(18, stored.FontSize);
+    }
+
     [Fact]
     public void Load_MissingFile_ReturnsDefaultsAndWritesNothing()
     {

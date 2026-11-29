@@ -5,7 +5,7 @@ using CrimsonAtomtic.Ui.Services;
 
 namespace CrimsonAtomtic.Ui.ViewModels;
 
-/// <summary>What <see cref="SocketEditorViewModel.ApplyGemPick"/> did to a slot.</summary>
+/// <summary>What <see cref="SocketEditorViewModel.ApplyGemPickAsync"/> did to a slot.</summary>
 public enum GemPickResult
 {
     /// <summary>The slot was written (a gem, or the socket count that opens it).</summary>
@@ -329,25 +329,6 @@ public sealed partial class SocketRow : ObservableObject
         IsFilled = true;
     }
 
-    /// <summary>The row's editable state, for putting it back after a rolled-back batch.</summary>
-    internal (bool Filled, uint GemKey, string GemName, uint? AppliedKey, string? AppliedName,
-        byte ValidCount, bool ValidPresent, string? Error) Capture() =>
-        (IsFilled, CurrentGemKey, CurrentGemName, AppliedGemKey, AppliedGemName,
-         CurrentValidSocketCount, ValidSocketCountPresent, LastError);
-
-    internal void Restore((bool Filled, uint GemKey, string GemName, uint? AppliedKey, string? AppliedName,
-        byte ValidCount, bool ValidPresent, string? Error) state)
-    {
-        CurrentGemKey = state.GemKey;
-        CurrentGemName = state.GemName;
-        IsFilled = state.Filled;
-        AppliedGemKey = state.AppliedKey;
-        AppliedGemName = state.AppliedName;
-        CurrentValidSocketCount = state.ValidCount;
-        ValidSocketCountPresent = state.ValidPresent;
-        LastError = state.Error;
-    }
-
     /// <summary>Internal: flip state to empty after a successful Clear.</summary>
     internal void SetEmpty()
     {
@@ -368,5 +349,5 @@ public sealed partial class SocketRow : ObservableObject
     private bool CanFill => !IsFilled;
 
     [RelayCommand(CanExecute = nameof(IsFilled))]
-    private void ClearGem() => _parent.ApplyClear(this);
+    private Task ClearGemAsync() => _parent.ApplyClearAsync(this);
 }

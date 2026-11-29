@@ -35,6 +35,7 @@ public sealed class App : Application
             {
                 loader.Dispose();
                 localization.Dispose();
+                AppSettingsStore.Flush(TimeSpan.FromSeconds(2));
             };
 
             // Only the Windows platform layer exists; another OS is refused
@@ -54,7 +55,7 @@ public sealed class App : Application
             // The bootstrap itself runs once the window is open (see Opened
             // below), so the window appears at once and shows that game data
             // is loading.
-            var settings = AppSettingsStore.Load(paths.LocalAppDataDirectory);
+            var settings = AppSettingsStore.Current(paths.LocalAppDataDirectory);
 
             // UI language wiring. Resolve effective code from settings
             // (explicit pick wins) + OS UI culture (auto-detect fallback)

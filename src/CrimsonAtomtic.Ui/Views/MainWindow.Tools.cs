@@ -127,7 +127,7 @@ public sealed partial class MainWindow
             {
                 return;
             }
-            if (dyes.AddDye(row, slotNo) is { } failure)
+            if (await dyes.AddDyeAsync(row, slotNo) is { } failure)
             {
                 await ConfirmDialog.ShowAlertAsync(this, failure.Title, failure.Body);
                 return;
@@ -511,8 +511,8 @@ public sealed partial class MainWindow
         var picker = new ItemPickerWindow { DataContext = gems };
         gems.AddItemRequested += gemKey =>
         {
-            sockets.ApplyGemPick(row, gemKey);
             picker.Close();
+            sockets.ApplyGemPickAsync(row, gemKey).SafeFireAndForget();
         };
         picker.Show(owner);
     }

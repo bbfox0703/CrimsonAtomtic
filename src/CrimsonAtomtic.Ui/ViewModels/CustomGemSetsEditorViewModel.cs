@@ -60,7 +60,7 @@ public sealed partial class CustomGemSetsEditorViewModel : ObservableObject
     private readonly Func<uint, bool?>? _isGem;
 
     [RelayCommand]
-    private void Save()
+    private async Task SaveAsync()
     {
         // Build the persisted shape: drop empty / non-numeric cells.
         var built = new List<CustomGemSet>(SlotCount);
@@ -103,10 +103,8 @@ public sealed partial class CustomGemSetsEditorViewModel : ObservableObject
                 GemKeys = keys.ToArray(),
             });
         }
-        // Persist via the existing AppSettingsStore.
-        var existing = AppSettingsStore.Load(_paths.LocalAppDataDirectory);
-        var updated = existing with { CustomGemSets = built.ToArray() };
-        if (!AppSettingsStore.TrySave(_paths.LocalAppDataDirectory, updated))
+        if (!await AppSettingsStore.UpdateAsync(
+                _paths.LocalAppDataDirectory, s => s with { CustomGemSets = built.ToArray() }))
         {
             StatusMessage = UiText.Get("GemSetsSaveFailed",
                 "Save failed (couldn't write settings.json). Custom sets not persisted.");
@@ -124,7 +122,7 @@ public sealed partial class CustomGemSetsEditorViewModel : ObservableObject
     /// </summary>
     public IReadOnlyList<CustomGemSet> GetCurrentlyPersistedSets()
     {
-        var settings = AppSettingsStore.Load(_paths.LocalAppDataDirectory);
+        var settings = AppSettingsStore.Current(_paths.LocalAppDataDirectory);
         return settings.CustomGemSets ?? Array.Empty<CustomGemSet>();
     }
 }

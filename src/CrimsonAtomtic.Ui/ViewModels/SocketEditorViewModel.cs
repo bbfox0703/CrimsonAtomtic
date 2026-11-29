@@ -35,7 +35,7 @@ namespace CrimsonAtomtic.Ui.ViewModels;
 ///     absent via <see cref="ISaveLoader.SetScalarFieldsPresentBatch"/>.</item>
 /// </list>
 /// Every Fill first makes sure the slot is actually <i>open</i> — see
-/// <see cref="TryEnsureSocketOpened"/>, which raises
+/// <see cref="ApplyGemPickAsync"/>, which raises
 /// <c>_validSocketCount</c> or promotes it from absent, and aborts the
 /// gem write if it can't. Within that window the dialog lets you fill
 /// <i>any</i> slot up to the underlying <c>_socketSaveDataList</c>'s
@@ -70,7 +70,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
     /// <b>Absent</b> — not 0 — is how the game encodes "none opened
     /// yet", so opening the first socket is a presence promotion.
     /// Filling a slot whose index is &gt;= this value raises it; see
-    /// <see cref="TryEnsureSocketOpened"/>.
+    /// <see cref="ApplyGemPickAsync"/>.
     /// </summary>
     private const string ValidSocketCountFieldName = SaveSchemaNames.ValidSocketCount;
 
@@ -96,15 +96,6 @@ public sealed partial class SocketEditorViewModel : ObservableObject
     /// not-yet-opened in-game.
     /// </remarks>
     public const ushort DefaultGemEndurance = 0xFFFF;
-
-    /// <summary>
-    /// Non-zero while a <see cref="ISaveLoader.RunDeferred"/> batch is
-    /// open. Inside one, a presence promotion leaves the promoted
-    /// field's decoded byte range stale until the commit re-decodes, so
-    /// <see cref="TryEnsureSocketOpened"/> has to avoid the in-place
-    /// scalar setter for a field it promoted in the same batch.
-    /// </summary>
-    private int _deferredDepth;
 
     /// <summary>
     /// The loader's mutation version as of the snapshot every
@@ -339,7 +330,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
     /// <summary>
     /// Raised when a row's Change Gem button is clicked. The hosting
     /// MainWindow code-behind handles the gem-picker presentation and
-    /// drives the result back into <see cref="ApplyGemPick"/> when the
+    /// drives the result back into <see cref="ApplyGemPickAsync"/> when the
     /// user makes a selection.
     /// </summary>
     public event Action<SocketRow>? ChangeGemRequested;
@@ -471,7 +462,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
     /// 0 only").
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanApplyGemSet))]
-    private void ApplyGemSet()
+    private async Task ApplyGemSetAsync()
     {
         if (SelectedTarget is not { } target || SelectedSet is not { } set)
         {
@@ -492,76 +483,74 @@ public sealed partial class SocketEditorViewModel : ObservableObject
                 rows[r.SocketIndex] = r;
             }
         }
-        // Gate the whole batch once, up front: inside RunDeferred the
-        // version doesn't move, so the per-slot check can't see a
-        // concurrent edit that landed before we began.
         if (rows.Count > 0 && RejectIfSnapshotStale(rows.Values.First()))
         {
             return;
         }
-        var applyCount = Math.Min(set.GemKeys.Count, target.MaxSocketCount);
-        var changed = 0;
-        // All or nothing, in one deferred-redecode batch: a slot that fails
-        // throws, which rolls the whole batch back (crimson-rs keeps the ops
-        // before a failure applied, so returning would commit half a set).
-        // The rows are restored to match, and the journal lines wait for
-        // the commit.
-        var item = _allSockets.Where(r => r.ItemIdentity == target.ItemIdentity).ToList();
-        var saved = item.Select(r => r.Capture()).ToList();
-        _pendingJournal.Clear();
-        SocketRow? failedRow = null;
-        try
+        // All or nothing: the slots are planned first, so a refusal writes
+        // nothing, and written in one deferred batch. A slot that fails
+        // throws, which rolls the batch back (crimson-rs keeps the ops before
+        // a failure applied, so returning would commit half a set). The rows
+        // and the journal follow once it has committed.
+        var plans = new List<GemWrite>();
+        var count = rows.Count > 0 ? rows.Values.First().CurrentValidSocketCount : (byte)0;
+        var countPresent = rows.Count > 0 && rows.Values.First().ValidSocketCountPresent;
+        for (var i = 0; i < Math.Min(set.GemKeys.Count, target.MaxSocketCount); i++)
         {
-            _loader.RunDeferred(() =>
+            if (!rows.TryGetValue(i, out var row) || set.GemKeys[i] == 0)
             {
-                _deferredDepth++;
-                try
+                continue;
+            }
+            if (_localization.IsGem(set.GemKeys[i]) == false)
+            {
+                row.LastError = UiText.Format("SocketNotAGem", "{0} is not a gem.", set.GemKeys[i]);
+                ReportSetRolledBack(set, row, null);
+                return;
+            }
+            if (PlanGem(row, set.GemKeys[i], count, countPresent) is not { } plan)
+            {
+                ReportSetRolledBack(set, row, null);
+                return;
+            }
+            if (plan.OpenTo is { } opened)
+            {
+                count = opened;
+                countPresent = true;
+            }
+            else if (plan.SameGem)
+            {
+                continue;
+            }
+            plans.Add(plan);
+        }
+        var changed = plans.Count;
+        if (changed > 0)
+        {
+            GemWrite? failed = null;
+            try
+            {
+                await WriteGate.RunAsync(() => _loader.RunDeferred(() =>
                 {
-                    for (var i = 0; i < applyCount; i++)
+                    foreach (var plan in plans)
                     {
-                        if (!rows.TryGetValue(i, out var row) || set.GemKeys[i] == 0) continue;
-                        if (_localization.IsGem(set.GemKeys[i]) == false)
+                        if (Write(plan).Error is { } error)
                         {
-                            row.LastError = UiText.Format("SocketNotAGem", "{0} is not a gem.", set.GemKeys[i]);
-                            failedRow = row;
-                            throw new OperationCanceledException(row.LastError);
-                        }
-                        switch (ApplyGemPick(row, set.GemKeys[i]))
-                        {
-                            case GemPickResult.Changed:
-                                changed++;
-                                break;
-                            case GemPickResult.Failed:
-                                failedRow = row;
-                                throw new OperationCanceledException(row.LastError);
+                            failed = plan;
+                            throw error;
                         }
                     }
-                }
-                finally
+                }));
+            }
+            catch (CrimsonSaveException ex)
+            {
+                if (failed is not null)
                 {
-                    _deferredDepth--;
+                    failed.Row.LastError = ErrorText.Of(ex);
                 }
-            });
-        }
-        catch (Exception ex) when (ex is OperationCanceledException or CrimsonSaveException)
-        {
-            var rowError = failedRow?.LastError;
-            for (var i = 0; i < item.Count; i++)
-            {
-                item[i].Restore(saved[i]);
+                ResyncSnapshotVersion();
+                ReportSetRolledBack(set, failed?.Row, ex);
+                return;
             }
-            if (failedRow is not null)
-            {
-                failedRow.LastError = rowError;
-            }
-            _pendingJournal.Clear();
-            ResyncSnapshotVersion();
-            StatusMessage = UiText.Format("SocketApplySetRolledBack",
-                "Apply Set: {0} — nothing written: {1} (code {2}).",
-                set.Label,
-                failedRow is null ? ErrorText.Of(ex) : $"socket {failedRow.SocketIndex}: {rowError}",
-                ex is CrimsonSaveException cse ? cse.ErrorCode : 0);
-            return;
         }
         ResyncSnapshotVersion();
         if (changed == 0)
@@ -570,14 +559,24 @@ public sealed partial class SocketEditorViewModel : ObservableObject
                 "Apply Set: {0} — no changes (every targeted slot already matches).", set.Label);
             return;
         }
+        foreach (var plan in plans)
+        {
+            ShowWritten(plan);
+        }
         IsDirty = true;
-        _pendingJournal.Clear();
         _journal.Log(UiText.Get("JournalCatSockets", "Sockets"),
             UiText.Format("JournalSocketApplySet", "Applied set \"{0}\" to {1} — {2} slot(s) changed",
                 set.Label, target.DisplayName, changed));
         StatusMessage = UiText.Format("SocketApplySetDone",
             "Applied set \"{0}\" to {1}: {2} slot(s) changed.", set.Label, target.DisplayName, changed);
     }
+
+    private void ReportSetRolledBack(GemSetOption set, SocketRow? row, CrimsonSaveException? error) =>
+        StatusMessage = UiText.Format("SocketApplySetRolledBack",
+            "Apply Set: {0} — nothing written: {1} (code {2}).",
+            set.Label,
+            row is null ? error is null ? string.Empty : ErrorText.Of(error) : $"socket {row.SocketIndex}: {row.LastError}",
+            error?.ErrorCode ?? 0);
 
     private bool CanApplyGemSet =>
         SelectedTarget is not null && SelectedSet is not null;
@@ -804,6 +803,13 @@ public sealed partial class SocketEditorViewModel : ObservableObject
     /// </summary>
     internal void RequestChangeGem(SocketRow row) => ChangeGemRequested?.Invoke(row);
 
+    /// <summary>One gem write, decided on the UI thread.</summary>
+    /// <param name="OpenTo">The <c>_validSocketCount</c> to write first, or null when the slot is open.</param>
+    /// <param name="CountPresent">Whether that field is present by then.</param>
+    /// <param name="SameGem">The slot holds this gem already, so at most the count is written.</param>
+    private sealed record GemWrite(
+        SocketRow Row, uint GemKey, ushort Endurance, byte? OpenTo, bool CountPresent, bool SameGem, bool WasFilled);
+
     /// <summary>
     /// Apply a user-picked gem to <paramref name="row"/>. Routes by
     /// state: empty → batch-fill (promote endurance + itemkey to
@@ -811,96 +817,39 @@ public sealed partial class SocketEditorViewModel : ObservableObject
     /// endurance). Raises <c>_validSocketCount</c> first when the slot
     /// index is past it, so the slot is open in-game; re-picking the gem
     /// already in an unopened slot is how a user repairs it, and counts
-    /// as a change. Inside an Apply-Set batch the journal entry waits for
-    /// the commit.
+    /// as a change.
     /// </summary>
-    public GemPickResult ApplyGemPick(SocketRow row, uint newGemKey)
+    public async Task<GemPickResult> ApplyGemPickAsync(SocketRow row, uint newGemKey)
     {
-        if (RejectIfSnapshotStale(row))
+        ArgumentNullException.ThrowIfNull(row);
+        if (RejectIfSnapshotStale(row)
+            || PlanGem(row, newGemKey, row.CurrentValidSocketCount, row.ValidSocketCountPresent) is not { } plan)
         {
             return GemPickResult.Failed;
         }
-        var sameGem = row.IsFilled && newGemKey == row.CurrentGemKey;
-        // A gem must carry its own gamedata max_endurance. Without
-        // iteminfo we cannot know it, and guessing reinstates exactly the
-        // above-the-cap value that makes the engine reject the item — so
-        // refuse rather than write something plausible-looking. Checked
-        // before the socket is opened, so a refusal writes nothing.
-        ushort endurance = 0;
-        if (!sameGem)
+        if (plan is { SameGem: true, OpenTo: null })
         {
-            if (ResolveGemEndurance(newGemKey) is not { } known)
-            {
-                row.LastError = UiText.Get("SocketNoIteminfoRow", "Game data not loaded: gem durability unknown");
-                StatusMessage = UiText.Get("SocketNoIteminfo",
-                    "Game data (iteminfo) isn't loaded, so a gem's durability can't be read. "
-                    + "Point the editor at the game install and reopen this dialog — writing a "
-                    + "guessed durability makes the game reject the item's sockets.");
-                return GemPickResult.Failed;
-            }
-            endurance = known;
+            StatusMessage = UiText.Get("SocketSameGem", "Same gem as current — no write performed.");
+            return GemPickResult.NoChange;
         }
-        // Open the slot before the gem: a gem at an index the item's
-        // _validSocketCount does not cover is a state the game never writes,
-        // and the engine re-seals every socket on such an item. Doing the
-        // count first means a failure here leaves the save consistent.
-        if (!TryEnsureSocketOpened(row, out var opened))
+        (bool Opened, CrimsonSaveException? Error) result = default;
+        await WriteGate.RunAsync(() => result = Write(plan));
+        ResyncSnapshotVersion();
+        if (result.Opened)
         {
-            return GemPickResult.Failed;
+            ShowOpened(plan);
         }
-        if (sameGem)
+        if (result.Error is { } error)
         {
-            if (!opened)
-            {
-                StatusMessage = UiText.Get("SocketSameGem", "Same gem as current — no write performed.");
-                return GemPickResult.NoChange;
-            }
-            row.LastError = null;
-            RecordEdit(
-                UiText.Format("JournalSocketOpened", "Opened socket {1} on {0}", row.ItemName, row.SocketIndex),
-                UiText.Format("SocketOpenedDone", "Opened socket {1} on {0}.", row.ItemName, row.SocketIndex));
-            return GemPickResult.Changed;
-        }
-        var pathToSocket = new[]
-        {
-            new PathStep((uint)row.InventoryListFieldIdx, (uint)row.BagIndex),
-            new PathStep((uint)row.ItemListFieldIdx, (uint)row.ItemIndex),
-            new PathStep((uint)row.SocketListFieldIdx, (uint)row.SocketIndex),
-        };
-        var enduranceBytes = BitConverter.GetBytes(endurance);
-        var keyBytes = BitConverter.GetBytes(newGemKey);
-
-        try
-        {
-            if (!row.IsFilled)
-            {
-                // Empty → fill. Both fields go absent → present in one
-                // batch so the slot transitions atomically; mask flips
-                // from [0x00] to [0x03] in one re-emit.
-                _loader.SetScalarFieldsPresentBatch(new List<ScalarPresentBatchOp>
-                {
-                    new(row.BlockIndex, pathToSocket, row.EnduranceFieldIdx, MakePresent: true, enduranceBytes),
-                    new(row.BlockIndex, pathToSocket, row.GemKeyFieldIdx, MakePresent: true, keyBytes),
-                });
-            }
-            else
-            {
-                // Filled → change: key and endurance in one batch, so a
-                // swapped gem never keeps the old gem's worn durability.
-                _loader.SetScalarFieldsBatch(new List<ScalarBatchOp>
-                {
-                    new(row.BlockIndex, pathToSocket, row.GemKeyFieldIdx, keyBytes),
-                    new(row.BlockIndex, pathToSocket, row.EnduranceFieldIdx, enduranceBytes),
-                });
-            }
-        }
-        catch (CrimsonSaveException ex)
-        {
-            StatusMessage = UiText.Format("SocketApplyFailed",
-                "Apply failed ({0}, item {1}, socket {2}): {3}",
-                row.BagLabel, row.ItemName, row.SocketIndex, ErrorText.Of(ex));
-            row.LastError = ErrorText.Of(ex);
-            if (opened)
+            row.LastError = ErrorText.Of(error);
+            StatusMessage = plan.OpenTo is not null && !result.Opened
+                ? UiText.Format("SocketOpenFailed",
+                    "Could not open socket {0} on {1}: {2} (code {3}). Gem not written.",
+                    row.SocketIndex, $"{row.BagLabel} · {row.ItemName}", row.LastError, error.ErrorCode)
+                : UiText.Format("SocketApplyFailed",
+                    "Apply failed ({0}, item {1}, socket {2}): {3}",
+                    row.BagLabel, row.ItemName, row.SocketIndex, row.LastError);
+            if (result.Opened)
             {
                 // The socket count did change; account for that write.
                 RecordEdit(
@@ -909,45 +858,178 @@ public sealed partial class SocketEditorViewModel : ObservableObject
             }
             return GemPickResult.Failed;
         }
-        // Mirror state back so the row UI repaints and a follow-up
-        // edit of the same slot routes through the "filled" branch
-        // without a reload.
-        var newGemName = LocalizationProvider.FormatPair(_localization.ItemNames(newGemKey));
-        var wasFilled = row.IsFilled;
-        row.AppliedGemKey = newGemKey;
-        row.AppliedGemName = newGemName;
-        row.SetFilled(newGemKey, newGemName);
-        row.LastError = null;
+        if (plan.SameGem)
+        {
+            row.LastError = null;
+            RecordEdit(
+                UiText.Format("JournalSocketOpened", "Opened socket {1} on {0}", row.ItemName, row.SocketIndex),
+                UiText.Format("SocketOpenedDone", "Opened socket {1} on {0}.", row.ItemName, row.SocketIndex));
+            return GemPickResult.Changed;
+        }
+        ShowWritten(plan);
+        var gemName = row.CurrentGemName;
         RecordEdit(
-            wasFilled
+            plan.WasFilled
                 ? UiText.Format("JournalSocketSet", "Set gem in {0} socket {1} → {2}",
-                    row.ItemName, row.SocketIndex, newGemName)
+                    row.ItemName, row.SocketIndex, gemName)
                 : UiText.Format("JournalSocketFilled", "Filled gem in {0} socket {1} → {2}",
-                    row.ItemName, row.SocketIndex, newGemName),
-            wasFilled
+                    row.ItemName, row.SocketIndex, gemName),
+            plan.WasFilled
                 ? UiText.Format("SocketSetDone", "Set gem in {0} socket {1}: → {2}.",
-                    row.ItemName, row.SocketIndex, newGemName)
+                    row.ItemName, row.SocketIndex, gemName)
                 : UiText.Format("SocketFilledDone", "Filled gem in {0} socket {1}: → {2}.",
-                    row.ItemName, row.SocketIndex, newGemName));
+                    row.ItemName, row.SocketIndex, gemName));
         return GemPickResult.Changed;
     }
 
-    // Journal lines of an open Apply-Set batch; logged once it commits.
-    private readonly List<string> _pendingJournal = new();
+    /// <summary>
+    /// What putting <paramref name="gemKey"/> in <paramref name="row"/> takes,
+    /// with the item's socket count as it will be by then; null when it is
+    /// refused, with the reason on the row and in the status.
+    /// </summary>
+    private GemWrite? PlanGem(SocketRow row, uint gemKey, byte count, bool countPresent)
+    {
+        var sameGem = row.IsFilled && gemKey == row.CurrentGemKey;
+        // A gem must carry its own gamedata max_endurance. Without
+        // iteminfo we cannot know it, and guessing reinstates exactly the
+        // above-the-cap value that makes the engine reject the item — so
+        // refuse rather than write something plausible-looking.
+        ushort endurance = 0;
+        if (!sameGem)
+        {
+            if (ResolveGemEndurance(gemKey) is not { } known)
+            {
+                row.LastError = UiText.Get("SocketNoIteminfoRow", "Game data not loaded: gem durability unknown");
+                StatusMessage = UiText.Get("SocketNoIteminfo",
+                    "Game data (iteminfo) isn't loaded, so a gem's durability can't be read. "
+                    + "Point the editor at the game install and reopen this dialog — writing a "
+                    + "guessed durability makes the game reject the item's sockets.");
+                return null;
+            }
+            endurance = known;
+        }
+        // Clamp UP only: the write is absolute, so without the Max it could
+        // LOWER the count and strand installed gems outside the window. With
+        // no such field in the schema there is nothing to maintain.
+        var needed = (byte)Math.Max(count, Math.Min(byte.MaxValue, row.SocketIndex + 1));
+        byte? openTo = row.ValidSocketCountFieldIdx < 0 || (countPresent && count >= needed) ? null : needed;
+        return new GemWrite(row, gemKey, endurance, openTo, countPresent, sameGem, row.IsFilled);
+    }
 
     /// <summary>
-    /// Account for one landed edit: journal it, mark dirty and re-baseline
-    /// the snapshot. Inside an Apply-Set batch the journal line waits for
-    /// the commit, since a rolled-back batch wrote nothing.
+    /// Write <paramref name="plan"/>. The slot is opened before the gem: a gem
+    /// at an index the item's <c>_validSocketCount</c> does not cover is a
+    /// state the game never writes, and the engine re-seals every socket on
+    /// such an item, so a failure to open also keeps the gem out.
     /// </summary>
+    /// <remarks>
+    /// An absent count is the game's encoding for "no socket opened" (it
+    /// never writes an explicit 0) and has no bytes, so it is promoted with
+    /// <see cref="ISaveLoader.SetScalarFieldPresent"/>; the in-place setter
+    /// would fail with <c>NOT_SCALAR (-12)</c>.
+    /// </remarks>
+    private (bool Opened, CrimsonSaveException? Error) Write(GemWrite plan)
+    {
+        var row = plan.Row;
+        PathStep[] item =
+        [
+            new((uint)row.InventoryListFieldIdx, (uint)row.BagIndex),
+            new((uint)row.ItemListFieldIdx, (uint)row.ItemIndex),
+        ];
+        PathStep[] socket = [.. item, new((uint)row.SocketListFieldIdx, (uint)row.SocketIndex)];
+        var opened = false;
+        try
+        {
+            if (plan.OpenTo is { } openTo)
+            {
+                if (plan.CountPresent)
+                {
+                    _loader.SetScalarField(row.BlockIndex, item, row.ValidSocketCountFieldIdx, [openTo]);
+                }
+                else
+                {
+                    _loader.SetScalarFieldPresent(
+                        row.BlockIndex, item, row.ValidSocketCountFieldIdx, makePresent: true, [openTo]);
+                }
+                opened = true;
+            }
+            var key = BitConverter.GetBytes(plan.GemKey);
+            var endurance = BitConverter.GetBytes(plan.Endurance);
+            if (plan.SameGem)
+            {
+                return (opened, null);
+            }
+            if (plan.WasFilled)
+            {
+                // Key and endurance in one batch, so a swapped gem never
+                // keeps the old gem's worn durability.
+                _loader.SetScalarFieldsBatch(new List<ScalarBatchOp>
+                {
+                    new(row.BlockIndex, socket, row.GemKeyFieldIdx, key),
+                    new(row.BlockIndex, socket, row.EnduranceFieldIdx, endurance),
+                });
+            }
+            else
+            {
+                // Both fields go absent → present in one batch, so the slot
+                // transitions atomically; mask flips from [0x00] to [0x03].
+                _loader.SetScalarFieldsPresentBatch(new List<ScalarPresentBatchOp>
+                {
+                    new(row.BlockIndex, socket, row.EnduranceFieldIdx, MakePresent: true, endurance),
+                    new(row.BlockIndex, socket, row.GemKeyFieldIdx, MakePresent: true, key),
+                });
+            }
+            return (opened, null);
+        }
+        catch (CrimsonSaveException ex)
+        {
+            return (opened, ex);
+        }
+    }
+
+    /// <summary>
+    /// Show a written plan on its row, so a follow-up edit of the same slot
+    /// takes the "filled" branch without a reload.
+    /// </summary>
+    private void ShowWritten(GemWrite plan)
+    {
+        ShowOpened(plan);
+        plan.Row.LastError = null;
+        if (plan.SameGem)
+        {
+            return;
+        }
+        var gemName = LocalizationProvider.FormatPair(_localization.ItemNames(plan.GemKey));
+        plan.Row.AppliedGemKey = plan.GemKey;
+        plan.Row.AppliedGemName = gemName;
+        plan.Row.SetFilled(plan.GemKey, gemName);
+    }
+
+    /// <summary>
+    /// Propagate the new socket count to every row of the same item. Walks
+    /// <c>_allSockets</c>, not the filtered view: a hidden row would keep a
+    /// stale "not present" and try to promote a present field on its next edit.
+    /// </summary>
+    private void ShowOpened(GemWrite plan)
+    {
+        if (plan.OpenTo is not { } count)
+        {
+            return;
+        }
+        foreach (var r in _allSockets)
+        {
+            if (r.ItemIdentity == plan.Row.ItemIdentity)
+            {
+                r.CurrentValidSocketCount = count;
+                r.ValidSocketCountPresent = true;
+            }
+        }
+    }
+
+    /// <summary>Account for one landed edit: journal it, mark dirty and re-baseline the snapshot.</summary>
     private void RecordEdit(string journalLine, string status)
     {
         StatusMessage = status;
-        if (_deferredDepth > 0)
-        {
-            _pendingJournal.Add(journalLine);
-            return;
-        }
         _journal.Log(UiText.Get("JournalCatSockets", "Sockets"), journalLine);
         IsDirty = true;
         ResyncSnapshotVersion();
@@ -959,7 +1041,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
     /// flips from <c>[0x03]</c> back to <c>[0x00]</c>. No-op on
     /// already-empty rows.
     /// </summary>
-    internal void ApplyClear(SocketRow row)
+    internal async Task ApplyClearAsync(SocketRow row)
     {
         if (!row.IsFilled || RejectIfSnapshotStale(row))
         {
@@ -982,7 +1064,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
                     row.BlockIndex, pathToSocket, row.GemKeyFieldIdx,
                     MakePresent: false, Array.Empty<byte>()),
             };
-            _loader.SetScalarFieldsPresentBatch(ops);
+            await WriteGate.RunAsync(() => _loader.SetScalarFieldsPresentBatch(ops));
         }
         catch (CrimsonSaveException ex)
         {
@@ -1025,12 +1107,6 @@ public sealed partial class SocketEditorViewModel : ObservableObject
     {
         get
         {
-            if (_deferredDepth > 0)
-            {
-                // The batch is this dialog's own write, and each of its ops
-                // moves the version.
-                return false;
-            }
             try
             {
                 return _loader.GetMutationVersion() != _snapshotVersion;
@@ -1048,10 +1124,6 @@ public sealed partial class SocketEditorViewModel : ObservableObject
     /// </summary>
     private void ResyncSnapshotVersion()
     {
-        if (_deferredDepth > 0)
-        {
-            return; // resync once the batch has committed
-        }
         try
         {
             _snapshotVersion = _loader.GetMutationVersion();
@@ -1081,100 +1153,6 @@ public sealed partial class SocketEditorViewModel : ObservableObject
             "The save was modified in another window since this list was built, so the "
             + "rows may no longer point at the items they name. Close and reopen "
             + "Tools → Edit Item Sockets before editing.");
-        return true;
-    }
-
-    /// <summary>
-    /// Make sure the parent item's <c>_validSocketCount</c> covers
-    /// <paramref name="row"/>'s slot index, so the slot is actually
-    /// open in-game. Returns <c>true</c> when the slot is (now) open
-    /// and the caller may write the gem.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Two distinct starting states, which need different writes:
-    ///
-    /// </para>
-    /// <list type="bullet">
-    ///   <item><b>Field present</b> (the item has had at least one
-    ///     socket opened): an in-place
-    ///     <see cref="ISaveLoader.SetScalarField"/> raising the u8 is
-    ///     enough.</item>
-    ///   <item><b>Field ABSENT</b> (a never-socketed item — the game's
-    ///     encoding for "zero opened sockets"; it never writes an
-    ///     explicit 0): the field has no byte range, so the in-place
-    ///     setter fails with <c>NOT_SCALAR (-12)</c> and the count
-    ///     stays absent. It has to be promoted absent → present via
-    ///     <see cref="ISaveLoader.SetScalarFieldPresent"/>.</item>
-    /// </list>
-    /// <para>
-    /// A gem written into a socket the engine considers unopened is
-    /// bad data to the game, and it re-seals every socket on the item.
-    /// </para>
-    /// </remarks>
-    private bool TryEnsureSocketOpened(SocketRow row, out bool wrote)
-    {
-        wrote = false;
-        if (row.ValidSocketCountFieldIdx < 0)
-        {
-            // Schema doesn't carry the field at all — nothing to
-            // maintain, and nothing we can check. Let the write through
-            // (matches the pre-existing permissive contract).
-            return true;
-        }
-        // Clamp UP only. The write is absolute, so without the Max a
-        // stale mirror (two dialogs open over one loader) could LOWER the
-        // count and strand already-installed gems outside the window.
-        var needed = (byte)Math.Max(
-            row.CurrentValidSocketCount, Math.Min(byte.MaxValue, row.SocketIndex + 1));
-        if (row.ValidSocketCountPresent && row.CurrentValidSocketCount >= needed)
-        {
-            return true;
-        }
-        var pathToItem = new[]
-        {
-            new PathStep((uint)row.InventoryListFieldIdx, (uint)row.BagIndex),
-            new PathStep((uint)row.ItemListFieldIdx, (uint)row.ItemIndex),
-        };
-        try
-        {
-            if (!row.ValidSocketCountPresent)
-            {
-                _loader.SetScalarFieldPresent(row.BlockIndex, pathToItem,
-                    row.ValidSocketCountFieldIdx, makePresent: true, new[] { needed });
-            }
-            else
-            {
-                _loader.SetScalarField(row.BlockIndex, pathToItem,
-                    row.ValidSocketCountFieldIdx, new[] { needed });
-            }
-        }
-        catch (CrimsonSaveException ex)
-        {
-            // Hard-fail the whole edit: writing the gem anyway would
-            // leave a filled socket outside the opened window, which is
-            // exactly the shape the engine rejects.
-            row.LastError = ErrorText.Of(ex);
-            StatusMessage = UiText.Format("SocketOpenFailed",
-                "Could not open socket {0} on {1}: {2} (code {3}). Gem not written.",
-                row.SocketIndex, $"{row.BagLabel} · {row.ItemName}", ErrorText.Of(ex), ex.ErrorCode);
-            return false;
-        }
-        // Propagate to every row of the same item so subsequent edits
-        // see the new count and don't re-write it. Walk _allSockets,
-        // not the filtered Sockets view: with a filter active the
-        // hidden rows of this same item would otherwise keep a stale
-        // "not present" flag and try to promote an already-present
-        // field on the next edit.
-        foreach (var r in _allSockets)
-        {
-            if (r.ItemIdentity == row.ItemIdentity)
-            {
-                r.CurrentValidSocketCount = needed;
-                r.ValidSocketCountPresent = true;
-            }
-        }
-        wrote = true;
         return true;
     }
 

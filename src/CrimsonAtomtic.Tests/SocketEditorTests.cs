@@ -350,7 +350,7 @@ public sealed class SocketEditorTests : IDisposable
     /// item read back in-game with every socket sealed.
     /// </remarks>
     [Fact]
-    public void Fill_OnNeverSocketedItem_PromotesValidSocketCountFromAbsent()
+    public async Task Fill_OnNeverSocketedItem_PromotesValidSocketCountFromAbsent()
     {
         var harness = TryBuildHarness();
         if (harness is null)
@@ -370,7 +370,7 @@ public sealed class SocketEditorTests : IDisposable
             r => !r.ValidSocketCountPresent && r.SocketIndex == 0 && !r.IsFilled);
         Assert.NotNull(target);
 
-        harness.Vm.ApplyGemPick(target, gems.Value.Durable);
+        await harness.Vm.ApplyGemPickAsync(target, gems.Value.Durable);
 
         Assert.Null(target.LastError);
         Assert.True(target.IsFilled);
@@ -390,7 +390,7 @@ public sealed class SocketEditorTests : IDisposable
     /// gem's own <c>iteminfo.max_endurance</c> — not a blanket 65535.
     /// </summary>
     [Fact]
-    public void Fill_WritesGemsOwnMaxEnduranceNotABlanketSentinel()
+    public async Task Fill_WritesGemsOwnMaxEnduranceNotABlanketSentinel()
     {
         var harness = TryBuildHarness();
         if (harness is null)
@@ -416,8 +416,8 @@ public sealed class SocketEditorTests : IDisposable
         }
         var empties = group.Where(r => !r.IsFilled).OrderBy(r => r.SocketIndex).Take(2).ToList();
 
-        harness.Vm.ApplyGemPick(empties[0], gems.Value.Durable);
-        harness.Vm.ApplyGemPick(empties[1], gems.Value.Durationless);
+        await harness.Vm.ApplyGemPickAsync(empties[0], gems.Value.Durable);
+        await harness.Vm.ApplyGemPickAsync(empties[1], gems.Value.Durationless);
         Assert.Null(empties[0].LastError);
         Assert.Null(empties[1].LastError);
 
@@ -441,7 +441,7 @@ public sealed class SocketEditorTests : IDisposable
     /// inside <c>_validSocketCount</c>, the shape the engine accepts.
     /// </summary>
     [Fact]
-    public void Fill_NeverLeavesAGemOutsideTheOpenedWindow()
+    public async Task Fill_NeverLeavesAGemOutsideTheOpenedWindow()
     {
         var harness = TryBuildHarness();
         if (harness is null)
@@ -469,7 +469,7 @@ public sealed class SocketEditorTests : IDisposable
             {
                 continue;
             }
-            harness.Vm.ApplyGemPick(last, gem);
+            await harness.Vm.ApplyGemPickAsync(last, gem);
             Assert.Null(last.LastError);
             touched.Add(last);
         }
@@ -510,7 +510,7 @@ public sealed class SocketEditorTests : IDisposable
     /// rather than the immediate re-emit one.
     /// </remarks>
     [Fact]
-    public void ApplySet_TouchesOnlyTheSelectedItem_AndKeepsTheWindowValid()
+    public async Task ApplySet_TouchesOnlyTheSelectedItem_AndKeepsTheWindowValid()
     {
         var harness = TryBuildHarness();
         if (harness is null)
@@ -548,7 +548,7 @@ public sealed class SocketEditorTests : IDisposable
         vm.SelectedTarget = target;
         vm.SelectedSet = new GemSetOption(
             "test", [gems.Value.Durable, gems.Value.Durationless], "test");
-        vm.ApplyGemSetCommand.Execute(null);
+        await vm.ApplyGemSetCommand.ExecuteAsync(null);
 
         foreach (var r in vm.Sockets.Where(r => r.ItemIdentity != wanted))
         {
@@ -628,7 +628,7 @@ public sealed class SocketEditorTests : IDisposable
     /// of the target's slots must not shrink what gets written.
     /// </summary>
     [Fact]
-    public void ApplySet_IgnoresTheGridFilterWhenCollectingTheTargetsSlots()
+    public async Task ApplySet_IgnoresTheGridFilterWhenCollectingTheTargetsSlots()
     {
         var harness = TryBuildHarness();
         if (harness is null)
@@ -661,7 +661,7 @@ public sealed class SocketEditorTests : IDisposable
                             ?? target;
         vm.SearchText = string.Empty;
         vm.SelectedTarget = vm.ApplySetTargets.First(t => t.ItemIdentity == identity);
-        vm.ApplyGemSetCommand.Execute(null);
+        await vm.ApplyGemSetCommand.ExecuteAsync(null);
 
         // Both slots of the set landed, regardless of what was visible.
         var rows = vm.Sockets.Where(r => r.ItemIdentity == identity)
@@ -691,7 +691,7 @@ public sealed class SocketEditorTests : IDisposable
     /// which is the sealed-socket state the whole fix exists to prevent.
     /// </remarks>
     [Fact]
-    public void ApplySet_OnNeverSocketedItem_OpensEverySlotItFills()
+    public async Task ApplySet_OnNeverSocketedItem_OpensEverySlotItFills()
     {
         var harness = TryBuildHarness();
         if (harness is null)
@@ -715,7 +715,7 @@ public sealed class SocketEditorTests : IDisposable
         vm.SelectedTarget = vm.ApplySetTargets.First(t => t.ItemIdentity == identity);
         vm.SelectedSet = new GemSetOption("test",
             [gems!.Value.Durable, gems.Value.Durationless, gems.Value.Durable], "test");
-        vm.ApplyGemSetCommand.Execute(null);
+        await vm.ApplyGemSetCommand.ExecuteAsync(null);
 
         var rows = vm.Sockets.Where(r => r.ItemIdentity == identity)
             .OrderBy(r => r.SocketIndex).ToList();
@@ -889,7 +889,7 @@ public sealed class SocketEditorTests : IDisposable
     /// promotion of <c>_validSocketCount</c> re-emits a coherent block.
     /// </summary>
     [Fact]
-    public void Fill_ThenWriteAndReload_KeepsTheOpenedSocketAndGem()
+    public async Task Fill_ThenWriteAndReload_KeepsTheOpenedSocketAndGem()
     {
         var harness = TryBuildHarness();
         if (harness is null)
@@ -908,7 +908,7 @@ public sealed class SocketEditorTests : IDisposable
         var identity = target.ItemIdentity;
         var socket = target.SocketIndex;
 
-        harness.Vm.ApplyGemPick(target, gems.Value.Durable);
+        await harness.Vm.ApplyGemPickAsync(target, gems.Value.Durable);
         harness.Loader.WriteToFile(harness.SavePath);
 
         var reloaded = new NativeSaveLoader();
