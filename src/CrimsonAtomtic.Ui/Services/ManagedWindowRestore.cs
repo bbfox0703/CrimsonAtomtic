@@ -34,8 +34,8 @@ namespace CrimsonAtomtic.Ui.Services;
 /// </para>
 ///
 /// <para>
-/// <see cref="Views.MainWindow"/> keeps its own equivalent (entangled with cross-restart
-/// persistence + monitor validation) and is intentionally not routed through this helper.
+/// <see cref="Views.MainWindow"/> drives the same <see cref="WindowRestoreState"/> itself,
+/// because it also restores and validates a placement from the last session.
 /// </para>
 /// </summary>
 public sealed class ManagedWindowRestore

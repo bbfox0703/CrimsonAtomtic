@@ -95,8 +95,7 @@ are in [status-archive.md](status-archive.md).
   `LocalizationProvider.LookupDyeSlotNumbers` (`..._lookup_dye_slot_bits`,
   sparse, e.g. 0,1,2,4,5,6) feeds the slot count, the Add-Dye picker and
   `DescribeDyeSlot` (`..._lookup_dye_slot_material`); an absent
-  `_dyeSlotNo` shows as Slot 0; `IsDyeEditorAvailable` is true and the
-  "disabled" tooltip is gone. **Reach, then fixed the same day:** the old
+  `_dyeSlotNo` shows as Slot 0. **Reach, then fixed the same day:** the old
   item → prefab *name* join reached 102 items on 2.06 and none of the
   body-type armour players actually dye (it was also wrong on 5, e.g. a
   spear resolving to a saddle hook). crimson-rs PR #123 joins through each

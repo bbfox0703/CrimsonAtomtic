@@ -528,27 +528,6 @@ public sealed partial class MainWindowViewModel(
 
     public bool HasSave => Summary is not null;
 
-    /// <summary>
-    /// Whether the Dye editor may be opened.
-    ///
-    /// <para>
-    /// In <c>partprefabdyeslotinfo</c> each material channel's
-    /// <c>mat_indices</c> entry is a dye slot number, mask byte <c>n</c>
-    /// flags dye slot <c>n</c>, and the save's <c>_dyeSlotNo</c> is that
-    /// number. The editor offers the prefab's dye slot numbers
-    /// (<see cref="LocalizationProvider.LookupDyeSlotNumbers"/>), never a
-    /// sub-mesh count or the 3-byte legacy mask, which cannot describe the
-    /// 12-byte mask the game data has.
-    /// </para>
-    /// </summary>
-#pragma warning disable CA1822 // must stay an instance member: the menu
-                              // item binds it via compiled {Binding},
-                              // which resolves against the DataContext
-                              // instance, and a binding that fails to
-                              // resolve leaves IsEnabled at its default
-                              // (true) — the exact failure this guards.
-    public bool IsDyeEditorAvailable => true;
-#pragma warning restore CA1822
     public bool HasSelectedBlock => SelectedBlock is not null;
 
     public string SchemaTypeCountText => Summary is null ? "" : Summary.SchemaTypeCount.ToString("N0");

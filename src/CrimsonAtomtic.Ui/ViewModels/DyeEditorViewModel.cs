@@ -33,6 +33,7 @@ public sealed partial class DyeEditorViewModel : ObservableObject
 
     private readonly ISaveLoader _loader;
     private readonly LocalizationProvider _localization;
+    private readonly ChangeJournal _journal;
     private readonly string _savePath;
     private List<DyeEditorItemRow> _allRows = new();
     private readonly SnapshotGuard _guard;
@@ -40,13 +41,16 @@ public sealed partial class DyeEditorViewModel : ObservableObject
     public DyeEditorViewModel(
         ISaveLoader loader,
         LocalizationProvider localization,
+        ChangeJournal journal,
         string savePath)
     {
         ArgumentNullException.ThrowIfNull(loader);
         ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(journal);
         ArgumentException.ThrowIfNullOrEmpty(savePath);
         _loader = loader;
         _localization = localization;
+        _journal = journal;
         _savePath = savePath;
         _guard = new SnapshotGuard(loader);
         SecondaryLanguage = localization.SecondaryLanguage;
@@ -93,9 +97,8 @@ public sealed partial class DyeEditorViewModel : ObservableObject
 
     /// <summary>
     /// Raised when the user clicks a row's "+ Add" button (un-dyed
-    /// equipped item, slot count resolvable). The hosting MainWindow
-    /// drives the slot picker + the
-    /// <see cref="ISaveLoader.SetObjectListPresent"/> mutation.
+    /// equipped item, slot count resolvable). The hosting MainWindow asks
+    /// for the slot and calls <see cref="AddDye"/>.
     /// </summary>
     public event Action<DyeEditorItemRow>? AddDyeRequested;
 
@@ -109,6 +112,82 @@ public sealed partial class DyeEditorViewModel : ObservableObject
     /// item path may name a different item; refresh before acting on a row.
     /// </summary>
     public bool IsStale => _guard.IsStale;
+
+    /// <summary>
+    /// Give an un-dyed item its first dye element, on dye slot
+    /// <paramref name="slotNo"/>. Returns null on success, else the title and
+    /// text of what went wrong. One batch: any failure throws out of it,
+    /// which rolls everything back, so an item never keeps a dye element on
+    /// the wrong slot.
+    /// </summary>
+    public (string Title, string Body)? AddDye(DyeEditorItemRow row, int slotNo)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        var failed = UiText.Get("DyeEditorAddFailedTitle", "Could not add dye");
+        if (WriteGate.IsBusy)
+        {
+            return (failed, UiText.Get("WriteGateBusy", "Another edit is still running; try again when it finishes."));
+        }
+        var materialising = false;
+        try
+        {
+            _loader.RunDeferred(() =>
+            {
+                materialising = true;
+                _loader.SetObjectListPresent(
+                    row.BlockIndex, row.BuildPathToItem(), (int)row.DyeListFieldIndex, makePresent: true);
+                materialising = false;
+
+                PathStep[] element = [.. row.BuildPathToItem(), new PathStep(row.DyeListFieldIndex, 0u)];
+                if (FindDyeSlotNoField(row, element) is not int slotNoField)
+                {
+                    throw new InvalidOperationException(UiText.Get("DyeSlotFieldMissing",
+                        "The new dye element has no _dyeSlotNo field, so its slot cannot be set."));
+                }
+                // The game stores dye slot 0 as an absent _dyeSlotNo, which
+                // is what the new element already has. The field is an i8, but
+                // slot numbers are 0..11, so the u8 encoding is identical.
+                if (slotNo != 0)
+                {
+                    _loader.SetScalarFieldPresent(
+                        row.BlockIndex, element, slotNoField, makePresent: true, initialBytes: [(byte)slotNo]);
+                }
+            });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return (failed, ex.Message);
+        }
+        catch (CrimsonSaveException ex) when (materialising && ex.ErrorCode == CrimsonErrorCode.NotFound)
+        {
+            // No block in the save has a dye element to take the shape from.
+            return (UiText.Get("DyeEditorAddNoTemplateTitle", "No dye template in this save"),
+                    UiText.Get("DyeEditorAddNoTemplateBody", "Dye one item in-game first to establish a template."));
+        }
+        catch (CrimsonSaveException ex)
+        {
+            return (failed, $"{ex.Message} (code {ex.ErrorCode})");
+        }
+        _journal.Log(UiText.Get("JournalCatDye", "Dye"),
+            UiText.Format("JournalDyeSlotAdded", "Added dye {0} to {1}",
+                UiText.Format("DyeSlotPickerSlotLabel", "Slot {0}", slotNo), row.ItemName));
+        IsDirty = true;
+        return null;
+    }
+
+    /// <summary>The field index of <c>_dyeSlotNo</c> in the element at <paramref name="path"/>, or null.</summary>
+    private int? FindDyeSlotNoField(DyeEditorItemRow row, PathStep[] path)
+    {
+        BlockDetails? at = _loader.LoadBlockDetails(_savePath, row.BlockIndex);
+        foreach (var step in path)
+        {
+            var field = at?.Fields.FirstOrDefault(f => f.FieldIndex == step.FieldIndex);
+            at = field?.Elements is { Count: > 0 } list
+                ? (step.ElementIndex < list.Count ? list[(int)step.ElementIndex] : null)
+                : field?.Child;
+        }
+        return at is null ? null : SaveFieldValues.Field(at, SaveSchemaNames.DyeSlotNo)?.FieldIndex;
+    }
 
     partial void OnSearchTextChanged(string? value) => ApplyFilter();
 

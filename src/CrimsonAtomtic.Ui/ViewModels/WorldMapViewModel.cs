@@ -155,6 +155,19 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _cursorCoordsText = string.Empty;
 
+    /// <summary>
+    /// Build the map with the basemap picked last time. A basemap file that
+    /// is gone opens the map without one.
+    /// </summary>
+    public static async Task<WorldMapViewModel> CreateAsync(
+        ISaveLoader loader, IPlatformPaths paths, LocalizationProvider localization)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        var saved = AppSettingsStore.Load(paths.LocalAppDataDirectory).WorldMapPath;
+        var bitmap = await Task.Run(() => WorldMapBasemapService.TryLoad(saved));
+        return new WorldMapViewModel(loader, paths, localization, bitmap, bitmap is null ? null : saved);
+    }
+
     public WorldMapViewModel(
         ISaveLoader loader,
         IPlatformPaths paths,

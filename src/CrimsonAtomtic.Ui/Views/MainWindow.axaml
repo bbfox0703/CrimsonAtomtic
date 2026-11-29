@@ -134,11 +134,9 @@
         <MenuItem Header="{DynamicResource MenuRenameMercenary}"
                   Click="OnRenameMercenaryClick"
                   IsEnabled="{Binding HasSave}" />
-        <!-- Gated by MainWindowViewModel.IsDyeEditorAvailable (off 2.01 → 2026-11-27,
-             until the 12-byte dye mask was decoded). -->
         <MenuItem Header="{DynamicResource MenuEditItemDyes}"
                   Click="OnEditItemDyesClick"
-                  IsEnabled="{Binding IsDyeEditorAvailable}" />
+                  IsEnabled="{Binding HasSave}" />
         <MenuItem Header="{DynamicResource MenuKnownDyes}"
                   Click="OnKnownDyesClick"
                   IsEnabled="{Binding HasSave}" />
