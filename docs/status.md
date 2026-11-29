@@ -573,8 +573,8 @@ window-restore quirks, etc.) is in
   C# projects copy that dll via `<Content Include=…>`, so a Python refresh
   left every c_abi P/Invoke throwing `EntryPointNotFoundException` — a failure
   that reads like a broken ABI but is really a build-artifact collision.
-  `setup_python_env.ps1` now sets `CARGO_TARGET_DIR` to
-  `vendor/crimson-rs/target/py` for the maturin call only (inside the crate's
+  `.cargo/config.toml` now sends every build that does not set
+  `CARGO_TARGET_DIR` to `vendor/crimson-rs/target/py` (inside the crate's
   ignored `target/`, so `update_vendors.ps1` does not see a dirty clone). If you see `EntryPointNotFoundException : Unable to
   find an entry point named 'crimson_…'`, check the dll's **size** before
   suspecting the ABI. The two builds differ by roughly 150 KB, and that gap —

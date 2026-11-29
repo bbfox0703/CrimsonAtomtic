@@ -1,0 +1,11 @@
+# Where cargo builds when it is started anywhere in this repo without a script:
+# `maturin develop` builds crimson-rs without its `c_abi` feature, and in
+# target\ it would overwrite the crimson_rs.dll / .lib the C# projects take.
+# scripts/build_rust.ps1, which makes those, sets CARGO_TARGET_DIR and so is
+# not affected.
+#
+# Inside the crate's own `target/`, which its .gitignore covers: a folder
+# elsewhere in the vendor clone would make vendor/update_vendors.ps1 take the
+# clone for changed and refuse to refresh it.
+[build]
+target-dir = "vendor/crimson-rs/target/py"

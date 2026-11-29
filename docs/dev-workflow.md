@@ -70,11 +70,15 @@ There is no system Python on the dev PC: `uv` manages every environment
   `python3` or `pip` directly.
 - Dependencies change through `uv add` (`uv add --dev` for a dev tool) and land
   in `uv.lock`, which is committed. Add one only when a script imports it.
-- `crimson_rs` is built into `.venv` by `scripts/setup_python_env.ps1`, not
-  listed as a dependency. `uv run` leaves it alone; a plain `uv sync` removes
-  it, so sync with `uv sync --inexact`, or re-run the script.
-- A plain `uv run maturin develop` overwrites the C ABI DLL; the script builds
-  in a target directory of its own ([status.md](status.md) has the story).
+- Build `crimson_rs` with `scripts/setup_python_env.ps1`, not with
+  `uv run maturin develop`: from the repo root that finds no crate, and inside
+  `vendor/crimson-rs` uv takes the clone for the project: it makes a second
+  `.venv` there, and a `uv.lock` that stops `vendor/update_vendors.ps1` as a
+  local change. Neither harms the C ABI DLL: `.cargo/config.toml` gives every
+  build that does not set `CARGO_TARGET_DIR` a target directory of its own.
+- `crimson_rs` is not a listed dependency, so a plain `uv sync` uninstalls it
+  from `.venv`. The tools still work (`load_crimson_rs()` finds the vendor
+  clone's copy); `uv sync --inexact` keeps it, and the script puts it back.
 - Lua: none is installed on the system (5.4 was removed). Scripts for Cheat
   Engine run in its own Lua; a separate interpreter must be 5.3.
 

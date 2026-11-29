@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import io
 import sys
+from pathlib import Path
 from types import ModuleType
 from typing import NoReturn
 
@@ -42,6 +43,10 @@ def require_args(parser: argparse.ArgumentParser, *, exit_code: int = 2) -> None
         sys.exit(exit_code)
 
 
+#: Where the vendor clone keeps the module, built in place by maturin.
+VENDOR_PYTHON = Path(__file__).resolve().parents[2] / "vendor" / "crimson-rs" / "python"
+
+
 def die(message: object) -> NoReturn:
     """Print `message` to stderr and exit with code 1."""
     print(message, file=sys.stderr)
@@ -52,8 +57,11 @@ def load_crimson_rs() -> ModuleType:
     """The native module, or an exit that says how to build it.
 
     Called once there is work to do, never at import time: a tool's usage
-    and `--help` must work without the native build.
+    and `--help` must work without the native build. The vendor clone is
+    searched last, because a plain `uv sync` uninstalls the module from .venv.
     """
+    if str(VENDOR_PYTHON) not in sys.path:
+        sys.path.append(str(VENDOR_PYTHON))
     try:
         import crimson_rs  # type: ignore[import-not-found] # noqa: PLC0415
     except ImportError as e:

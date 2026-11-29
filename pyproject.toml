@@ -17,11 +17,9 @@ dev = [
 # The tools are run as plain scripts, not installed: they reach tools/common/
 # through a sys.path bootstrap.
 #
-# crimson_rs is not listed. scripts/setup_python_env.ps1 builds it from
-# vendor/crimson-rs into .venv with a target directory of its own; as a path
-# dependency, uv would build it into the one the C ABI DLL is built in.
-# `uv run` leaves it alone, but a plain `uv sync` removes what is not listed:
-# use `uv sync --inexact`.
+# crimson_rs is not listed: scripts/setup_python_env.ps1 builds it from
+# vendor/crimson-rs, which CI's tools job does not have. A plain `uv sync`
+# therefore uninstalls it, and the tools then load it from the vendor clone.
 [tool.uv]
 package = false
 

@@ -9,7 +9,38 @@ from typing import Any
 
 import pytest
 
-from common import gamedata_layout, paths
+from common import cli, gamedata_layout, paths
+
+# ── cli ──────────────────────────────────────────────────────────────────────
+
+
+def test_crimson_rs_loads_from_the_vendor_clone_when_not_installed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    package = tmp_path / "crimson_rs"
+    package.mkdir()
+    (package / "__init__.py").write_text("WHERE = 'vendor'
+", encoding="utf-8")
+    monkeypatch.setattr(cli, "VENDOR_PYTHON", tmp_path)
+    monkeypatch.setattr(sys, "path", [])
+    monkeypatch.delitem(sys.modules, "crimson_rs", raising=False)
+
+    assert cli.load_crimson_rs().WHERE == "vendor"
+    monkeypatch.delitem(sys.modules, "crimson_rs")
+
+
+def test_crimson_rs_missing_exits_with_the_way_to_build_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli, "VENDOR_PYTHON", tmp_path)
+    monkeypatch.setattr(sys, "path", [])
+    monkeypatch.delitem(sys.modules, "crimson_rs", raising=False)
+
+    with pytest.raises(SystemExit) as stop:
+        cli.load_crimson_rs()
+    assert stop.value.code == 1
+    assert "setup_python_env.ps1" in capsys.readouterr().err
+
 
 # ── paths ────────────────────────────────────────────────────────────────────
 

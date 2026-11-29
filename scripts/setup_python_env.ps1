@@ -50,28 +50,14 @@ uv sync --locked --inexact --project $ProjectRoot
 if ($LASTEXITCODE -ne 0) { throw "uv sync failed" }
 
 Write-Host "Building crimson_rs Python module from vendor/crimson-rs..." -ForegroundColor Cyan
-# Build into a SEPARATE target dir. maturin builds the same crate with the
-# DEFAULT features (PyO3, no `c_abi`), so sharing target/ with
-# scripts/build_rust.ps1 -- which builds `--features c_abi` -- means whichever
-# ran last wins and overwrites target/release/crimson_rs.dll. The C# test/UI
-# projects copy that dll via <Content Include=...>, so a maturin build left
-# every c_abi P/Invoke failing with EntryPointNotFoundException (hit for real
-# at the 1.18 alignment). Separate dirs also stop the two feature sets from
-# forcing a full recompile of each other on every alternation.
-#
-# It MUST be nested under crimson-rs's own `target/`: that path is covered by
-# the crate's `/target` .gitignore entry, so the build output stays invisible
-# to `git status` inside the vendor clone. A sibling dir (the earlier
-# `target-py/`) is untracked-but-not-ignored, which makes
-# vendor/update_vendors.ps1's dirty-tree guard refuse to refresh the vendor
-# until it is deleted by hand.
-$PyTargetDir = Join-Path $VendorRs "target\py"
+# .cargo/config.toml sends this build to a target directory of its own; a
+# CARGO_TARGET_DIR left in the environment would override it.
 $PrevTargetDir = $env:CARGO_TARGET_DIR
 # --project: uv would otherwise take the vendor clone's own pyproject.toml.
 # --uv: an environment made by uv has no pip for maturin to install with.
 Push-Location $VendorRs
 try {
-    $env:CARGO_TARGET_DIR = $PyTargetDir
+    $env:CARGO_TARGET_DIR = $null
     uv run --locked --project $ProjectRoot maturin develop --release --uv
     if ($LASTEXITCODE -ne 0) { throw "maturin develop failed" }
 }

@@ -28,6 +28,25 @@ read from the top.
 
 -----
 
+## 2026-11-29 (no release) — Two uv traps made harmless
+
+- **What changes (for maintainers):** two ordinary commands did damage here, and a note in the docs was
+  all that stood against them.
+  - `maturin develop` on the crate overwrote the C ABI DLL and lib the C# projects take.
+    `.cargo/config.toml` now gives every cargo build in the repo that does not set `CARGO_TARGET_DIR`
+    the target directory `vendor/crimson-rs/target/py`; `build_rust.ps1` sets it, so it is unaffected.
+    `setup_python_env.ps1` relies on the same file.
+  - `uv sync` uninstalled `crimson_rs`, and every tool then failed. `load_crimson_rs()` also looks in
+    the vendor clone, where maturin builds the module in place.
+- **Still to avoid:** `uv run maturin develop` from the root finds no crate, and inside
+  `vendor/crimson-rs` it leaves a `uv.lock` that makes the clone look changed. The setup script is the
+  way to build it ([dev-workflow.md](dev-workflow.md#python)).
+- **Tests:** 53 Python green. Both traps reproduced before the change; after it the DLL and lib keep
+  their hashes through three ways of calling maturin, a plain `cargo build`, and the setup script run
+  with a stray `CARGO_TARGET_DIR`.
+
+-----
+
 ## 2026-11-29 (no release) — tools/ is ruff-clean, and CI keeps it so
 
 - **What changes (for maintainers):** the 30 findings of `ruff check tools` are fixed and CI's tools
