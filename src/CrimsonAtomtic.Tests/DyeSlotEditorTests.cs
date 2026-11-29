@@ -73,7 +73,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
             var native = new NativeSaveLoader();
             native.Load(save.Path);
             var loader = new FaultInjectingLoader(native);
-            var master = new DyeEditorViewModel(loader, localization, save.Path);
+            var master = new DyeEditorViewModel(loader, localization, new ChangeJournal(), save.Path);
             await master.RefreshAsync();
             foreach (var row in master.Items.Where(r => r.CanEditDye))
             {
@@ -343,7 +343,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
     {
         using var h = await FindColouredAsync();
         if (h is null) return;
-        var master = new DyeEditorViewModel(h.Loader, game.Localization!, h.Save.Path);
+        var master = new DyeEditorViewModel(h.Loader, game.Localization!, new ChangeJournal(), h.Save.Path);
         await master.RefreshAsync();
         Assert.False(master.IsStale);
 
@@ -473,6 +473,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         Assert.Equal(1, h.Loader.Injected);
         Assert.Equal(before, h.Elements().Select(LiveEdit.Dump));
         Assert.Equal(before.Count, h.Vm.Slots.Count);
+        Assert.Contains(h.Loader.ErrorCodeName, h.Vm.StatusMessage, StringComparison.Ordinal);
         Assert.False(h.Vm.IsDirty);
         Assert.Equal(0, h.Journal.Count);
 

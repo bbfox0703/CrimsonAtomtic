@@ -49,6 +49,8 @@ public sealed partial class MainWindowViewModel
         {
             return (false, UiText.Get("DialogNoSaveLoaded", "No save loaded."));
         }
+        // Held from the first read: what the lists hold decides what is added.
+        using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
         var dragons = new DragonService(loader, _loadedPath, blocks);
         if (dragons.Load() is not { } list)
         {
@@ -59,7 +61,6 @@ public sealed partial class MainWindowViewModel
         var dragonAlreadyPresent = list.DragonIndex >= 0;
         if (!dragonAlreadyPresent)
         {
-            using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
             try
             {
                 await Task.Run(() => dragons.Insert(list));
@@ -97,7 +98,7 @@ public sealed partial class MainWindowViewModel
             }
             else
             {
-                var (applied, injectErr, _) = await AppendKnowledgeAsync(knowledge, ctx, toAdd);
+                var (applied, injectErr, _) = await Task.Run(() => knowledge.Append(ctx, toAdd));
                 kApplied = applied;
                 knowledgeNote = " " + (injectErr is null
                     ? UiText.Format("DragonKnowAdded", "+ {0} knowledge key(s).", applied)
@@ -143,7 +144,6 @@ public sealed partial class MainWindowViewModel
     /// <summary>Whether the dragon's HP was raised, and a fragment for the result message.</summary>
     private static async Task<(bool Changed, string Note)> FillDragonHpAsync(DragonService dragons)
     {
-        using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
         if (dragons.Load() is not { } list)
         {
             return (false, string.Empty);

@@ -233,9 +233,10 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is CrimsonSaveException or InvalidOperationException)
         {
+            // The reload sets its own status.
+            LoadSlots();
             StatusMessage = UiText.Format("DyeSlotAddFailed", "Could not add {0}: {1} (code {2})",
                 pick.DisplayLabel, ErrorText.Of(ex), ex is CrimsonSaveException cse ? cse.ErrorCode : 0);
-            LoadSlots();
             return;
         }
         IsDirty = true;

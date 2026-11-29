@@ -3,7 +3,7 @@ using CrimsonAtomtic.SaveModel;
 using CrimsonAtomtic.Ui.Services;
 using CrimsonAtomtic.Ui.ViewModels;
 using Xunit;
-using Challenge = CrimsonAtomtic.Ui.ViewModels.MainWindowViewModel.CurrentChallengeContext;
+using Challenge = CrimsonAtomtic.Ui.Services.SealedAbyssService.CurrentChallengeContext;
 
 namespace CrimsonAtomtic.Tests;
 

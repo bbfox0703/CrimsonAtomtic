@@ -304,7 +304,7 @@
   <sys:String x:Key="SaConfirmBody" xml:space="preserve">Pattern B v1 で {0} 件のチャレンジを完了としてマークしますか？&#10;&#10;チャレンジごとの書き込み:FAR トラッカー _state ← 5 + _completedTime を記録 + 可視性タグを追加;X_2 サブミッション項目を FAR から複製 (欠落時)。カタログ行と隣接ツイン:変更なし — 報酬受領時にエンジンが補完します。&#10;&#10;実績はゲーム内完了が必要です。書き込み前に %LOCALAPPDATA%\CrimsonAtomtic\Backups\ へバックアップ済み;ファイル → バックアップから復元… で元に戻せます。&#10;&#10;続行しますか？</sys:String>
   <sys:String x:Key="SaApplying">{0} 件のチャレンジに Pattern B v1 を適用中…</sys:String>
   <sys:String x:Key="SaDone">完了:{1} 件中 {0} 件のチャレンジを Pattern B v1 で完了しました。</sys:String>
-  <sys:String x:Key="SaFailed">0x{0} で失敗 ({1}/{2} 適用後):{3}。セーブ状態は部分適用です — 書き込まずに再読み込みすると元に戻せます。</sys:String>
+  <sys:String x:Key="SaFailed">0x{0} で失敗:{3}。それより前の {1}/{2} 件は完了しています。この項目には何も書き込んでいません。</sys:String>
   <sys:String x:Key="FactionNodeWindowTitle">勢力拠点を編集</sys:String>
   <sys:String x:Key="FactionNodeHeader">勢力拠点を発見したり状態を設定します。行をチェックし、対象の状態を選んで「選択を設定」を押します。または「すべて発見」で未発見の拠点をすべてアクティブにします。状態のみを変更します（その他のフィールドはカタログ/ワールド側で整合）。次回のファイル → 保存で書き込まれます。</sys:String>
   <sys:String x:Key="FactionNodeSearchHint">地名、内部名、キー、状態で絞り込み…</sys:String>
@@ -1046,6 +1046,8 @@
   <sys:String x:Key="RenameMercTooLong">名前は UTF-8 で {0} バイトです。書き込めるのは最大 {1} バイトです。</sys:String>
   <sys:String x:Key="RenameMercUnchanged">名前は変わっていないため、何も書き込んでいません。</sys:String>
   <sys:String x:Key="SaStale">一覧の作成後にセーブが変更されたため、作り直しました。チェックを確認してもう一度実行してください。</sys:String>
+  <sys:String x:Key="SaveChangedMeanwhile">その間に別のウィンドウでセーブが変更されました。何も書き込んでいません。もう一度実行してください。</sys:String>
+  <sys:String x:Key="RowMoved">セーブが変更され、この項目は元の位置にありません。何も書き込んでいません。ウィンドウを開き直してください。</sys:String>
   <sys:String x:Key="ScanSkippedBlocks">（{0} 個のブロックを読み込めず、除外しました）</sys:String>
   <sys:String x:Key="SocketApplySetRolledBack">セット適用：{0} — 何も書き込んでいません：{1}（コード {2}）</sys:String>
   <sys:String x:Key="SocketNotAGem">{0} は宝石ではありません。</sys:String>

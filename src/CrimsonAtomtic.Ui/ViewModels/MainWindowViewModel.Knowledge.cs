@@ -146,11 +146,26 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        var keysToAdd = preview.ToAdd;
+        // The question left the other windows usable, so the list is read
+        // again: a key learned meanwhile must not be added twice.
+        using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
+        ctx = service.Resolve(out resolveError);
+        if (ctx is null)
+        {
+            BulkOpStatus = resolveError;
+            return;
+        }
+        var keysToAdd = preview.ToAdd.Where(k => !ctx.ExistingKeys.Contains(k)).ToList();
+        if (keysToAdd.Count == 0)
+        {
+            BulkOpStatus = UiText.Format("AbyssAllDiscovered",
+                "Nothing to do — all {0} abyss-gate knowledge entries already discovered.", preview.Harvested);
+            return;
+        }
         var baselineCount = ctx.BaselineCount;
         BulkOpStatus = UiText.Format("KnowledgeInjecting", "Injecting {0} knowledge key(s)…", keysToAdd.Count);
         var (applied, firstError, firstFailedKey) =
-            await AppendKnowledgeAsync(service, ctx, keysToAdd);
+            await Task.Run(() => service.Append(ctx, keysToAdd));
 
         RefreshSelectedBlockSilently();
 
@@ -191,13 +206,6 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    private static async Task<(int Applied, CrimsonSaveException? Error, uint? FailedKey)> AppendKnowledgeAsync(
-        KnowledgeService service, KnowledgeService.KnowledgeList list, List<uint> keys)
-    {
-        using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
-        return await Task.Run(() => service.Append(list, keys));
-    }
-
     /// <summary>
     /// The set of knowledge keys already learned in this save
     /// (<c>KnowledgeSaveData._list._key</c>), or <c>null</c> when there's no
@@ -228,6 +236,8 @@ public sealed partial class MainWindowViewModel
         {
             return (false, 0, UiText.Get("DialogNoSaveLoaded", "No save loaded."));
         }
+        // Read inside the gate: a key another edit adds must not be added twice.
+        using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
         var service = new KnowledgeService(loader, _loadedPath, blocks);
         var ctx = service.Resolve(out var error);
         if (ctx is null)
@@ -241,7 +251,7 @@ public sealed partial class MainWindowViewModel
         }
         toAdd.Sort();
 
-        var (applied, injectError, failedKey) = await AppendKnowledgeAsync(service, ctx, toAdd);
+        var (applied, injectError, failedKey) = await Task.Run(() => service.Append(ctx, toAdd));
         RefreshSelectedBlockSilently();
 
         if (injectError is not null)

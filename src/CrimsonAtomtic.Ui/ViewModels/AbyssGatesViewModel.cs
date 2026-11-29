@@ -83,6 +83,7 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
     private readonly LocalizationProvider _localization;
     private readonly ChangeJournal _journal;
     private readonly string _savePath;
+    private readonly SnapshotGuard _guard;
 
     /// <summary>
     /// Height above which a gimmick is in the sky. On 2.06 ground ruins sit
@@ -180,6 +181,7 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
         _localization = localization;
         _journal = journal;
         _savePath = savePath;
+        _guard = new SnapshotGuard(loader);
     }
 
     /// <summary>
@@ -456,6 +458,19 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
         {
             return;
         }
+        if (WriteGate.IsBusy)
+        {
+            row.LastError = StatusMessage = UiText.Get("WriteGateBusy",
+                "Another edit is still running; try again when it finishes.");
+            return;
+        }
+        var stale = _guard.IsStale;
+        if (stale && !IsStillAt(row))
+        {
+            row.LastError = StatusMessage = UiText.Get("RowMoved",
+                "The save changed and this entry is no longer where it was. Nothing was written; reopen this window.");
+            return;
+        }
         var bytes = BitConverter.GetBytes(targetHash);
         try
         {
@@ -468,6 +483,11 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
                 row.OwnerLevelName, row.GimmickName, ErrorText.Of(ex));
             return;
         }
+        // After someone else's write the other rows still have to be checked.
+        if (!stale)
+        {
+            _guard.Resync();
+        }
         row.LastError = null;
         row.CurrentStateHash = targetHash;
         IsDirty = true;
@@ -476,6 +496,26 @@ public sealed partial class AbyssGatesViewModel : ObservableObject
                 row.OwnerLevelName, row.GimmickName, AbyssGateRow.LabelForHash(targetHash)));
         StatusMessage = UiText.Format("AbyssGateToggleDone", "Set {0} / {1} → {2}.",
             row.OwnerLevelName, row.GimmickName, AbyssGateRow.LabelForHash(targetHash));
+    }
+
+    /// <summary>Whether <paramref name="row"/>'s path still names its gimmick.</summary>
+    private bool IsStillAt(AbyssGateRow row)
+    {
+        try
+        {
+            var step = row.Path[0];
+            var elements = _loader.LoadBlockDetails(_savePath, row.BlockIndex)
+                .Fields[(int)step.FieldIndex].Elements;
+            return elements is not null && step.ElementIndex < elements.Count
+                && SaveFieldValues.Field(elements[(int)step.ElementIndex], FieldGimmickSaveKeyField) is { } key
+                && SaveFieldValues.TryU64(key) == row.FieldGimmickSaveDataKey
+                && SaveFieldValues.Field(elements[(int)step.ElementIndex], GimmickInfoKeyField) is { } info
+                && SaveFieldValues.TryU64(info) == row.GimmickInfoKey;
+        }
+        catch (CrimsonSaveException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

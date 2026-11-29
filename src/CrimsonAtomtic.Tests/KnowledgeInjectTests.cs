@@ -182,7 +182,7 @@ public sealed class KnowledgeInjectTests(GameDataFixture game)
 
         Assert.False(ok);
         Assert.Equal(1, h.Loader.Injected);
-        Assert.Contains("injected fault", message, StringComparison.Ordinal);
+        Assert.Contains(h.Loader.ErrorCodeName, message, StringComparison.Ordinal);
         Assert.Equal(kept, applied);
         Assert.Equal(kept > 0, h.Vm.IsDirty);
         Assert.Equal(kept > 0 ? 1 : 0, h.Vm.Journal.Count);

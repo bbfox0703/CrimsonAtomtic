@@ -304,7 +304,7 @@
   <sys:String x:Key="SaConfirmBody" xml:space="preserve">以 Pattern B v1 將 {0} 個挑戰標記為完成？&#10;&#10;每個挑戰會寫入:FAR 追蹤器 _state ← 5、標記 _completedTime、加入可見性 tag;X_2 子任務項目從 FAR 複製 (若缺少)。目錄列與相鄰孿生:維持不動 — 領取獎勵時由引擎補上。&#10;&#10;成就仍需在遊戲內完成。寫入前已備份於 %LOCALAPPDATA%\CrimsonAtomtic\Backups\;檔案 → 從備份還原… 可回復。&#10;&#10;要繼續嗎？</sys:String>
   <sys:String x:Key="SaApplying">正在對 {0} 個挑戰套用 Pattern B v1…</sys:String>
   <sys:String x:Key="SaDone">完成:已透過 Pattern B v1 完成 {1} 個中的 {0} 個挑戰。</sys:String>
-  <sys:String x:Key="SaFailed">在 0x{0} 失敗 (已處理 {1}/{2}):{3}。存檔狀態為部分套用 — 不寫入直接重新載入即可回復。</sys:String>
+  <sys:String x:Key="SaFailed">在 0x{0} 失敗：{3}。它之前的 {1}/{2} 項已完成；這一項未寫入任何內容。</sys:String>
   <sys:String x:Key="FactionNodeWindowTitle">編輯勢力據點</sys:String>
   <sys:String x:Key="FactionNodeHeader">探索或設定勢力據點的狀態。勾選列、選擇目標狀態，再按「設定所選」；或用「全部探索」把所有未探索的據點設為啟用。只變更狀態（其餘欄位由目錄／世界端自動校正）。下次檔案 → 儲存時寫入。</sys:String>
   <sys:String x:Key="FactionNodeSearchHint">以地名、內部名稱、鍵值或狀態篩選…</sys:String>
@@ -1045,6 +1045,8 @@
   <sys:String x:Key="RenameMercTooLong">名稱的 UTF-8 長度為 {0} 位元組，最多只寫入 {1} 位元組。</sys:String>
   <sys:String x:Key="RenameMercUnchanged">名稱沒有變更，未寫入任何內容。</sys:String>
   <sys:String x:Key="SaStale">清單建立後存檔已變更，已重新建立清單。請確認勾選後再執行一次。</sys:String>
+  <sys:String x:Key="SaveChangedMeanwhile">存檔在此期間已於其他視窗變更。未寫入任何內容，請再試一次。</sys:String>
+  <sys:String x:Key="RowMoved">存檔已變更，這筆資料已不在原位。未寫入任何內容，請重新開啟此視窗。</sys:String>
   <sys:String x:Key="ScanSkippedBlocks">（有 {0} 個區塊無法讀取，已略過）</sys:String>
   <sys:String x:Key="SocketApplySetRolledBack">套用組合：{0} — 未寫入任何內容：{1}（代碼 {2}）</sys:String>
   <sys:String x:Key="SocketNotAGem">{0} 不是寶石。</sys:String>

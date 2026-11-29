@@ -238,6 +238,17 @@ public sealed partial class FactionNodeEditorViewModel : ObservableObject
             }
         }
 
+        // A target's path is an element index from the scan. Checked once no
+        // other write can come between.
+        using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
+        if (_main.CurrentMutationVersion() != _scannedAt)
+        {
+            await RescanAsync().ConfigureAwait(true);
+            StatusMessage = UiText.Get("SaStale",
+                "The save changed since this list was built, so it has been rebuilt. Check the ticks and run again.");
+            return;
+        }
+
         IsBusy = true;
         StatusMessage = UiText.Format("FactionSetting", "Setting {0} node(s)…", picked.Count);
         try
@@ -262,9 +273,13 @@ public sealed partial class FactionNodeEditorViewModel : ObservableObject
         }
     }
 
+    // The mutation version the rows were scanned at.
+    private ulong _scannedAt;
+
     private async Task RescanAsync()
     {
         var loc = _main.Localization;
+        _scannedAt = _main.CurrentMutationVersion();
         var targets = await Task.Run(_main.ScanFactionNodes).ConfigureAwait(true);
         var labels = new Dictionary<uint, string>();
         string Label(uint faction) => labels.TryGetValue(faction, out var l) ? l : labels[faction] = loc.ResolveFactionLabel(faction);

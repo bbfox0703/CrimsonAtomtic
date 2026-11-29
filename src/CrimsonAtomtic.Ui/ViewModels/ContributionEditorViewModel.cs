@@ -147,7 +147,9 @@ public sealed partial class ContributionEditorViewModel : ObservableObject
             return;
         }
         // A row's item path is an element index from the scan; an insert or
-        // remove elsewhere since then would point it at another item.
+        // remove elsewhere since then would point it at another item. Checked
+        // once no other write can come between.
+        using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
         if (_main.CurrentMutationVersion() != _scannedAt)
         {
             await RescanAsync().ConfigureAwait(true);

@@ -297,7 +297,7 @@
   <sys:String x:Key="SaConfirmBody" xml:space="preserve">Mark {0} challenge(s) complete using Pattern B v1?&#10;&#10;Per-challenge writes: FAR tracker _state ← 5 + _completedTime stamped + visible tag added; X_2 sub-mission entry cloned from FAR (when missing). Catalog row + adjacent twin: UNTOUCHED — the engine fills those at reward pickup.&#10;&#10;Achievements still require in-game completion. Backed up at %LOCALAPPDATA%\CrimsonAtomtic\Backups\ before write; File → Restore from Backup… rolls back.&#10;&#10;Proceed?</sys:String>
   <sys:String x:Key="SaApplying">Applying Pattern B v1 to {0} challenge(s)…</sys:String>
   <sys:String x:Key="SaDone">Done: completed {0} of {1} challenge(s) via Pattern B v1.</sys:String>
-  <sys:String x:Key="SaFailed">Failed at 0x{0} after {1}/{2}: {3}. Save state is partial — reload without writing to revert.</sys:String>
+  <sys:String x:Key="SaFailed">Failed at 0x{0}: {3}. The {1} of {2} challenge(s) before it are complete; nothing of it was written.</sys:String>
   <sys:String x:Key="FactionNodeWindowTitle">Edit Faction Nodes</sys:String>
   <sys:String x:Key="FactionNodeHeader">Discover or set the state of faction strongholds. Tick rows, pick a target state, then Set selected — or use Discover all to set every undiscovered node to Active. State only; the catalog/world reconciles other fields. Saves to the file on next File → Save.</sys:String>
   <sys:String x:Key="FactionNodeSearchHint">Filter by place name, internal name, key, or state…</sys:String>
@@ -1043,6 +1043,8 @@
   <sys:String x:Key="RenameMercTooLong">The name is {0} bytes in UTF-8; at most {1} are written.</sys:String>
   <sys:String x:Key="RenameMercUnchanged">The name is unchanged; nothing written.</sys:String>
   <sys:String x:Key="SaStale">The save changed since this list was built, so it has been rebuilt. Check the ticks and run again.</sys:String>
+  <sys:String x:Key="SaveChangedMeanwhile">The save was changed in another window meanwhile. Nothing was written; try again.</sys:String>
+  <sys:String x:Key="RowMoved">The save changed and this entry is no longer where it was. Nothing was written; reopen this window.</sys:String>
   <sys:String x:Key="ScanSkippedBlocks"> ({0} block(s) could not be read and were left out.)</sys:String>
   <sys:String x:Key="SocketApplySetRolledBack">Apply Set: {0} — nothing written: {1} (code {2}).</sys:String>
   <sys:String x:Key="SocketNotAGem">{0} is not a gem.</sys:String>

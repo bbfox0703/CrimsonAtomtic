@@ -106,6 +106,7 @@ public sealed partial class NativeSaveLoader : ISaveLoader, IDisposable
             _cachedPath = savePath;
             _detailsCache.Clear();
             _structuralEditMade = false;
+            _rolledBackMoves = 0;
         }
         previous?.Dispose();
 
@@ -474,6 +475,7 @@ public sealed partial class NativeSaveLoader : ISaveLoader, IDisposable
             _cachedPath = null;
             _detailsCache.Clear();
             _structuralEditMade = false;
+            _rolledBackMoves = 0;
         }
         toDispose?.Dispose();
     }

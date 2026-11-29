@@ -150,11 +150,11 @@ public sealed partial class MainWindowViewModel(
     [ObservableProperty]
     private bool _isBusy;
 
-    // The loader's mutation version when the document was last loaded or written.
+    // The loader's edit version when the document was last loaded or written.
     private ulong _cleanVersion;
 
     /// <summary>
-    /// Re-derive <see cref="IsDirty"/> from the loader's mutation version.
+    /// Re-derive <see cref="IsDirty"/> from the loader's edit version.
     /// Safe to call at any time; with no save loaded it clears the flag.
     /// </summary>
     public void RefreshDirty()
@@ -166,7 +166,7 @@ public sealed partial class MainWindowViewModel(
         }
         try
         {
-            IsDirty = loader.GetMutationVersion() != _cleanVersion;
+            IsDirty = loader.GetEditVersion() != _cleanVersion;
         }
         catch (InvalidOperationException)
         {
@@ -254,7 +254,7 @@ public sealed partial class MainWindowViewModel(
     private void MarkClean()
     {
         StampViewVersion();
-        _cleanVersion = loader.GetMutationVersion();
+        _cleanVersion = loader.GetEditVersion();
         IsDirty = false;
         Journal.Clear();
     }

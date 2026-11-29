@@ -347,11 +347,12 @@ internal static partial class NativeMethods
     // Contract:
     //  - begin_*: no nesting. Returns BATCH_IN_PROGRESS if a batch is
     //    already open on this handle.
-    //  - end_*: commits the accumulated tree, bumps mutation_version
-    //    exactly once. Returns MUTATION_INVALID on encode/re-parse
-    //    failure (handle is auto-rolled-back to pre-begin state).
-    //  - abort_*: discards every in-batch mutation, restores
-    //    pre-begin mutation_version.
+    //  - end_*: commits the accumulated tree. Returns MUTATION_INVALID
+    //    on encode/re-parse failure (handle is auto-rolled-back to
+    //    pre-begin state).
+    //  - abort_*: discards every in-batch mutation.
+    //  - mutation_version never moves back: see
+    //    ISaveLoader.GetMutationVersion.
     //  - write_to_file is rejected with BATCH_IN_PROGRESS while a
     //    batch is open — caller must end_* / abort_* first.
     //  - Reads (get_block_json / list_inventory_items / etc.) work

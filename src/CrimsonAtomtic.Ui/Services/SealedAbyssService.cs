@@ -617,6 +617,25 @@ internal sealed class SealedAbyssService(
         IProgress<(int Done, int Total, uint CurrentKey)>? reporter)
     {
         var counts = new Dictionary<int, int>(startCounts);
+        // Looked up before the batch: every write in it makes the next read
+        // of the quest block decode the block again. A list's elements share
+        // one class, so one lookup serves them all.
+        var keyFields = new Dictionary<(int Block, int List), int>();
+        foreach (var c in contexts)
+        {
+            var list = (c.MissionTopBlockIdx, c.MissionListFieldIdx);
+            if (keyFields.ContainsKey(list))
+            {
+                continue;
+            }
+            var lookup = TryReadFarKeyFieldIdx(c);
+            if (lookup.FarKeyFieldIdx < 0)
+            {
+                return (0, lookup.Error ?? new CrimsonSaveException(0,
+                    $"Challenge {c.CatalogKey}: FAR tracker lacks _key field."), c.CatalogKey, false);
+            }
+            keyFields[list] = lookup.FarKeyFieldIdx;
+        }
         var ct = startCt;
         var done = 0;
         try
@@ -626,14 +645,8 @@ internal sealed class SealedAbyssService(
                 foreach (var c in contexts)
                 {
                     reporter?.Report((done, contexts.Count, c.CatalogKey));
-                    var lookup = TryReadFarKeyFieldIdx(c);
-                    if (lookup.FarKeyFieldIdx < 0)
-                    {
-                        throw new ChallengeFailedException(c.CatalogKey, lookup.Error ?? new CrimsonSaveException(0,
-                            $"Challenge {c.CatalogKey}: FAR tracker lacks _key field."));
-                    }
                     var appendIdx = counts[c.MissionTopBlockIdx];
-                    if (ApplyPatternBv1Writes(c, ct, appendIdx, lookup.FarKeyFieldIdx) is { } err)
+                    if (ApplyPatternBv1Writes(c, ct, appendIdx, keyFields[(c.MissionTopBlockIdx, c.MissionListFieldIdx)]) is { } err)
                     {
                         throw new ChallengeFailedException(c.CatalogKey, err);
                     }

@@ -107,7 +107,7 @@ public sealed class AddItemTests(GameDataFixture game)
                 .Where(f => f is { Present: true }).Select(f => LiveEdit.Scalar(f!)));
         if (LiveEdit.FieldOrNull(item, SaveSchemaNames.TransferredItemKey) is { Present: true } transferred)
         {
-            Assert.Equal(ContributionService.TransferredItemKey(itemKey), (ulong)LiveEdit.Scalar(transferred));
+            Assert.Equal(ItemClone.TransferredItemKey(itemKey), (ulong)LiveEdit.Scalar(transferred));
         }
     }
 
@@ -197,7 +197,7 @@ public sealed class AddItemTests(GameDataFixture game)
         Assert.Equal(before, h.DumpInventory());
         Assert.False(h.Vm.IsDirty);
         Assert.Equal(0, h.Vm.Journal.Count);
-        Assert.Contains("injected fault", h.Vm.BulkOpStatus, StringComparison.Ordinal);
+        Assert.Contains(h.Loader.ErrorCodeName, h.Vm.BulkOpStatus, StringComparison.Ordinal);
 
         // Trying again adds one item, not two.
         await h.Vm.AddItemToCurrentListAsync(key);
@@ -223,7 +223,7 @@ public sealed class AddItemTests(GameDataFixture game)
         Assert.Equal(before + 1, h.Bag().Count);
         Assert.True(h.Vm.IsDirty);
         Assert.Equal(1, h.Vm.Journal.Count);
-        Assert.Contains("injected fault", h.Vm.BulkOpStatus, StringComparison.Ordinal);
+        Assert.Contains(h.Loader.ErrorCodeName, h.Vm.BulkOpStatus, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -310,7 +310,7 @@ public sealed class AddItemTests(GameDataFixture game)
         var (ok, message) = await h.Vm.GrantItemToContainerAsync(h.Template.InventoryKey, NewItemKey(h));
 
         Assert.False(ok);
-        Assert.Contains("injected fault", message, StringComparison.Ordinal);
+        Assert.Contains(h.Loader.ErrorCodeName, message, StringComparison.Ordinal);
         Assert.Equal(before, h.DumpInventory());
         Assert.False(h.Vm.IsDirty);
         Assert.Equal(0, h.Vm.Journal.Count);

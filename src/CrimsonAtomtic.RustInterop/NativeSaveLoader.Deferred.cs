@@ -27,11 +27,25 @@ public sealed partial class NativeSaveLoader
                 $"crimson_save_begin_deferred_redecode failed: {ErrorName(rc)}");
         }
         _structuralAtBegin = _structuralEditMade;
+        _versionAtBegin = GetMutationVersion();
     }
 
-    // HasStructuralEdit as it was when the open batch began; a rollback
-    // restores it, since the rolled-back edits are gone.
+    // HasStructuralEdit and the mutation version as they were when the open
+    // batch began.
     private bool _structuralAtBegin;
+    private ulong _versionAtBegin;
+
+    // How far rolled-back batches moved the mutation version.
+    private ulong _rolledBackMoves;
+
+    public ulong GetEditVersion() => GetMutationVersion() - _rolledBackMoves;
+
+    // The batch's edits are gone from the tree.
+    private void ForgetBatch()
+    {
+        _structuralEditMade = _structuralAtBegin;
+        _rolledBackMoves += GetMutationVersion() - _versionAtBegin;
+    }
 
     public void EndDeferredRedecode()
     {
@@ -40,7 +54,7 @@ public sealed partial class NativeSaveLoader
         if (rc != NativeMethods.OK)
         {
             // A failed commit rolls the handle back to the pre-begin tree.
-            _structuralEditMade = _structuralAtBegin;
+            ForgetBatch();
             throw new CrimsonSaveException(rc,
                 $"crimson_save_end_deferred_redecode failed: {ErrorName(rc)}");
         }
@@ -55,7 +69,7 @@ public sealed partial class NativeSaveLoader
             throw new CrimsonSaveException(rc,
                 $"crimson_save_abort_deferred_redecode failed: {ErrorName(rc)}");
         }
-        _structuralEditMade = _structuralAtBegin;
+        ForgetBatch();
     }
 
     public bool IsDeferredRedecodeOpen()
@@ -83,8 +97,7 @@ public sealed partial class NativeSaveLoader
     /// <see cref="AbortDeferredRedecode"/> and rethrows; the handle's
     /// in-memory state is restored to its pre-begin snapshot. Normal
     /// completion calls <see cref="EndDeferredRedecode"/>, which
-    /// commits the accumulated tree and bumps
-    /// <c>mutation_version</c> exactly once. A <c>MUTATION_INVALID</c>
+    /// commits the accumulated tree. A <c>MUTATION_INVALID</c>
     /// at commit time is wrapped as <see cref="CrimsonSaveException"/>;
     /// the handle is auto-rolled-back by the Rust side.
     /// </para>

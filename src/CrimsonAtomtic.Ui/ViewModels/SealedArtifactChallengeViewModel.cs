@@ -257,7 +257,9 @@ public sealed partial class SealedArtifactChallengeViewModel : ObservableObject
             }
         }
         // A context holds list counts and element indices from the scan;
-        // after any other write they may describe a different save.
+        // after any other write they may describe a different save. Checked
+        // once no other write can come between.
+        using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
         if (_main.CurrentMutationVersion() != _scannedAt)
         {
             await RescanAsync().ConfigureAwait(true);
@@ -276,7 +278,7 @@ public sealed partial class SealedArtifactChallengeViewModel : ObservableObject
                 ? UiText.Format("SaDone", "Done: completed {0} of {1} challenge(s) via Pattern B v1.",
                     applied, picked.Count)
                 : UiText.Format("SaFailed",
-                    "Failed at 0x{0} after {1}/{2}: {3}. Save state is partial — reload without writing to revert.",
+                    "Failed at 0x{0}: {3}. The {1} of {2} challenge(s) before it are complete; nothing of it was written.",
                     errKey.ToString("X8", System.Globalization.CultureInfo.InvariantCulture),
                     applied, picked.Count, ErrorText.Of(err));
 

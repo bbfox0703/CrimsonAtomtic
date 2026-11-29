@@ -43,6 +43,16 @@ public interface ISaveLoader
     ulong GetMutationVersion();
 
     /// <summary>
+    /// The mutation counter without the moves of batches that were rolled
+    /// back. Two equal readings taken outside a batch mean the save holds the
+    /// same edits, which makes this the one to ask whether there is anything
+    /// to save. A cache keyed by it would be wrong: the reads made inside a
+    /// rolled-back batch share their number with a later edit. Throws
+    /// <see cref="InvalidOperationException"/> when no save is loaded.
+    /// </summary>
+    ulong GetEditVersion();
+
+    /// <summary>
     /// Open a deferred-redecode batch on the currently-loaded save.
     /// Within an open batch, every length-changing mutation entry
     /// point (<c>ListCloneElement</c>, <c>ListRemoveElement</c>,

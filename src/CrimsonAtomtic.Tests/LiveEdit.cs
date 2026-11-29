@@ -335,6 +335,9 @@ internal sealed class FaultInjectingLoader(NativeSaveLoader inner) : ISaveLoader
     /// <summary>The native error code an injected failure carries.</summary>
     public int ErrorCode { get; set; } = CrimsonErrorCode.WriteFailed;
 
+    /// <summary>That code's name, which is what the user is shown of the failure.</summary>
+    public string ErrorCodeName => CrimsonErrorCode.Name(ErrorCode);
+
     /// <summary>The op name of a deferred batch's commit, after its body ran.</summary>
     public const string Commit = "Commit";
 
@@ -368,6 +371,8 @@ internal sealed class FaultInjectingLoader(NativeSaveLoader inner) : ISaveLoader
     }
 
     public ulong GetMutationVersion() => inner.GetMutationVersion();
+
+    public ulong GetEditVersion() => inner.GetEditVersion();
 
     public void BeginDeferredRedecode() => inner.BeginDeferredRedecode();
 

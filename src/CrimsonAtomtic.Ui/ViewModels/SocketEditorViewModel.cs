@@ -1027,8 +1027,8 @@ public sealed partial class SocketEditorViewModel : ObservableObject
         {
             if (_deferredDepth > 0)
             {
-                // A deferred batch bumps the version once, at commit, so
-                // mid-batch there is nothing new to compare against.
+                // The batch is this dialog's own write, and each of its ops
+                // moves the version.
                 return false;
             }
             try
@@ -1050,7 +1050,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
     {
         if (_deferredDepth > 0)
         {
-            return; // the commit bumps once; resync happens after it
+            return; // resync once the batch has committed
         }
         try
         {

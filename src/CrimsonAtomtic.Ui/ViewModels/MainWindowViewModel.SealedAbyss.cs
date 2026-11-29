@@ -146,8 +146,8 @@ public sealed partial class MainWindowViewModel
     [RelayCommand(CanExecute = nameof(IsCurrentChallengeMarkable))]
     private async Task MarkCurrentChallengeCompleteAsync()
     {
-        using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
         BulkOpStatus = null;
+        var readAt = CurrentMutationVersion();
         if (!TryReadCurrentChallengeContext(out var ctx, out _)
             || ConfirmRequested is not { } ask
             || SealedAbyss() is not { } service)
@@ -222,6 +222,17 @@ public sealed partial class MainWindowViewModel
         if (!ok)
         {
             BulkOpStatus = UiText.Find("MarkChallengeCancelled") ?? "Mark cancelled.";
+            return;
+        }
+
+        // The question left the other windows usable, and the context holds
+        // element indices: after another write they may not be this challenge.
+        using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
+        if (CurrentMutationVersion() != readAt)
+        {
+            BulkOpStatus = UiText.Get("SaveChangedMeanwhile",
+                "The save was changed in another window meanwhile. Nothing was written; try again.");
+            NotifyMarkChallengeStateChanged();
             return;
         }
 
