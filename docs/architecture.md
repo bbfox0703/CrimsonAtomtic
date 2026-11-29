@@ -88,10 +88,10 @@ with Tests referencing all four.
 
 - Every C ABI entry point is a `[LibraryImport("crimson_rs", EntryPoint =
   "crimson_…")]` declaration in the `NativeMethods` class
-  (`NativeSaveLoader.cs`). Marshalling is source-generated; there is no
+  (`NativeMethods.cs` and its `NativeMethods.*.cs` parts by topic). Marshalling is source-generated; there is no
   reflection and no `DllImport` on this path.
 - Native objects come back as opaque handles wrapped in `SafeHandle`
-  subclasses; data crosses as small records, accessor calls and the two-call
+  subclasses (`OwnedHandle`); gamedata catalogs share `NativeCatalog`. Data crosses as small records, accessor calls and the two-call
   buffer fill (ask for the size, then fill a caller buffer). Status codes are
   named in `CrimsonErrorCode`.
 - Public surface is interfaces where the UI needs a seam (`ISaveLoader`,
@@ -112,11 +112,20 @@ with Tests referencing all four.
   file log, settings, the UI language service and the backup service, and
   hands them to `MainWindowViewModel`.
 - ViewModels talk to RustInterop directly. `MainWindowViewModel` takes an
-  `ISaveLoader`, and twelve ViewModels import `CrimsonAtomtic.RustInterop`
+  `ISaveLoader`, and the ViewModels import `CrimsonAtomtic.RustInterop`
   (for `ISaveLoader`, the catalogs and their record types). That is the
   current design: RustInterop's interfaces are the seam, not SaveModel.
-- `Services/` holds app logic that is not a view: settings
-  (`AppSettings.cs`), save backups (`SaveBackupService.cs`), localization and
+- `MainWindowViewModel` and `LocalizationProvider` are split by topic into
+  partial files (`MainWindowViewModel.*.cs`, `LocalizationProvider.*.cs`).
+- Every save edit, Save and Open runs on a background thread while holding
+  `WriteGate`; the few instant in-place edits refuse while it is held. Rows
+  address elements by index, so an edit checks `SnapshotGuard` or the mutation
+  version inside the gate.
+- `Services/` holds app logic that is not a view: edits that span several
+  fields (`SealedAbyssService`, `KnowledgeService`, `DragonService`,
+  `ContributionService`, `FactionRelationService`, `ItemClone`), settings
+  (`AppSettings.cs`: read once, kept in memory, written in the background),
+  what the user is told about an error (`ErrorText`), save backups (`SaveBackupService.cs`), localization and
   icon / portrait caches, the change journal, the write gate, window
   placement, and the file log.
 - `Program.cs` holds the single-instance guard (a `Local\` named Mutex on

@@ -28,6 +28,45 @@ read from the top.
 
 -----
 
+## 2026-11-29 (no release) — Code audit: structure, editor-flow tests, and what those tests found
+
+- **What changes for the player:**
+  - **Two edits that overlap no longer collide.** A Sealed Abyss challenge could be completed twice
+    (the main window's Mark asking while the challenge window swept), a knowledge key could be learned
+    twice, and an abyss gate, mercenary or faction node could be written at an index that another
+    edit had moved. Each now reads or checks the save inside the write gate, and refuses or rescans.
+  - **No freeze while editing.** A socket, dye or buyback edit, or an absent field set in the
+    field editor, took 0.95–2.0 s on the UI thread (Release build, live save); the write now runs in
+    the background. Save, Save As and Open also wait for an edit under way. Settings are read once
+    per run and written in the background (B4-27). **A settings.json edited by hand while the editor
+    is open is overwritten by the next change.**
+  - **The 19 `dlc_01` gems are gems** (B4-17): `IsGem` only knew the base table, so Apply Set and the
+    custom sets refused them. The gem picker now asks `IsGem` too, instead of name prefixes.
+  - **Native errors and the remaining list and status texts are in the UI's language** (B1-21, B3-17,
+    B4-25, B5-19): `ErrorText.Of` gives a sentence with the error code's name, and the raw text
+    goes to the log.
+  - A failed Add Dye keeps its message on screen; a write that was rolled back no longer asks to be
+    saved (`ISaveLoader.GetEditVersion`).
+- **How (P14, no behaviour change meant):**
+  - One copy of each shared helper: item-name pairs, descending to an item, encoding like a field
+    (`2e4b13b`); one clone recipe, `ItemClone`, for Add, Grant and contributions (`5d7fa79`).
+  - `MainWindowViewModel`, `LocalizationProvider`, `NativeSaveLoader` and `NativeMethods` are split
+    by topic into partial files; native handles share `OwnedHandle`, catalogs `NativeCatalog`
+    (`0d6e0ec`). Tool windows open through one `ShowTool`; placement uses the tested
+    `WindowRestoreState` (`8049dd5`).
+  - Sealed Abyss, knowledge and dragon logic are services (`cc54e41`).
+  - The sweep looks up each list's key field before its batch; every write in a batch makes the next
+    read of the block decode it again.
+- **Found on the way:** the mutation version moves on every call inside a deferred batch, not once at
+  commit; a comment and the socket editor's docs said otherwise.
+- **Tests:** 585 C# (97 new editor-flow tests and 7 on overlapping edits; the test author broke the
+  product code about 42 ways and the tests caught each). The suite takes about 7.5 min with a live install, up
+  from 3. AOT publish clean; launch, maximize / restore and close checked on it.
+- **Not verified:** the async editors have not been clicked through in the running app, only driven
+  by tests.
+
+-----
+
 ## 2026-11-29 (no release) — Code audit: the three crimson-rs 414430d features put to use
 
 - **What changes:**

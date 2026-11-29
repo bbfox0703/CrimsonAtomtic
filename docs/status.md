@@ -60,8 +60,10 @@ As of 2026-11-28. What shipped, release by release, is in
   `rollForward: disable`), ILCompiler pin 10.0.15. SkiaSharp 3.119.4, HarfBuzzSharp 8.3.1.5 and
   Tmds.DBus.Protocol 0.94.2 stay at the versions Avalonia 12.2 is built
   against; `Directory.Packages.props` says why.
-- **Health:** 452 C# tests green at PR #60, against the live 2.06 install; the
-  v2.06.02 AOT publish had zero IL/trim warnings.
+- **Health:** 585 C# and 51 Python tests green on 2026-11-29 (`dev`), against the live
+  2.06 install, about 7.5 min for the C# suite; AOT publish without warnings.
+- **Code audit 2026-11-28:** fixed except what waits on data or an in-game check;
+  the open rows are in [the control table](code-audit-2026-11-28-control.md).
 - **Not yet checked in-game:** dye slot add / remove, Add Item learning the
   item's knowledge, the Abyss gate region / altitude columns, relation-group
   edits. slot103 is restored to its 2026-11-15 original, and no test backups
@@ -267,7 +269,8 @@ are in [status-archive.md](status-archive.md).
   while the full field is non-zero**. The menu item is greyed out
   (`MainWindowViewModel.IsDyeEditorAvailable`, reason in its tooltip) rather
   than shipping an editor that renders a third of the UI blank and writes
-  edits from that reading. **To re-enable:** land the group-selection RE in
+  edits from that reading. (Past tense: re-enabled 2026-11-27, see the feature
+  ledger; the flag is gone.) **What re-enabling took:** land the group-selection RE in
   crimson-rs, move the C# bridge to the sized-buffer
   `crimson_part_prefab_dye_slot_info_lookup_slot_{,extra_layer_}mask_full`
   entry points (two-call: size with `buf_len = 0`, then fill), then flip the
