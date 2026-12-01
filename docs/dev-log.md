@@ -28,6 +28,22 @@ read from the top.
 
 -----
 
+## 2026-12-01 (v2.06.04) — Divorce reset, DLC marking and the 2.06.01 check released
+
+- **What changes:** everything in the entries below down to v2.06.03's. Four player-facing bullets in each
+  language: the divorce reset, the DLC marking, game 2.06.01, and UI fixes.
+- **Release:** `VerPatch` 3 → 4 (game 2.06.01); PR #67; tag → `e5a1e81` (PR #67 merge); CI run
+  `46670024760`; crimson-rs `7fdd1b0`; exe `2.6.4.36` (build number unchanged); zip 22,484,291 B, sha256
+  `1cb3fd335184d6e5577ebb17d6ad86db9e46381868f9ccf898126c542552a97b`, equal to the asset's GitHub digest
+  and the run log. Body = the bilingual notes only. Published 2026-12-01T14:47:12Z, Latest.
+- **Not verified:** the zip was published without the download checks (file list, exe version, launch); the
+  run log reports four files and no `crimson_rs.dll`. A local AOT build of the same version was launched.
+  Nothing was loaded in the game, except crimson-rs's identical divorce edit (Kliff).
+- **Tests:** the live suite, 603 green, before the version number changed. CI: 603 green, with the live
+  tests skipping.
+
+-----
+
 ## 2026-12-01 (no release) — Version 2.06.04
 
 - **What changes:** `VerPatch` 3 → **4** (game 2.06.01, same minor; crimson-rs `7fdd1b0`). It ships the
