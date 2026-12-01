@@ -28,6 +28,19 @@ read from the top.
 
 -----
 
+## 2026-12-01 (no release) — Version 2.06.05: the witches' name in Traditional Chinese
+
+- **What changes:** the divorce reset's two Traditional Chinese texts say 女巫, the game's word (692 uses
+  in its character, knowledge and quest texts; 魔女 has none). Japanese keeps 魔女, which is the game's
+  word there. `VerPatch` 4 → **5**.
+- **Why a release of its own:** v2.06.04 was published with the wrong word, and its files are not replaced
+  under the same version (the user's choice).
+- **Found on the way:** the v2.06.04 notes were edited on GitHub after publishing (the user's Chinese text
+  for the divorce reset, then the English to match); its tag message keeps the first text.
+- **Tests:** 603 C# and 53 Python green; AOT publish without warnings.
+
+-----
+
 ## 2026-12-01 (v2.06.04) — Divorce reset, DLC marking and the 2.06.01 check released
 
 - **What changes:** everything in the entries below down to v2.06.03's. Four player-facing bullets in each
