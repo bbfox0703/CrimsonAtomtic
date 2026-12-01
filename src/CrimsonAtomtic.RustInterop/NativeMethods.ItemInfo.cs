@@ -47,11 +47,19 @@ internal static partial class NativeMethods
         uint itemKey,
         out ulong outMaxStack);
 
-    [LibraryImport(LibraryName, EntryPoint = "crimson_iteminfo_lookup_icon_path_hash")]
-    public static partial int ItemInfoLookupIconPathHash(
+    [LibraryImport(LibraryName, EntryPoint = "crimson_iteminfo_icon_count")]
+    public static partial int ItemInfoIconCount(
         CrimsonItemInfoHandle handle,
         uint itemKey,
-        out uint outHash);
+        out uint outCount);
+
+    [LibraryImport(LibraryName, EntryPoint = "crimson_iteminfo_icon_at")]
+    public static partial int ItemInfoIconAt(
+        CrimsonItemInfoHandle handle,
+        uint itemKey,
+        uint idx,
+        out uint outHash,
+        out uint outGimmickStateCount);
 
     [LibraryImport(LibraryName, EntryPoint = "crimson_iteminfo_lookup_look_detail_mission_info")]
     public static partial int ItemInfoLookupLookDetailMissionInfo(

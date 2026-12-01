@@ -2,7 +2,7 @@
 
 ## Current install
 
-`D:\SteamLibrary\steamapps\common\Crimson Desert` — **version 2.06**
+`D:\SteamLibrary\steamapps\common\Crimson Desert` — **version 2.06.01**
 
 Top-level layout:
 
@@ -31,10 +31,11 @@ Crimson Desert/
   patch. **Game 2.00 is the first major bump, and it RESETS the minor**
   (1.18 → 2.00 is `18` → `0`), so a bare minor no longer identifies a schema:
   minor `0` means 2.00 today and would have meant a hypothetical 1.00
-  yesterday. Live 2.06.00 install:
-  `02 00 06 00 00 00 01 00 00 00 06 00 00 00 "dlc_01" 0b 00 00 00 40 98 bd e1`
-  → major 2, minor 6, patch 0, DLC `dlc_01` revision 11, build `0xe1bd9840`.
-  (2.05.01 was `02 00 05 00 01 00 …` with `dlc_01` revision 9, build
+  yesterday. Live 2.06.01 install:
+  `02 00 06 00 01 00 01 00 00 00 06 00 00 00 "dlc_01" 0c 00 00 00 75 3f e9 79`
+  → major 2, minor 6, patch 1, DLC `dlc_01` revision 12, build `0x79e93f75`.
+  (2.06.00 was `02 00 06 00 00 00 …` with `dlc_01` revision 11, build
+  `0xe1bd9840`; 2.05.01 was `02 00 05 00 01 00 …` with `dlc_01` revision 9, build
   `0x4ef4be86`; 2.05.00 was `02 00 05 00 00 00 …` with `dlc_01` revision 8, build
   `0x6b551ea7`; 2.04.08 was `02 00 04 00 08 00 …` with `dlc_01` revision 7, build
   `0xe4d53a97`; 2.04.03 was
@@ -264,3 +265,7 @@ Editor side: `VerPatch` 1 → 2, so the next release is v2.05.02, and the paver 
 **2.05.01 → 2.06 moved every static-info row's name into the table header.** Vendored from `crimson-rs` `main` at `2983e1e` (PR #115; the work is `95fa25f`), validated against the live install (paver `2/6/0/0xe1bd9840`, `dlc_01` revision 11, Steam build 26949954, 2026-11-27). Each `.staticinfoheader` now lists `[key][u32 len][name][u32 offset][u32 size]` per row, and each body row opens `[key][u32 row index]` before the unchanged 2.05.01 remainder. `dyecolorgroupinfo` colour records also grew from 8 to 22 bytes. crimson-rs reads the new header everywhere: the table parsers that already took body + header rebuild the pre-2.06 layout internally, and the nine bridges that took only the body gained additive `*_load_from_bytes_with_header` C ABI. Target minor 6, `CompatibleMinors` `{6}`, `ParserMinPatch` back to `0`.
 
 Editor side, the first real interop change since 2.04: the body-only loaders find **no rows** on 2.06, so `LocalizationProvider` now extracts each table's header with its body. Mission, knowledge, quest gauge, gimmick, character and sub-level (base and `dlc_01`) call `_with_header`; quest and stage already went through `_with_pabgh`, which upstream left working, so their now-useless body-only overloads were removed along with the six replaced ones. Iteminfo (base and DLC) calls `crimson_iteminfo_load_from_bytes_with_header`, which rejects a pre-2.06 header with `BODY_PARSE`; that case falls back to the body-only loader, the path older installs need. `VerMinor` 5 → 6, `VerPatch` back to 1 (next release v2.06.01). The untouched suite failed 16 of 408: six paver pins, the eight key-info bridge tests and the iteminfo name round-trip (all body-only loads), and `Bootstrap_LiveInstall_ResolvesAndOffersDlcRows`. Unresolved distinct keys per TypeName on slot0 and slot102 (both 2.06-written) equal 2.05.01's: ItemKey 752 of 752 resolve, and the only blanks are the known MissionKey 1,420, CharacterKey 106, FactionKey 60, InventoryKey 8 and StringInfoKey 1.
+
+**2.06 → 2.06.01 is content-only: no layout the editor reads moved.** Vendored from `crimson-rs` `main` at `e73e980` (the 2.06.01 work is PR #132, `98fe8c9`, no parser code; PR #133 adds the icon list), validated against the live install (paver `2/6/1/0x79e93f75`, `dlc_01` revision 12, Steam build 27031466, 2026-11-30). `ParserMinPatch` stays `0`, so 2.06.00 reads the same. The archives were hashed again here: 482 of 497 static-info files are identical. iteminfo changes one row, 1007080 `PS_Portal_Lantern` (new icons and prefabs, now `cd_t0000_lantern_0011`), and stringinfo gains its five strings; crimson-rs lists the rest.
+
+Editor side: the paver pins (live → 2.06.01; 2.06.00 pinned as still compatible) and the icon of 1007080. It lists the lit, auto and default states of `Lantern_0011`, and 2.06.01 ships a texture for the default one only (2.06's `Lantern_0006` had all three), while the bridge returned only the first entry; of 8,379 items it is the one a later entry gives an icon. Icon extraction now takes the first listed icon whose texture exists, and a refill after a game update deletes the image of an item that has none. `VerPatch` is unchanged. The 2.06.01-written slot2, slot102 and slot107 decode with 0 undecoded bytes and re-seal to the same body. slot107 carries four record types slot1 lacks, but all four are in the May 2026 backups with the same fields: a save lists only the types it uses.

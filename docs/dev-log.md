@@ -28,6 +28,30 @@ read from the top.
 
 -----
 
+## 2026-12-01 (no release) — Game 2.06.01 checked (content only); item icons past the first
+
+- **What changes:** the lantern 2.06.01 remodels (1007080) has its icon again, and refilling the icon cache
+  after a game update deletes the image of an item that has no icon any more instead of keeping the old
+  one. Nothing else: v2.06.03 reads a 2.06.01 install (target minor 6, patch floor 0).
+- **How:** crimson-rs vendored `414430d` → `e73e980`: PR #132 validates 2.06.01 (no parser code) and
+  PR #133 adds `crimson_iteminfo_icon_count` / `_icon_at`. `LookupIconPathHashes` replaces
+  `LookupIconPathHash`, and `IconExtractionService` takes the first listed icon whose texture exists.
+  Paver pins: live → 2.06.01, and a new test keeps 2.06.00 compatible.
+- **Checked:** the 2.06 and 2.06.01 archives hashed file by file, four live base tables against the
+  archive, and every 2.06.01-written save (slot2, slot102, slot107): 0 undecoded bytes, HMAC ok, re-sealed
+  body identical. A full extraction writes 8,354 icons, 1007080 (looked at) among them. Details in
+  [game-versions.md](game-versions.md).
+- **Found on the way:** 1007080 lists lit, auto and default icons and 2.06.01 ships only the default's
+  texture; 2.06 shipped all three of the old model's. The 11 other lanterns have their first icon's texture,
+  so nothing else changes picture. Thirteen base items (`Empty_*`, `BarberShop_*`) have no icon because their
+  texture is only in the DLC's group; they are placeholders, so base items still look in the base group only.
+- **Not verified:** nothing was loaded in the game.
+- **Tests:** the untouched suite was 585 of 585 green on 2.06.01. Now 587 C# (two added) and 53 Python
+  green; ruff clean. The full-extraction test (`CRIMSON_RUN_EXTRACTION_TEST=1`) passes. AOT publish without
+  warnings; the exe starts on 2.06.01, loads 8,379 items and shows no version warning.
+
+-----
+
 ## 2026-11-29 (v2.06.03) — The code audit's fixes released
 
 - **What changes:** everything in the entries below down to 2026-11-28. Nine player-facing bullets in
