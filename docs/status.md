@@ -30,8 +30,8 @@ As of 2026-12-01. What shipped, release by release, is in
 
 - **Release: v2.06.03 is the current Latest** (published
   2026-11-29T03:35:52Z; tag → `a782fd8`, exe `2.6.3.36`; full record in the
-  dev log). The csproj stamps `2.6.3`, so the next editor-only release is
-  **v2.06.04**; a game minor bump resets `VerPatch` to 1.
+  dev log). The csproj stamps `2.6.4`: **v2.06.04 is prepared, not tagged**; a
+  game minor bump resets `VerPatch` to 1.
 - **Game: aligned to 2.06, checked on 2.06.01** (paver `2/6/1/0x79e93f75`,
   `dlc_01` revision 12, Steam build 27031466). 2.06.00 stays compatible
   (patch floor 0). The compatibility gate is the `(major, minor)` pair

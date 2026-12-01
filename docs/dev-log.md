@@ -28,6 +28,17 @@ read from the top.
 
 -----
 
+## 2026-12-01 (no release) — Version 2.06.04
+
+- **What changes:** `VerPatch` 3 → **4** (game 2.06.01, same minor; crimson-rs `7fdd1b0`). It ships the
+  entries below down to v2.06.03's: the divorce reset, the DLC marking in the faction windows, the 2.06.01
+  check with the lantern's icon, and the faction windows' column widths.
+- **Tests:** 603 C# and 53 Python green before the version number changed. The AOT build of this version
+  starts on 2.06.01 as `v2.06.04.36`.
+- **Not verified:** nothing in this release was loaded in the game, except crimson-rs's identical divorce edit.
+
+-----
+
 ## 2026-12-01 (no release) — Test saves come from the private repo
 
 - **What changes:** nothing for a player. The tests read real saves from `crimson-rs-private`
