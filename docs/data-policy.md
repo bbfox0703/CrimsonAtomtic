@@ -57,7 +57,8 @@ If you're tempted to add `if value == "weird_legacy_thing": handle specially` in
 - See `docs/ui-design.md` for the asset pipeline plan.
 - **Test fixtures are synthetic.** A texture, table or save extracted from the game is Pearl Abyss
   content (or player data) and is not committed, not even a small one; tests build their input in code,
-  as `IconImageEncoderTests` does for DDS.
+  as `IconImageEncoderTests` does for DDS. Real saves live in the private repo `crimson-rs-private`
+  ([dev-workflow.md](dev-workflow.md#test-saves)); tests that read them skip without it.
 
 ## 7. Game version is metadata, not a build-time constant
 

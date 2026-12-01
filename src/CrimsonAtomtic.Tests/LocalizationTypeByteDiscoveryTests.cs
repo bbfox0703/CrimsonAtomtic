@@ -172,7 +172,7 @@ public sealed class LocalizationTypeByteDiscoveryTests(ITestOutputHelper output)
     /// <summary>
     /// Type names worth probing for. Each is a schema-level
     /// <c>TypeName</c> the Rust decoder emits on scalar key fields;
-    /// when we find one in the live save we harvest a few real values
+    /// when we find one in the test save we harvest a few real values
     /// and look them up against every PALOC type byte to discover
     /// the namespace's home.
     /// </summary>
@@ -197,7 +197,7 @@ public sealed class LocalizationTypeByteDiscoveryTests(ITestOutputHelper output)
     ];
 
     /// <summary>
-    /// Save-driven discovery: walks every block in the live save,
+    /// Save-driven discovery: walks every block in the test save,
     /// recurses through inline locator children and ObjectList elements
     /// to harvest u32 scalar values whose <c>TypeName</c> matches one of
     /// <see cref="HarvestTargetTypeNames"/>, then looks each harvested
@@ -221,7 +221,7 @@ public sealed class LocalizationTypeByteDiscoveryTests(ITestOutputHelper output)
         var savePath = FindLiveSave();
         if (savePath is null)
         {
-            output.WriteLine("SKIP: no live save found under %LOCALAPPDATA%\\Pearl Abyss\\CD\\save.");
+            output.WriteLine("SKIP: no test save found (docs/dev-workflow.md, Test saves)");
             return;
         }
 
@@ -485,5 +485,5 @@ public sealed class LocalizationTypeByteDiscoveryTests(ITestOutputHelper output)
     // here means a missing save there too, and after a patch these probes
     // (Probe_InventoryKeyContainers in particular) read what the new game
     // writes rather than an older slot.
-    private static string? FindLiveSave() => LiveSaves.Newest();
+    private static string? FindLiveSave() => TestSaves.Newest();
 }

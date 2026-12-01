@@ -28,6 +28,99 @@ read from the top.
 
 -----
 
+## 2026-12-01 (no release) — Version 2.06.04
+
+- **What changes:** `VerPatch` 3 → **4** (game 2.06.01, same minor; crimson-rs `7fdd1b0`). It ships the
+  entries below down to v2.06.03's: the divorce reset, the DLC marking in the faction windows, the 2.06.01
+  check with the lantern's icon, and the faction windows' column widths.
+- **Tests:** 603 C# and 53 Python green before the version number changed. The AOT build of this version
+  starts on 2.06.01 as `v2.06.04.36`.
+- **Not verified:** nothing in this release was loaded in the game, except crimson-rs's identical divorce edit.
+
+-----
+
+## 2026-12-01 (no release) — Test saves come from the private repo
+
+- **What changes:** nothing for a player. The tests read real saves from `crimson-rs-private`
+  (`saves/crimsonatomtic/`, by game version), shared with crimson-rs, instead of whatever the game's slots
+  hold. In-game checks start from a save of that pool and go into a slot the user names each time.
+- **Why (the user's decision):** a slot is played on. slot103, the documented test target, held a married
+  playthrough on the day this was written, and slot102 / slot107 were used only because they were remembered.
+- **How:** `LiveSaves` → `TestSaves`: the pool, newest game version first; the game's slots without the repo
+  or with `CRIMSON_TEST_LIVE_SAVES=1`. Six saves copied byte for byte: 2.06.01 (slot102, slot107), 2.06,
+  1.12, 1.10 and one of 1.09 or older that existed only on this PC. After a patch, the pool's newest
+  `1-main` is loaded and saved in the new version and added: [dev-workflow.md](dev-workflow.md#test-saves).
+- **Not covered:** 1.13 to 2.05.01 have no save in the pool.
+- **Tests:** 603 C# (eight added, on the seven marriage saves) and 53 Python green, with the pool as the source.
+
+-----
+
+## 2026-12-01 (no release) — Reset a divorced NPC
+
+- **What changes:** Tools → Reset Divorced NPCs lists every NPC and hero that read Divorced and puts the
+  ticked ones back to no relationship, so the NPC can be courted again. The game offers no affinity
+  interaction with a divorced NPC.
+- **Scope (the user's decision, crimson-rs docs/c-abi-surface.md "Marriage"):** only Divorced to no
+  relationship, for an ordinary NPC. Not offered: marrying, ending a marriage, any state of the four
+  witches (1002938 to 1002941).
+- **How:** `MaritalStateService` makes `_maritalState` and `_isParty` absent on the hero's entry of
+  `FieldNPCSaveData._npcMaritialStateDataList`, in one batch. It refuses a witch, a character whose
+  `_isMarriageable` flag is not set or not known, and an entry that is not Divorced in the save as it stands
+  when it writes; the window also rebuilds its list when another window changed the save. crimson-rs
+  vendored `e73e980` → `7fdd1b0` (PR #134, the flag's lookup; #135 tests and docs).
+- **Checked** in the AOT build on a copy of slot104 (Kliff and Dalia, divorced; the pool's
+  `2.06.01/marriage/6-divorced`, same bytes): listed, reset, saved through
+  the structural-change prompt, read back. Body 2 bytes shorter, 0 undecoded, HMAC ok; the only block whose
+  values changed is Dalia's, and Kliff's entry now equals the other two heroes'.
+- **Not verified:** the editor's own output was not loaded in the game. crimson-rs's identical edit was, by
+  the user: it loads and Dalia can be courted again (Kliff only). A second wedding, and Oongka's and
+  Damiane's entries, were not tried, and the window says so for those two.
+- **Tests:** 595 C# (six added) and 53 Python green; AOT publish without warnings.
+
+-----
+
+## 2026-12-01 (no release) — Faction windows say what is DLC
+
+- **What changes:** Edit Faction Relations has a Source column (Base game, DLC (dlc_01), or Unknown when the
+  installed game has no such faction), Edit Faction Nodes one for the node and one for its conqueror, and
+  the conqueror filter tags DLC factions. The search boxes match the source, so "DLC" lists the DLC's rows.
+- **How:** a row is the DLC's when merging the DLC's table into the base one appended it
+  (`LocalizationProvider.FactionSource` / `FactionNodeSource`; new binding `crimson_factionnode_get_entry`).
+  Being in the DLC's table is not enough: of dlc_01's 91 factions 80 repeat a base one, of its 761 nodes 619.
+- **Found on the way:** the relations grid had fixed columns wider than its window, so its two star columns
+  (typical members, internal name) had shrunk to nothing. Both grids now use fixed widths and scroll
+  sideways, the windows open 1,300 wide, the first relations column is frozen, and Leader moved last.
+- **Checked** in the AOT build on a copy of slot102: 145 factions of which 11 DLC (1000099 Faction_Satyros
+  among them), 1,262 nodes of which 142 DLC and 1,120 base.
+- **Not verified:** nothing was loaded in the game; no save data is written differently.
+- **Tests:** 589 C# (two added) and 53 Python green; AOT publish without warnings.
+
+-----
+
+## 2026-12-01 (no release) — Game 2.06.01 checked (content only); item icons past the first
+
+- **What changes:** the lantern 2.06.01 remodels (1007080) has its icon again, and refilling the icon cache
+  after a game update deletes the image of an item that has no icon any more instead of keeping the old
+  one. Nothing else: v2.06.03 reads a 2.06.01 install (target minor 6, patch floor 0).
+- **How:** crimson-rs vendored `414430d` → `e73e980`: PR #132 validates 2.06.01 (no parser code) and
+  PR #133 adds `crimson_iteminfo_icon_count` / `_icon_at`. `LookupIconPathHashes` replaces
+  `LookupIconPathHash`, and `IconExtractionService` takes the first listed icon whose texture exists.
+  Paver pins: live → 2.06.01, and a new test keeps 2.06.00 compatible.
+- **Checked:** the 2.06 and 2.06.01 archives hashed file by file, four live base tables against the
+  archive, and every 2.06.01-written save (slot2, slot102, slot107): 0 undecoded bytes, HMAC ok, re-sealed
+  body identical. A full extraction writes 8,354 icons, 1007080 (looked at) among them. Details in
+  [game-versions.md](game-versions.md).
+- **Found on the way:** 1007080 lists lit, auto and default icons and 2.06.01 ships only the default's
+  texture; 2.06 shipped all three of the old model's. The 11 other lanterns have their first icon's texture,
+  so nothing else changes picture. Thirteen base items (`Empty_*`, `BarberShop_*`) have no icon because their
+  texture is only in the DLC's group; they are placeholders, so base items still look in the base group only.
+- **Not verified:** nothing was loaded in the game.
+- **Tests:** the untouched suite was 585 of 585 green on 2.06.01. Now 587 C# (two added) and 53 Python
+  green; ruff clean. The full-extraction test (`CRIMSON_RUN_EXTRACTION_TEST=1`) passes. AOT publish without
+  warnings; the exe starts on 2.06.01, loads 8,379 items and shows no version warning.
+
+-----
+
 ## 2026-11-29 (v2.06.03) — The code audit's fixes released
 
 - **What changes:** everything in the entries below down to 2026-11-28. Nine player-facing bullets in

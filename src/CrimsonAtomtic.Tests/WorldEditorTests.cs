@@ -7,7 +7,7 @@ using Xunit;
 namespace CrimsonAtomtic.Tests;
 
 /// <summary>
-/// The faction-node editor's scan and write on a copy of a live save.
+/// The faction-node editor's scan and write on a copy of a test save.
 /// </summary>
 [Collection(LiveEditGroup.Name)]
 public sealed class FactionNodeFlowTests(GameDataFixture game)
@@ -25,7 +25,7 @@ public sealed class FactionNodeFlowTests(GameDataFixture game)
     [Fact]
     public async Task Scan_FindsTheCapitalsAndTheWindowStarsThem()
     {
-        if (game.Localization is not { } localization || LiveSaves.Newest() is not { } live) return;
+        if (game.Localization is not { } localization || TestSaves.Newest() is not { } live) return;
         using var save = new ScratchSave(live);
         using var native = new NativeSaveLoader();
         var vm = await LiveEdit.OpenMainAsync(native, localization, save);
@@ -43,9 +43,35 @@ public sealed class FactionNodeFlowTests(GameDataFixture game)
     }
 
     [Fact]
+    public async Task FactionWindows_ShowEachFactionsAndNodesSource()
+    {
+        if (game.Localization is not { } localization || TestSaves.Newest() is not { } live) return;
+        using var save = new ScratchSave(live);
+        using var native = new NativeSaveLoader();
+        var vm = await LiveEdit.OpenMainAsync(native, localization, save);
+
+        var relations = await FactionRelationEditorViewModel.CreateAsync(vm);
+        Assert.NotEmpty(relations.Rows);
+        Assert.All(relations.Rows, r =>
+            Assert.Equal(localization.FactionSource(r.Entry.FactionKey).Label, r.SourceLabel));
+        relations.SearchText = "Base game";
+        Assert.NotEmpty(relations.Rows);
+
+        var nodes = await FactionNodeEditorViewModel.CreateAsync(vm);
+        Assert.NotEmpty(nodes.Rows);
+        Assert.All(nodes.Rows, r =>
+        {
+            Assert.Equal(localization.FactionNodeSource(r.Target.OwnerKey).Label, r.SourceLabel);
+            Assert.Equal(r.Target.ConquerorKey == 0
+                ? string.Empty
+                : localization.FactionSource(r.Target.ConquerorKey).Label, r.ConquerorSourceLabel);
+        });
+    }
+
+    [Fact]
     public async Task SetSelected_WritesTheStateOfTheTickedNodesAndNoOther()
     {
-        if (game.Localization is not { } localization || LiveSaves.Newest() is not { } live) return;
+        if (game.Localization is not { } localization || TestSaves.Newest() is not { } live) return;
         using var save = new ScratchSave(live);
         using var native = new NativeSaveLoader();
         var vm = await LiveEdit.OpenMainAsync(native, localization, save);
@@ -87,7 +113,7 @@ public sealed class AbyssGateToggleTests(GameDataFixture game)
     [Fact]
     public async Task Toggle_SwapsWhichButtonIsEnabled()
     {
-        if (game.Localization is not { } localization || LiveSaves.Newest() is not { } live) return;
+        if (game.Localization is not { } localization || TestSaves.Newest() is not { } live) return;
         using var save = new ScratchSave(live);
         using var native = new NativeSaveLoader();
         var summary = native.Load(save.Path);

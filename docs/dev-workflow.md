@@ -107,28 +107,43 @@ dotnet run --project src\CrimsonAtomtic.Tests\CrimsonAtomtic.Tests.csproj -c Deb
 - Probes read live game data, so they run only on a PC with the game
   installed (`LiveInstall.FindGroupPamt`); live tests skip without it.
 
+## Test saves
+
+Real saves come from the private repo `crimson-rs-private`, cloned next to this
+one and shared with crimson-rs: the editor's are in `saves/crimsonatomtic/`
+(the README there lists
+them). A slot in the game's save folder is played on and can hold anything
+tomorrow, so no test, check or document relies on a slot number.
+
+- The C# tests read the pool through `TestSaves`: newest game version first.
+  Without the repo, or with `$env:CRIMSON_TEST_LIVE_SAVES = '1'`, they read the
+  game's slots instead (worth one run when a patch has just landed).
+  `CRIMSON_FIXTURES_DIR` points elsewhere, at the repo's `saves` folder.
+- A save a result depends on is copied there when the result is recorded, with
+  its README row; a result without its save cannot be checked again.
+- **After a game patch**, take the pool's newest `1-main`, have the user load it
+  in the new version and save, and add what the game wrote as the new version's
+  folder. Until then the tests say nothing about the new version's saves.
+
 ## Preparing a save for an in-game check
 
-The user confirms game-facing fixes in-game. The edited save goes to
-**slot103**, made from **slot102** (save slot 3, which holds the current game
-format). Both live under `%LOCALAPPDATA%\Pearl Abyss\CD\save\<user>\`.
+The user confirms game-facing fixes in-game.
 
 1. Check that the game is not running.
-2. Back up slot103 (`save.save` and `lobby.save`), and tell the user where the
-   backup is.
-3. Write the edited `save.save` into slot103, and copy slot102's `lobby.save`
-   with it.
-4. Give both files slot102's `LastWriteTimeUtc`. The app's Save As does the
-   same: with the timestamps tied, `LiveSaves.Newest()` still picks the
-   game-written slot102, because a tie sorts by path.
+2. Make the edited `save.save` from a save of the pool (a save the installed
+   version wrote, so refresh the pool first after a patch).
+3. Ask the user which slot to put it in, every time. None is free by default,
+   and an earlier answer does not carry over. Slots are under
+   `%LOCALAPPDATA%\Pearl Abyss\CD\save\<user>\`.
+4. Back that slot up (`save.save` and `lobby.save`) to
+   `data\_saves\<slot>-before-<test>-<date>\` (gitignored, local to the PC), and
+   tell the user where it is.
+5. Write the edited `save.save` and the pool save's own `lobby.save` into it: an
+   older body with a newer lobby is a mismatch.
 
-- Backups go to `data\_saves\slot103-before-<test>-<date>\` (gitignored,
-  local to the PC). Restore slot103 from the **first** backup of the series
-  (the original, with its own timestamps) and delete the test backups only
-  when the user asks.
-- If slot102 was saved again after a test save was built, rebuild the test
-  save from the current slot102: step 3 copies the current `lobby.save`, and
-  an older body with a newer lobby is a mismatch.
+- Restore the slot from the **first** backup of the series (the original, with
+  its own timestamps) and delete the backups only when the user asks.
+- What the game then wrote, if a result rests on it, goes to the pool.
 - The user reports in-game results with screenshots. Read what a screen
   actually shows before calling a test failed: on 2.06 the journal's "dye
   recipes" page counts the dye-item collection, while the dyehouse palette is

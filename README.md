@@ -121,6 +121,9 @@ set of Tools-menu bulk operations. Highlights:
   block editor for stack / endurance / sockets / dye edits; two-pass
   filter (store-name match expands to every sold item in that store;
   item-name narrows per-row).
+- **Reset divorced NPCs** — Tools → **Reset Divorced NPCs** puts an NPC a
+  hero is divorced from back to no relationship, so it can be courted again.
+  Ordinary NPCs only; it offers no other marital change.
 - **Mercenary rename** — with character portrait column driven by the
   PAZ NPC portrait pipeline, plus generic class glyphs (🐎 / 🛒 / 🎈 /
   🦌 / 👤) for mounts / wagons / animals / NPCs that don't ship a

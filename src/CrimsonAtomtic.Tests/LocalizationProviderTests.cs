@@ -101,9 +101,9 @@ public sealed class LocalizationProviderTests
         Assert.NotNull(loc.GetItemMaxStackCount(DlcItem));
         Assert.NotNull(loc.LookupItemInfoSummary(DlcItem));
         // Its icon hash lives in stringinfo.dlc_01.
-        var icon = loc.GetItemIconPathHash(DlcItem);
-        Assert.NotNull(icon);
-        Assert.False(string.IsNullOrEmpty(loc.ResolveStringInfoHash(icon!.Value)));
+        var icons = loc.GetItemIconPathHashes(DlcItem);
+        Assert.NotEmpty(icons);
+        Assert.False(string.IsNullOrEmpty(loc.ResolveStringInfoHash(icons[0])));
 
         // A key table with rows only its DLC copy holds.
         Assert.False(string.IsNullOrEmpty(loc.ResolveByFieldTypeName("FactionNodeKey", 1000417)));
@@ -175,7 +175,7 @@ public sealed class LocalizationProviderTests
             return;
         }
         var pamt = LiveInstall.FindGroupPamt(GameDataLayout.GameDataGroup);
-        var savePath = LiveSaves.Newest();
+        var savePath = TestSaves.Newest();
         if (pamt is null || savePath is null)
         {
             return;
@@ -203,7 +203,7 @@ public sealed class LocalizationProviderTests
             .Where(k => k != 0 && !loc.ResolveByFieldTypeName("FactionKey", k).StartsWith("Faction_", StringComparison.Ordinal))
             .ToList();
         Assert.True(unresolved.Count == 0,
-            $"{LiveSaves.Describe(savePath)}: FactionKeys with no faction row: {string.Join(", ", unresolved)}");
+            $"{TestSaves.Describe(savePath)}: FactionKeys with no faction row: {string.Join(", ", unresolved)}");
 
         void Walk(BlockDetails b)
         {

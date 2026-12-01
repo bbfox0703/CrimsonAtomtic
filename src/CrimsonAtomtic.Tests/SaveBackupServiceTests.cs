@@ -305,7 +305,7 @@ public sealed class SaveBackupServiceTests : IDisposable
         var backupOutcome = _service.BackupBeforeWrite(savePath);
         Assert.True(backupOutcome.IsSuccess);
 
-        // Corrupt the live save.
+        // Corrupt the test save.
         File.WriteAllBytes(savePath, new byte[] { 0xFF, 0xFF, 0xFF });
 
         var entry = backupOutcome.Entry!;

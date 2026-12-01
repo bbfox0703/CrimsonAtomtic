@@ -310,6 +310,11 @@ internal static partial class NativeMethods
         CrimsonFactionNodeInfoHandle handle, uint factionNodeKey,
         byte* buf, nuint bufLen, out nuint required);
 
+    [LibraryImport(LibraryName, EntryPoint = "crimson_factionnode_get_entry")]
+    public static unsafe partial int FactionNodeInfoGetEntry(
+        CrimsonFactionNodeInfoHandle handle, uint idx, out uint outKey,
+        byte* buf, nuint bufLen, out nuint required);
+
     // The node's place name: the title of the knowledge row it names
     // (PALOC (hashlittle2(name) << 32) | 0x490), in the language of palocHandle.
     [LibraryImport(LibraryName, EntryPoint = "crimson_factionnode_lookup_display_name")]
@@ -632,6 +637,11 @@ internal static partial class NativeMethods
     [LibraryImport(LibraryName, EntryPoint = "crimson_characterinfo_lookup_faction_key")]
     public static partial int CharacterInfoLookupFactionKey(
         CrimsonCharacterInfoHandle handle, uint characterKey, out uint factionKey);
+
+    // The row's _isMarriageable flag (1 or 0); NOT_FOUND when the character is unknown.
+    [LibraryImport(LibraryName, EntryPoint = "crimson_characterinfo_lookup_marriageable")]
+    public static partial int CharacterInfoLookupMarriageable(
+        CrimsonCharacterInfoHandle handle, uint characterKey, out byte marriageable);
 
     // Number of characterinfo rows whose FactionKey equals factionKey (always OK).
     [LibraryImport(LibraryName, EntryPoint = "crimson_characterinfo_faction_member_count")]

@@ -131,6 +131,9 @@
         <MenuItem Header="{DynamicResource MenuEditContributions}"
                   Click="OnEditContributionsClick"
                   IsEnabled="{Binding HasSave}" />
+        <MenuItem Header="{DynamicResource MenuResetDivorced}"
+                  Click="OnResetDivorcedClick"
+                  IsEnabled="{Binding HasSave}" />
         <MenuItem Header="{DynamicResource MenuRenameMercenary}"
                   Click="OnRenameMercenaryClick"
                   IsEnabled="{Binding HasSave}" />

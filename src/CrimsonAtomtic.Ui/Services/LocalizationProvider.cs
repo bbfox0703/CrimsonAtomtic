@@ -346,6 +346,12 @@ public sealed partial class LocalizationProvider : IDisposable
     /// <summary>Owns each DLC's key-table bridges.</summary>
     private readonly List<IDisposable> _dlcBridges = [];
 
+    /// <summary>The DLC defining each faction the base game lacks.</summary>
+    private readonly Dictionary<uint, string> _dlcFactionSource = [];
+
+    /// <summary>The DLC defining each faction node the base game lacks.</summary>
+    private readonly Dictionary<uint, string> _dlcFactionNodeSource = [];
+
     /// <summary>(DLC name, table stem) pairs merged into their base bridge.</summary>
     private readonly HashSet<(string Dlc, string Table)> _mergedDlcTables = [];
 
@@ -943,14 +949,14 @@ public sealed partial class LocalizationProvider : IDisposable
         ItemInfoFor(itemKey)?.LookupSummary(itemKey);
 
     /// <summary>
-    /// <c>StringInfoKey</c> (u32 hash) of an item's primary icon —
-    /// the first entry of <c>item_icon_list[0].icon_path</c>. Pair
-    /// with <see cref="ResolveStringInfoHash(uint)"/> to get the
-    /// underlying texture filename. Returns <c>null</c> when the
-    /// iteminfo bridge isn't loaded or the item has no icon.
+    /// <c>StringInfoKey</c> (u32 hash) of each of an item's icons, in
+    /// the order the item lists them. Pair with
+    /// <see cref="ResolveStringInfoHash(uint)"/> to get the underlying
+    /// texture filename. Empty when the iteminfo bridge isn't loaded or
+    /// the item has no icon.
     /// </summary>
-    public uint? GetItemIconPathHash(uint itemKey) =>
-        ItemInfoFor(itemKey)?.LookupIconPathHash(itemKey);
+    public IReadOnlyList<uint> GetItemIconPathHashes(uint itemKey) =>
+        ItemInfoFor(itemKey)?.LookupIconPathHashes(itemKey) ?? [];
 
     /// <summary>
     /// Catalog <c>MissionKey</c> (u32) the iteminfo entry's
@@ -967,6 +973,9 @@ public sealed partial class LocalizationProvider : IDisposable
     /// </remarks>
     public uint? GetItemLookDetailMissionInfo(uint itemKey) =>
         ItemInfoFor(itemKey)?.LookupLookDetailMissionInfo(itemKey);
+
+    /// <summary>Whether a character can be married, or null when the game data does not say.</summary>
+    public bool? IsMarriageable(uint characterKey) => _characterInfo?.LookupMarriageable(characterKey);
 
     /// <summary>
     /// True when the stringinfo bridge is loaded. Lets the icon-extraction

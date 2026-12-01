@@ -12,7 +12,7 @@ namespace CrimsonAtomtic.Tests;
 
 /// <summary>
 /// Shared plumbing for the tests that drive an editor's write path against
-/// a copy of a live save: the game data, a scratch copy that is deleted
+/// a copy of a test save: the game data, a scratch copy that is deleted
 /// afterwards, a main window view-model with no window behind it, and
 /// readers that look at what landed in the save body rather than at the
 /// view-model's mirrored state.
@@ -236,10 +236,10 @@ internal sealed class ScratchSave : IDisposable
     /// <summary>A settings folder for view-models that persist preferences.</summary>
     public string AppData { get; }
 
-    /// <summary>The live save this copy came from, for failure messages.</summary>
+    /// <summary>The test save this copy came from, for failure messages.</summary>
     public string Source { get; }
 
-    public string Label => LiveSaves.Describe(Source);
+    public string Label => TestSaves.Describe(Source);
 
     public void Dispose()
     {

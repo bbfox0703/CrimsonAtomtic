@@ -15,7 +15,7 @@ public sealed class SnapshotGuardTests
     [Fact]
     public void Guard_GoesStaleOnAnyMutationAndResyncClearsIt()
     {
-        var path = LiveSaves.Newest();
+        var path = TestSaves.Newest();
         if (path is null) return;
         using var loader = new NativeSaveLoader();
         loader.Load(path);

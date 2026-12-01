@@ -12,10 +12,10 @@ namespace CrimsonAtomtic.Tests;
 /// insert the dragon into a real save, fill its HP, then write + reload and confirm HMAC + the dragon decodes
 /// completely under that save's schema with the captured values.
 ///
-/// <para>Runs once per schema among the live saves: the element has to fit
+/// <para>Runs once per schema among the test saves: the element has to fit
 /// whichever patch wrote the save (<c>MercenarySaveData</c> lost
 /// <c>_occupationState</c> in 2.00 and gained <c>_shipStationSaveList</c> in
-/// 2.01). Skips when no live save is present. Never writes the user's real
+/// 2.01). Skips when no test save is present. Never writes the user's real
 /// saves — loads read-only, writes only to a temp output.</para>
 /// </summary>
 public sealed class MountUnlockMechanicsTests(ITestOutputHelper output)
@@ -30,10 +30,10 @@ public sealed class MountUnlockMechanicsTests(ITestOutputHelper output)
     [Fact]
     public void InsertDragonTemplate_EachLiveSchema_FitsIt_AndSurvivesRoundTrip()
     {
-        var saves = LiveSaves.All();
+        var saves = TestSaves.All();
         if (saves.Count == 0)
         {
-            return; // No live save — skip on CI / fresh machine.
+            return; // No test save — skip on CI / fresh machine.
         }
         // Newest first, and only the first save of each schema of the
         // template's classes goes through the unlock: saves one patch wrote
@@ -44,17 +44,17 @@ public sealed class MountUnlockMechanicsTests(ITestOutputHelper output)
         foreach (var path in saves)
         {
             problems.AddRange(DragonProblems(path, schemas, out var tested));
-            output.WriteLine($"{LiveSaves.Describe(path)}: {(tested ? "unlock tested" : "not tested (schema already covered)")}");
+            output.WriteLine($"{TestSaves.Describe(path)}: {(tested ? "unlock tested" : "not tested (schema already covered)")}");
         }
         Assert.True(problems.Count == 0,
-            $"{problems.Count} problem(s) across {schemas.Count} schema(s) in {saves.Count} live save(s):\n"
+            $"{problems.Count} problem(s) across {schemas.Count} schema(s) in {saves.Count} test save(s):\n"
             + string.Join("\n", problems));
     }
 
     private static List<string> DragonProblems(string path, HashSet<string> schemasTested, out bool tested)
     {
         tested = false;
-        var name = LiveSaves.Describe(path);
+        var name = TestSaves.Describe(path);
         var outPath = Path.Combine(Path.GetTempPath(), $"cd_dragon_insert_{Guid.NewGuid():N}.save");
         try
         {

@@ -29,7 +29,7 @@ public sealed class DeferredFailureTests
     [Fact]
     public void FailedBatchOp_InsideDeferred_KeepsEverythingBeforeTheFailure()
     {
-        var path = LiveSaves.Newest();
+        var path = TestSaves.Newest();
         if (path is null) return;
         using var loader = new NativeSaveLoader();
         loader.Load(path);
@@ -58,7 +58,7 @@ public sealed class DeferredFailureTests
     [Fact]
     public void RunDeferred_BodyRethrowingAFailure_RollsBackEarlierMutations()
     {
-        var path = LiveSaves.Newest();
+        var path = TestSaves.Newest();
         if (path is null) return;
         using var loader = new NativeSaveLoader();
         loader.Load(path);
@@ -78,7 +78,7 @@ public sealed class DeferredFailureTests
     public void RunDeferred_BodySwallowingAFailure_CommitsThePartlyAppliedTree()
     {
         // The documented hazard: catching inside the body commits what ran.
-        var path = LiveSaves.Newest();
+        var path = TestSaves.Newest();
         if (path is null) return;
         using var loader = new NativeSaveLoader();
         loader.Load(path);

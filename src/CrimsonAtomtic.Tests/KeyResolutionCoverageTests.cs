@@ -29,7 +29,7 @@ public sealed class KeyResolutionCoverageTests
     {
         if (!File.Exists("crimson_rs.dll")) return;
         var pamt = LiveInstall.FindGroupPamt(GameDataLayout.GameDataGroup);
-        var savePath = LiveSaves.Newest();
+        var savePath = TestSaves.Newest();
         if (pamt is null || savePath is null) return;
 
         var gameRoot = Path.GetDirectoryName(Path.GetDirectoryName(pamt))!;
@@ -83,7 +83,7 @@ public sealed class KeyResolutionCoverageTests
             problems.Add($"{type}: no resolver and not a known gap ({keysByType[type].Count} distinct keys)");
         }
         Assert.True(problems.Count == 0,
-            $"{LiveSaves.Describe(savePath)}:\n" + string.Join("\n", problems));
+            $"{TestSaves.Describe(savePath)}:\n" + string.Join("\n", problems));
     }
 
     private static void Collect(BlockDetails block, SortedDictionary<string, HashSet<uint>> into)

@@ -1,0 +1,83 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:CrimsonAtomtic.Ui.ViewModels"
+        mc:Ignorable="d"
+        d:DesignWidth="820"
+        d:DesignHeight="460"
+        x:Class="CrimsonAtomtic.Ui.Views.DivorceResetWindow"
+        x:DataType="vm:DivorceResetViewModel"
+        Title="{DynamicResource MaritalWindowTitle}"
+        Icon="/Assets/MainIcon.ico"
+        Width="820" Height="460"
+        MinWidth="560" MinHeight="300"
+        FontSize="{Binding $parent[Window].FontSize, FallbackValue=14}">
+
+  <DockPanel LastChildFill="True" Margin="12">
+    <TextBlock DockPanel.Dock="Top"
+               Text="{DynamicResource MaritalHeader}"
+               TextWrapping="Wrap"
+               Opacity="0.7"
+               Margin="0,0,0,8" />
+
+    <Grid DockPanel.Dock="Bottom"
+          ColumnDefinitions="*,Auto,Auto"
+          ColumnSpacing="8"
+          Margin="0,8,0,0">
+      <TextBlock Grid.Column="0"
+                 Text="{Binding StatusMessage}"
+                 Opacity="0.75"
+                 VerticalAlignment="Center"
+                 TextWrapping="Wrap" />
+      <Button Grid.Column="1"
+              Content="{DynamicResource MaritalReset}"
+              Command="{Binding ResetSelectedCommand}"
+              MinWidth="120" />
+      <Button Grid.Column="2"
+              Content="{DynamicResource RelClose}"
+              Click="OnCloseClick"
+              MinWidth="80" />
+    </Grid>
+
+    <DataGrid ItemsSource="{Binding Rows}"
+              CanUserResizeColumns="True"
+              CanUserSortColumns="True"
+              GridLinesVisibility="Horizontal"
+              HeadersVisibility="Column"
+              AutoGenerateColumns="False">
+      <DataGrid.Columns>
+        <DataGridTemplateColumn Width="44" CanUserSort="False">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate DataType="vm:DivorcedRow">
+              <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTextColumn Header="{DynamicResource MaritalColNpc}"
+                            Binding="{Binding NpcName}"
+                            IsReadOnly="True"
+                            Width="220" />
+        <DataGridTextColumn Header="{DynamicResource MaritalColKey}"
+                            Binding="{Binding KeyText}"
+                            IsReadOnly="True"
+                            Width="90"
+                            FontFamily="Consolas, Menlo, monospace" />
+        <DataGridTextColumn Header="{DynamicResource MaritalColHero}"
+                            Binding="{Binding HeroName}"
+                            IsReadOnly="True"
+                            Width="160" />
+        <DataGridTextColumn Header="{DynamicResource MaritalColParty}"
+                            Binding="{Binding PartyText}"
+                            IsReadOnly="True"
+                            Width="100" />
+        <DataGridTextColumn Header="{DynamicResource MaritalColTried}"
+                            Binding="{Binding TriedText}"
+                            IsReadOnly="True"
+                            Width="170" />
+      </DataGrid.Columns>
+    </DataGrid>
+  </DockPanel>
+</Window>

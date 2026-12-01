@@ -23,7 +23,7 @@ public sealed class ContributionServiceTests
             return null;
         }
         var pamt = LiveInstall.FindGroupPamt(GameDataLayout.GameDataGroup);
-        var save = LiveSaves.Newest();
+        var save = TestSaves.Newest();
         if (pamt is null || save is null)
         {
             return null;

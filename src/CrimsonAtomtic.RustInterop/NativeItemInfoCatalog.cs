@@ -198,20 +198,30 @@ public sealed class NativeItemInfoCatalog : IItemInfoCatalog
         return max;
     }
 
-    public uint? LookupIconPathHash(uint itemKey)
+    public IReadOnlyList<uint> LookupIconPathHashes(uint itemKey)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        var rc = NativeMethods.ItemInfoLookupIconPathHash(_handle, itemKey, out var hash);
+        var rc = NativeMethods.ItemInfoIconCount(_handle, itemKey, out var count);
         if (rc == NativeMethods.NOT_FOUND)
         {
-            return null;
+            return [];
         }
         if (rc != NativeMethods.OK)
         {
             throw new CrimsonSaveException(rc,
-                $"crimson_iteminfo_lookup_icon_path_hash({itemKey}) failed: {ErrorName(rc)}");
+                $"crimson_iteminfo_icon_count({itemKey}) failed: {ErrorName(rc)}");
         }
-        return hash;
+        var hashes = new uint[count];
+        for (var i = 0u; i < count; i++)
+        {
+            rc = NativeMethods.ItemInfoIconAt(_handle, itemKey, i, out hashes[i], out _);
+            if (rc != NativeMethods.OK)
+            {
+                throw new CrimsonSaveException(rc,
+                    $"crimson_iteminfo_icon_at({itemKey}, {i}) failed: {ErrorName(rc)}");
+            }
+        }
+        return hashes;
     }
 
     public uint? LookupLookDetailMissionInfo(uint itemKey)

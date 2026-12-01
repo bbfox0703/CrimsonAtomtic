@@ -7,12 +7,13 @@ namespace CrimsonAtomtic.Ui.Services;
 ///
 /// <list type="number">
 ///   <item>walk every <c>ItemKey</c> in the loaded iteminfo;</item>
-///   <item>look up the item's <c>icon_path</c> StringInfoKey hash;</item>
-///   <item>resolve the hash through the stringinfo bridge to a
-///         texture name (e.g. <c>"ItemIcon_Prefab_cd_phm_04_arw_0020"</c>);</item>
+///   <item>look up the item's <c>icon_path</c> StringInfoKey hashes;</item>
+///   <item>resolve each through the stringinfo bridge to a texture name
+///         (e.g. <c>"ItemIcon_Prefab_cd_phm_04_arw_0020"</c>);</item>
 ///   <item>derive the on-disk DDS filename (lowercase the name +
 ///         <c>.dds</c>);</item>
-///   <item>PAZ-extract it from <c>0012/ui/texture/icon/</c>;</item>
+///   <item>PAZ-extract the first one that exists in
+///         <c>0012/ui/texture/icon/</c>;</item>
 ///   <item>decode + resize + WebP-encode via <see cref="IconImageEncoder"/>;</item>
 ///   <item>write <c>&lt;cache&gt;/&lt;ItemKey&gt;.webp</c>.</item>
 /// </list>
@@ -64,7 +65,8 @@ public static class IconExtractionService
     /// <param name="overwriteExisting">
     /// When <c>false</c> (default), skips items whose <c>.webp</c>
     /// already exists in the cache. Useful for incremental top-ups
-    /// after a game patch. When <c>true</c>, re-extracts every item.
+    /// after a game patch. When <c>true</c>, re-extracts every item and
+    /// deletes the image of an item without one.
     /// </param>
     /// <param name="progress">
     /// Optional progress sink. The service throttles updates to one
@@ -165,43 +167,64 @@ public static class IconExtractionService
             return;
         }
 
-        var iconHash = localization.GetItemIconPathHash(itemKey);
-        if (iconHash is null)
+        var iconHashes = localization.GetItemIconPathHashes(itemKey);
+        if (iconHashes.Count == 0)
         {
             stats.SkippedNoIcon++;
+            RemoveOutdated(targetPath, stats, failureSamples);
             return;
         }
 
-        var prefabName = localization.ResolveStringInfoHash(iconHash.Value);
-        if (string.IsNullOrEmpty(prefabName))
+        var iconNames = new List<string>(iconHashes.Count);
+        foreach (var hash in iconHashes)
+        {
+            if (localization.ResolveStringInfoHash(hash) is { Length: > 0 } name)
+            {
+                iconNames.Add(name);
+            }
+        }
+        if (iconNames.Count == 0)
         {
             stats.SkippedNoString++;
+            RemoveOutdated(targetPath, stats, failureSamples);
             return;
         }
 
-        var ddsName = prefabName.ToLowerInvariant() + ".dds";
-        byte[] ddsBytes;
-        try
+        // An item can list icons whose texture does not ship: 2.06.01's
+        // 1007080 lists a lit, an auto and a default state, and only the
+        // default's exists.
+        var dlcName = localization.ItemDlcName(itemKey);
+        var prefabName = iconNames[0];
+        byte[]? ddsBytes = null;
+        foreach (var name in iconNames)
         {
-            ddsBytes = ExtractIcon(paz, gameRoot, pamtPath, localization.ItemDlcName(itemKey), ddsName);
+            prefabName = name;
+            try
+            {
+                ddsBytes = ExtractIcon(paz, gameRoot, pamtPath, dlcName, name.ToLowerInvariant() + ".dds");
+                break;
+            }
+            catch (CrimsonSaveException ex) when (ex.ErrorCode == CrimsonErrorCode.NotFound)
+            {
+            }
+            catch (CrimsonSaveException ex)
+            {
+                RecordFailure(stats, failureSamples,
+                    $"itemKey={itemKey} ({name}): PAZ extract failed ({ex.ErrorCode}) — {ex.Message}");
+                return;
+            }
+            catch (IOException ex)
+            {
+                RecordFailure(stats, failureSamples,
+                    $"itemKey={itemKey} ({name}): PAZ IO failed — {ex.Message}");
+                return;
+            }
         }
-        catch (CrimsonSaveException ex) when (ex.ErrorCode == CrimsonErrorCode.NotFound)
+        if (ddsBytes is null)
         {
-            // DDS not in the icon directory — typically a stale prefab
-            // reference for a dev / cut item.
+            // Typically a stale prefab reference for a dev / cut item.
             stats.SkippedNotInArchive++;
-            return;
-        }
-        catch (CrimsonSaveException ex)
-        {
-            RecordFailure(stats, failureSamples,
-                $"itemKey={itemKey} ({prefabName}): PAZ extract failed ({ex.ErrorCode}) — {ex.Message}");
-            return;
-        }
-        catch (IOException ex)
-        {
-            RecordFailure(stats, failureSamples,
-                $"itemKey={itemKey} ({prefabName}): PAZ IO failed — {ex.Message}");
+            RemoveOutdated(targetPath, stats, failureSamples);
             return;
         }
 
@@ -274,6 +297,22 @@ public static class IconExtractionService
         return paz.ExtractFile(basePamt, IconDirectoryInPaz, ddsName);
     }
 
+    /// <summary>
+    /// Delete the image an earlier game build left for an item that has no
+    /// icon now: kept, it would be shown as the current one.
+    /// </summary>
+    private static void RemoveOutdated(
+        string targetPath, ExtractionStats stats, List<string> failureSamples)
+    {
+        try
+        {
+            File.Delete(targetPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            RecordFailure(stats, failureSamples, $"{targetPath}: delete failed — {ex.Message}");
+        }
+    }
 
     private static void RecordFailure(
         ExtractionStats stats, List<string> samples, string message)

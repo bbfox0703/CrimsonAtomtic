@@ -8,9 +8,10 @@
 > **[status-archive.md](status-archive.md)**. Look there only when you need
 > the history behind a decision.
 >
-> Last updated: **2026-11-29** — the editor is aligned to game **2.06**
-> (paver `2/6/0/0xe1bd9840`, `dlc_01` revision 11), and **v2.06.03 is
-> tagged, built and PUBLISHED** (2026-11-29T03:35:52Z, marked Latest): tag →
+> Last updated: **2026-12-01** — the editor is checked against game
+> **2.06.01** (paver `2/6/1/0x79e93f75`, `dlc_01` revision 12), a content-only
+> patch: the published v2.06.03 reads it, and loses one item's icon, fixed on
+> `dev` and not released. **v2.06.03 is tagged, built and PUBLISHED** (2026-11-29T03:35:52Z, marked Latest): tag →
 > `a782fd8` (PR #65 merge), CI run `46220587118`, crimson-rs `414430d`, exe
 > `2.6.3.36`, zip 22,445,797 B, sha256 `34334262…76e6` (equal to the asset's
 > GitHub digest and the run log). The zip was not downloaded and checked
@@ -24,23 +25,25 @@
 
 ## Current state
 
-As of 2026-11-29. What shipped, release by release, is in
+As of 2026-12-01. What shipped, release by release, is in
 [dev-log.md](dev-log.md).
 
 - **Release: v2.06.03 is the current Latest** (published
   2026-11-29T03:35:52Z; tag → `a782fd8`, exe `2.6.3.36`; full record in the
-  dev log). The csproj stamps `2.6.3`, so the next editor-only release is
-  **v2.06.04**; a game minor bump resets `VerPatch` to 1.
-- **Game: aligned to 2.06** (paver `2/6/0/0xe1bd9840`, `dlc_01` revision 11,
-  Steam build 26949954). The compatibility gate is the `(major, minor)` pair
+  dev log). The csproj stamps `2.6.4`: **v2.06.04 is prepared, not tagged**; a
+  game minor bump resets `VerPatch` to 1.
+- **Game: aligned to 2.06, checked on 2.06.01** (paver `2/6/1/0x79e93f75`,
+  `dlc_01` revision 12, Steam build 27031466). 2.06.00 stays compatible
+  (patch floor 0). The compatibility gate is the `(major, minor)` pair
   plus a patch floor, all read from the crimson-rs C ABI, not hand-coded;
   per-version layouts in [game-versions.md](game-versions.md).
 - **Saves are version-agnostic:** each save carries its own schema, so 1.05
   to 2.06 saves load and re-save in their own format. Names and icons resolve
   against the installed game, with each DLC's tables as a fallback.
-- **crimson-rs is vendored at `414430d`** (crimson-rs PR #130: `scalar_tag` in
-  the block JSON, `parse_missioninfo_from_bytes`, the open-PAMT handle API), on
-  the fork's `main`. CI builds exactly the commit in `vendor/crimson-rs.ref`, which
+- **crimson-rs is vendored at `7fdd1b0`** (crimson-rs PR #134:
+  `crimson_characterinfo_lookup_marriageable`, #135: marriage tests and docs;
+  #133: every item icon; #132: 2.06.01 validated, no parser change), on the
+  fork's `main`. CI builds exactly the commit in `vendor/crimson-rs.ref`, which
   `vendor/update_vendors.ps1` writes; commit that file with the change that
   needs the new vendor. The fork still has **no pushed version tags**
   (`git ls-remote --tags origin` returned 0 refs on 2026-11-28); the
@@ -50,14 +53,16 @@ As of 2026-11-29. What shipped, release by release, is in
   `rollForward: disable`), ILCompiler pin 10.0.15. SkiaSharp 3.119.4, HarfBuzzSharp 8.3.1.5 and
   Tmds.DBus.Protocol 0.94.2 stay at the versions Avalonia 12.2 is built
   against; `Directory.Packages.props` says why.
-- **Health:** 585 C# and 53 Python tests green on 2026-11-29 (`dev`), against the live
-  2.06 install, about 7.5 min for the C# suite; AOT publish without warnings.
+- **Health:** 603 C# and 53 Python tests green on 2026-12-01 (`dev`), against the live
+  2.06.01 install, about 9 min for the C# suite; AOT publish without warnings.
 - **Code audit 2026-11-28:** fixed except what waits on data or an in-game check;
   the open rows are in [the control table](code-audit-2026-11-28-control.md).
 - **Not yet checked in-game:** everything in v2.06.03; dye slot add / remove, Add Item learning the
   item's knowledge, the Abyss gate region / altitude columns, relation-group
-  edits. slot103 is restored to its 2026-11-15 original, and no test backups
-  remain.
+  edits, a divorce reset for Oongka or Damiane and a second wedding after one
+  (Kliff's reset was tried up to courting again, on an edit made by crimson-rs).
+  No test save is installed in a slot; test saves come from `crimson-rs-private`
+  ([dev-workflow.md](dev-workflow.md#test-saves)).
 
 ## Feature ledger
 
@@ -105,7 +110,7 @@ are in [status-archive.md](status-archive.md).
   100 / 127 with absent = 127; two points only, range unconfirmed). Pins in
   `DyeSlotNumberTests`: 111147 → 0..7 (⊇ 0, 1, 7), 9102 → {0,2,3,6,7,9},
   DLC 1004390 → 0..4, > 800 base items resolve. **Write side confirmed
-  in-game on 2.06**: slot103 with gloves 12406 dyed pure red / green / blue
+  in-game on 2.06**: a test save with gloves 12406 dyed pure red / green / blue
   on slots 0 / 1 / 2 (`_dyeColorGroupInfoKey` 3363967477) shows the three
   zones in exactly those colours, so the editor's writes load and
   **off-palette RGB renders as written** (none of the three is a palette
@@ -135,8 +140,7 @@ are in [status-archive.md](status-archive.md).
   forget. Pinned by `KnownDyeServiceTests` (parse cases, theme / shade
   sets, Her_1 = 1000297 / theme 2147483454 / dye item 1001352). A test save
   built from slot102 (7 → 60 of 60 colours, 61 keys, list 1,988 → 2,049,
-  nothing lost) is at the session scratchpad `factiontest/slot103-knowndyes.save`,
-  installed in slot103 (backup `data/_saves/slot103-before-knowndyes-test-20261127`).
+  nothing lost) was used for the checks below.
   **In-game, first look (2026-11-27):** the journal page Adventure Log →
   Knowledge → "Dye recipes" stayed at 7/50 — that page counts the 50
   `Knowledge_Collection_Prop_Dyewater_*` dye items (red 4/5 = Dyewater
@@ -160,7 +164,7 @@ are in [status-archive.md](status-archive.md).
   each Grey_n belongs to one theme. The theme entries
   `Knowledge_<Theme>_DyeColor` are not referenced by dyecolorgroupinfo, and
   no group-level condition exists, so what puts a theme on the dyer's list is
-  still open — the slot103 in-game check decides it.
+  answered by the in-game check below.
   **Merged as crimson-rs PR #125 (`0a551a6`), vendored and integrated the
   same day**: `NativeDyeColorGroupInfoCatalog.PaletteKnowledgeAt` /
   `LookupDisplayName`, `LocalizationProvider.ResolveDyeThemeName`;
@@ -174,7 +178,7 @@ are in [status-archive.md](status-archive.md).
   "?" gone, grey row and the previously missing Red / Deep Red shades
   included). Only the Hernandian theme shows there: a dyer offers their own
   theme, so the other nine need their dyers (or a made dye) to check. Next
-  test in slot103 (backup `data/_saves/slot103-before-dyeitems-test-20261127`):
+  test:
   2 each of Bright Blue / Bright Green / Bright Purple Dye (1001630 /
   1001645 / 1001625; bag 2, cat 3001, type 31, stack 50, each item's
   KnowledgeInfo is its Dyewater collection entry), cloned from a type-31
@@ -433,9 +437,9 @@ window-restore quirks, etc.) is in
   sound because its only test ran on a June save. Remapping type indices by
   class name is not enough; fields have to be mapped by name too — which is
   what crimson-rs element templates do
-  (`crimson_save_export_element_template`). And a live-save test pinned to
-  a slot tests that slot's patch, not the game — use `LiveSaves` (newest
-  first). Before reading a field-level diff between two saves, compare their
+  (`crimson_save_export_element_template`). And a test pinned to
+  one old save tests that save's patch, not the game — use `TestSaves` (newest
+  game version first), and add the new version's save to the pool after a patch. Before reading a field-level diff between two saves, compare their
   schema signature (`type_count`, `schema_end`, the class's field count):
   if it differs, the same field index names different fields. File mtime
   proves nothing, because the editor preserves it.

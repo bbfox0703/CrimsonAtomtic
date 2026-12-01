@@ -36,6 +36,64 @@ public sealed class IconExtractionServiceTests
         return null;
     }
 
+    /// <summary>
+    /// The archive here holds one texture, the plain lantern's default state,
+    /// which the item lists third (after lit and auto): its icon must be
+    /// found, and the image an earlier build left for every other item, gone.
+    /// </summary>
+    [Fact]
+    public async Task RunAsync_Refill_TriesEveryIconAndDropsTheOnesThatAreGone()
+    {
+        const uint Lantern = 10026;
+        const uint Arrow = 2200;
+        if (!File.Exists("crimson_rs.dll") || FindGameRoot() is not { } gameRoot)
+        {
+            return;
+        }
+        using var paz = new NativePazExtractor();
+        using var localization = new LocalizationProvider(paz);
+        Assert.True(localization.TryBootstrapFromGameRoot(gameRoot));
+        var icons = localization.GetItemIconPathHashes(Lantern);
+        Assert.Equal(3, icons.Count);
+        var defaultIcon = localization.ResolveStringInfoHash(icons[2])!.ToLowerInvariant() + ".dds";
+
+        var cacheDir = Directory.CreateTempSubdirectory("crimson-icon-refill-test-").FullName;
+        try
+        {
+            var lanternImage = Path.Combine(cacheDir, $"{Lantern}.webp");
+            var arrowImage = Path.Combine(cacheDir, $"{Arrow}.webp");
+            await File.WriteAllTextAsync(arrowImage, "old", TestContext.Current.CancellationToken);
+
+            var result = await IconExtractionService.RunAsync(
+                localization, new SingleFilePaz(paz, defaultIcon), gameRoot, cacheDir,
+                overwriteExisting: true, cancellationToken: TestContext.Current.CancellationToken);
+
+            Assert.Equal(0, result.Failed);
+            Assert.True(new FileInfo(lanternImage).Length > 100);
+            Assert.False(File.Exists(arrowImage));
+            Assert.Equal(result.Written, Directory.GetFiles(cacheDir).Length);
+        }
+        finally
+        {
+            Directory.Delete(cacheDir, recursive: true);
+        }
+    }
+
+    /// <summary>An archive that holds nothing but <paramref name="fileName"/>.</summary>
+    private sealed class SingleFilePaz(IPazExtractor inner, string fileName) : IPazExtractor
+    {
+        public byte[] ExtractFile(string pamtPath, string directory, string name) =>
+            name == fileName
+                ? inner.ExtractFile(pamtPath, directory, name)
+                : throw new CrimsonSaveException(CrimsonErrorCode.NotFound, name);
+
+        public (byte[] Buffer, int Count) ListNpcPortraits(string pamtPath) =>
+            throw new NotSupportedException();
+
+        public IReadOnlyList<PazFileEntry> ListDir(string pamtPath, string directory) =>
+            throw new NotSupportedException();
+    }
+
     [Fact]
     public async Task RunAsync_LiveInstall_WritesIcons()
     {
@@ -106,6 +164,10 @@ public sealed class IconExtractionServiceTests
                 $"expected {arrowWebp} to be written");
             Assert.True(new FileInfo(arrowWebp).Length > 100,
                 "extracted webp should be more than 100 bytes");
+
+            // The one item (2.06.01) whose first listed icon has no texture.
+            Assert.True(File.Exists(Path.Combine(cacheDir, "1007080.webp")),
+                "icon listed after a missing one was not written");
 
             // 2.04 DLC items: the diving helm's texture lives in the DLC's
             // own icon group, the sawmill notice's in the base one.

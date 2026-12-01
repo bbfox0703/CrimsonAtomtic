@@ -16,7 +16,7 @@ public sealed class FactionRelationServiceTests(ITestOutputHelper output)
     [Fact]
     public void Apply_AllFourShapes_RoundTripBothWays()
     {
-        if (!File.Exists("crimson_rs.dll") || LiveSaves.Newest() is not { } save)
+        if (!File.Exists("crimson_rs.dll") || TestSaves.Newest() is not { } save)
         {
             return;
         }
@@ -133,7 +133,7 @@ public sealed class FactionRelationServiceTests(ITestOutputHelper output)
     [Fact]
     public void Apply_ChangesARelationGroup_AndReadsBack()
     {
-        if (!File.Exists("crimson_rs.dll") || LiveSaves.Newest() is not { } save)
+        if (!File.Exists("crimson_rs.dll") || TestSaves.Newest() is not { } save)
         {
             return;
         }
@@ -245,6 +245,38 @@ public sealed class FactionRelationServiceTests(ITestOutputHelper output)
         Assert.Equal("Iliya Island", loc.ResolveFactionNodeName(1000566).English);     // Node_Ocean_IliyaIsland
         Assert.Equal("Faction_Satyros", loc.ResolveByFieldTypeName("FactionKey", 1000099));
         Assert.Equal(9, loc.FactionMemberCount(1000099));
+    }
+
+    /// <summary>
+    /// A faction or node counts as the DLC's only when the base game lacks it:
+    /// dlc_01's tables repeat many base rows (1000000 and 1000044 here).
+    /// </summary>
+    [Fact]
+    public void Source_TellsDlcRowsFromBaseRows_Live()
+    {
+        if (!File.Exists("crimson_rs.dll")
+            || LiveInstall.FindGroupPamt(GameDataLayout.GameDataGroup) is not { } pamt)
+        {
+            return;
+        }
+        var root = Path.GetDirectoryName(Path.GetDirectoryName(pamt))!;
+        using var loc = new LocalizationProvider(new NativePazExtractor());
+        Assert.True(loc.TryBootstrapFromGameRoot(root));
+        var baseGame = new GameDataSource(Known: true, Dlc: null);
+        var unknown = new GameDataSource(Known: false, Dlc: null);
+        Assert.Equal(baseGame, loc.FactionSource(1000000));      // Faction_Graymane
+        Assert.Equal(baseGame, loc.FactionNodeSource(1000044));  // Node_Her_HernandCastle
+        Assert.Equal(unknown, loc.FactionSource(uint.MaxValue));
+        Assert.Equal(unknown, loc.FactionNodeSource(uint.MaxValue));
+
+        var expected = GameDataLayout.DlcNames(root).Contains("dlc_01")
+            ? new GameDataSource(Known: true, Dlc: "dlc_01")
+            : unknown;
+        Assert.Equal(expected, loc.FactionSource(1000099));      // Faction_Satyros
+        Assert.Equal(expected, loc.FactionNodeSource(1000566));  // Node_Ocean_IliyaIsland
+        Assert.Equal("Base game", baseGame.Label);
+        Assert.Equal("DLC (dlc_01)", new GameDataSource(Known: true, Dlc: "dlc_01").Label);
+        Assert.Equal("Unknown", unknown.Label);
     }
 
     private static ulong U(BlockDetails element, string field)

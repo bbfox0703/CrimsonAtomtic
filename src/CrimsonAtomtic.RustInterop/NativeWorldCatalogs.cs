@@ -67,6 +67,23 @@ public sealed class NativeFactionNodeInfoCatalog : NativeCatalog
         }
     }
 
+    /// <summary>The FactionNodeKey at insertion index <paramref name="index"/>, or null past the end.</summary>
+    public uint? GetEntryKey(int index)
+    {
+        ThrowIfDisposed();
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        unsafe
+        {
+            // The size query alone fills the key.
+            var rc = NativeMethods.FactionNodeInfoGetEntry(_handle, (uint)index, out var key, null, 0, out _);
+            if (rc == NativeMethods.BUFFER_TOO_SMALL)
+            {
+                return key;
+            }
+            return NameBuffer.NoneOrThrow(rc, "crimson_factionnode_get_entry") ? null : key;
+        }
+    }
+
     /// <summary>
     /// The node's place name as the game shows it ("Hernand Castle",
     /// "Glenbright Farm"): the title of the knowledge row the node names, in

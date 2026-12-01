@@ -7,7 +7,7 @@ using Xunit;
 namespace CrimsonAtomtic.Tests;
 
 /// <summary>
-/// Fill stacks on a copy of a live save: which item's iteminfo flags reach
+/// Fill stacks on a copy of a test save: which item's iteminfo flags reach
 /// <see cref="MainWindowViewModel.TryComputeTargetStack(ulong, ulong, bool, out ulong)"/>
 /// and what lands in the save. <see cref="StackFillCapTests"/> pins the
 /// arithmetic.
@@ -63,7 +63,7 @@ public sealed class StackFillFlowTests(GameDataFixture game)
 
     private async Task<Harness?> OpenAsync()
     {
-        if (game.Localization is not { } localization || LiveSaves.Newest() is not { } live)
+        if (game.Localization is not { } localization || TestSaves.Newest() is not { } live)
         {
             return null;
         }

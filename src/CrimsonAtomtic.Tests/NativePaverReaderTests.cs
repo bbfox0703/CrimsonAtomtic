@@ -15,18 +15,29 @@ namespace CrimsonAtomtic.Tests;
 /// <see cref="GameDataVersion.CompatibleMinors"/> are all read from the
 /// crimson-rs C ABI (Rust is the single source of truth), so the
 /// compatibility assertions below transitively verify the wiring: the
-/// live target (2.06) is compatible, the previous patch (2.05.01) is not,
+/// live target (2.06) is compatible, the previous minor (2.05.01) is not,
 /// and — the case game 2.00 newly opened up — neither is a version that
 /// happens to share the target's <i>minor</i> under a different major.
 /// </para>
 /// </summary>
 public sealed class NativePaverReaderTests
 {
-    /// <summary>Bit-for-bit copy of the live 2.06.00 install's paver. Since
+    /// <summary>Bit-for-bit copy of the live 2.06.01 install's paver. Since
     /// 2.04 a DLC list sits ahead of <c>build</c>: <c>u32</c> count, then
     /// <c>u32</c> length + name + <c>u32</c> revision per DLC, so <c>build</c>
-    /// (0xE1BD9840 LE) is at the end of the file.</summary>
-    private static readonly byte[] Paver_2_06_Live =
+    /// (0x79E93F75 LE) is at the end of the file.</summary>
+    private static readonly byte[] Paver_2_06_01_Live =
+    [
+        0x02, 0x00, 0x06, 0x00, 0x01, 0x00,
+        0x01, 0x00, 0x00, 0x00,
+        0x06, 0x00, 0x00, 0x00, (byte)'d', (byte)'l', (byte)'c', (byte)'_', (byte)'0', (byte)'1',
+        0x0c, 0x00, 0x00, 0x00,
+        0x75, 0x3f, 0xe9, 0x79,
+    ];
+
+    /// <summary>The 2.06.00 install's paver. 2.06.01 changed content only,
+    /// so an install that has not updated must stay compatible.</summary>
+    private static readonly byte[] Paver_2_06_00 =
     [
         0x02, 0x00, 0x06, 0x00, 0x00, 0x00,
         0x01, 0x00, 0x00, 0x00,
@@ -35,7 +46,7 @@ public sealed class NativePaverReaderTests
         0x40, 0x98, 0xbd, 0xe1,
     ];
 
-    /// <summary>The previous patch's paver (2.05.01) — kept to pin that it
+    /// <summary>The previous minor's paver (2.05.01) — kept to pin that it
     /// is flagged INCOMPATIBLE. 2.06 moved every static-info row's name into
     /// the table header, so 2.05.01 data does not read against this
     /// parser.</summary>
@@ -58,22 +69,36 @@ public sealed class NativePaverReaderTests
         [0x01, 0x00, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
 
     [Fact]
-    public void TryReadFromBytes_HappyPath_Returns_2_06_Live()
+    public void TryReadFromBytes_HappyPath_Returns_2_06_01_Live()
     {
         if (!File.Exists("crimson_rs.dll"))
         {
             return;
         }
-        var v = NativePaverReader.TryReadFromBytes(Paver_2_06_Live);
+        var v = NativePaverReader.TryReadFromBytes(Paver_2_06_01_Live);
         Assert.NotNull(v);
         Assert.Equal(2, v!.Value.Major);
         Assert.Equal(6, v.Value.Minor);
-        Assert.Equal(0, v.Value.Patch);
-        Assert.Equal(0xe1bd9840u, v.Value.Build);
+        Assert.Equal(1, v.Value.Patch);
+        Assert.Equal(0x79e93f75u, v.Value.Build);
         Assert.True(v.Value.IsCompatibleWithParser,
-            "2.06.00 should be compatible with the current parser target 2.6");
-        Assert.Equal("2.06.00", v.Value.ShortVersionString);
-        Assert.Equal("2.06.00 build 0xe1bd9840", v.Value.DisplayString);
+            "2.06.01 should be compatible with the current parser target 2.6");
+        Assert.Equal("2.06.01", v.Value.ShortVersionString);
+        Assert.Equal("2.06.01 build 0x79e93f75", v.Value.DisplayString);
+    }
+
+    [Fact]
+    public void TryReadFromBytes_EarlierPatchOfTheTargetMinor_StaysCompatible()
+    {
+        if (!File.Exists("crimson_rs.dll"))
+        {
+            return;
+        }
+        var v = NativePaverReader.TryReadFromBytes(Paver_2_06_00);
+        Assert.NotNull(v);
+        Assert.Equal("2.06.00 build 0xe1bd9840", v!.Value.DisplayString);
+        Assert.True(v.Value.IsCompatibleWithParser,
+            "2.06.00 and 2.06.01 share every layout, so both must be compatible");
     }
 
     /// <summary>
@@ -152,7 +177,7 @@ public sealed class NativePaverReaderTests
     }
 
     [Fact]
-    public void TryReadFromBytes_PreviousPatch_FlagsIncompatible()
+    public void TryReadFromBytes_PreviousMinor_FlagsIncompatible()
     {
         if (!File.Exists("crimson_rs.dll"))
         {
