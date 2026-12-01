@@ -974,6 +974,9 @@ public sealed partial class LocalizationProvider : IDisposable
     public uint? GetItemLookDetailMissionInfo(uint itemKey) =>
         ItemInfoFor(itemKey)?.LookupLookDetailMissionInfo(itemKey);
 
+    /// <summary>Whether a character can be married, or null when the game data does not say.</summary>
+    public bool? IsMarriageable(uint characterKey) => _characterInfo?.LookupMarriageable(characterKey);
+
     /// <summary>
     /// True when the stringinfo bridge is loaded. Lets the icon-extraction
     /// pipeline gate its action UI cheaply — without this, the only

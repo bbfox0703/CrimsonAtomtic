@@ -94,6 +94,7 @@
   <sys:String x:Key="MenuEditFactionNodes">勢力拠点を編集 (発見 / 状態設定)(_F)…</sys:String>
   <sys:String x:Key="MenuEditContributions">貢献度を編集 (勢力通貨)(_C)…</sys:String>
   <sys:String x:Key="MenuEditFactionRelations">勢力関係を編集 (自勢力との戦争 / 同盟)(_R)…</sys:String>
+  <sys:String x:Key="MenuResetDivorced">離婚した NPC をリセット (再び交際可能に)(_N)…</sys:String>
   <sys:String x:Key="MenuEditItemDyes">アイテムの染色を編集(_D)…</sys:String>
   <sys:String x:Key="MenuKnownDyes">既知の染色(_Y)…</sys:String>
   <sys:String x:Key="KnownDyesWindowTitle">既知の染色</sys:String>
@@ -364,6 +365,25 @@
   <sys:String x:Key="RelGroupEffectUndefined">未定義</sys:String>
   <sys:String x:Key="RelColCurrent">現在</sys:String>
   <sys:String x:Key="RelColNew">新しい関係</sys:String>
+  <sys:String x:Key="MaritalWindowTitle">離婚した NPC をリセット</sys:String>
+  <sys:String x:Key="MaritalHeader">離婚した NPC とは好感度のやり取りができなくなります。リセットすると関係がない状態に戻り、最初から交際し直せます。一覧に出るのは一般の NPC だけです（魔女の恋愛はクエストのため対象外）。クリフについて、再び交際できるところまでゲーム内で確認済みです。再婚は未確認です。次の ファイル → 保存 でファイルに書き込みます。</sys:String>
+  <sys:String x:Key="MaritalColNpc">NPC</sys:String>
+  <sys:String x:Key="MaritalColKey">キー</sys:String>
+  <sys:String x:Key="MaritalColHero">離婚した相手</sys:String>
+  <sys:String x:Key="MaritalColParty">同行中</sys:String>
+  <sys:String x:Key="MaritalColTried">この主人公でのリセット</sys:String>
+  <sys:String x:Key="MaritalReset">選択をリセット</sys:String>
+  <sys:String x:Key="MaritalTried">ゲーム内で確認済み</sys:String>
+  <sys:String x:Key="MaritalNotTried">ゲーム内では未確認</sys:String>
+  <sys:String x:Key="MaritalNone">このセーブに離婚した NPC はいません。</sys:String>
+  <sys:String x:Key="MaritalNoneOffered">このセーブの離婚した NPC {0} 人はここではリセットできません（魔女、またはゲームデータで結婚可能とされていないキャラクター）。</sys:String>
+  <sys:String x:Key="MaritalHeaderStatus">離婚した関係が {0} 件あります。リセットするものにチェックを入れてください。</sys:String>
+  <sys:String x:Key="MaritalNoneTicked">チェックされた項目がありません。</sys:String>
+  <sys:String x:Key="MaritalConfirmTitle">離婚した NPC をリセットしますか？</sys:String>
+  <sys:String x:Key="MaritalConfirmBody" xml:space="preserve">離婚した関係 {0} 件を関係がない状態に戻し、再び交際できるようにしますか？&#10;&#10;{1}&#10;&#10;書き込まずに再読み込みすれば元に戻せます。</sys:String>
+  <sys:String x:Key="MaritalDone">完了: {0} 件をリセットしました。次の ファイル → 保存 でファイルに書き込みます。</sys:String>
+  <sys:String x:Key="MaritalFailed">変更は行われませんでした: {0}</sys:String>
+  <sys:String x:Key="MaritalErrNotDivorced">キャラクター {0} はリセットできる離婚状態の NPC ではありません。</sys:String>
   <sys:String x:Key="MenuFontSize">フォントサイズ(_F)</sys:String>
   <sys:String x:Key="SummaryToggleTip">セーブサマリーパネルを表示 / 非表示 — メイングリッドにスペースを譲ります。</sys:String>
   <sys:String x:Key="MenuLanguage">セカンダリ言語(_S)</sys:String>
@@ -725,6 +745,8 @@
   <sys:String x:Key="JournalContributions">貢献度 {0} 件を設定、{1} 件を追加</sys:String>
   <sys:String x:Key="JournalCatFactionRelations">勢力関係</sys:String>
   <sys:String x:Key="JournalFactionRelations">{0} 勢力との関係と {1} 勢力の関係グループを設定</sys:String>
+  <sys:String x:Key="JournalCatMarriage">結婚</sys:String>
+  <sys:String x:Key="JournalDivorceReset">離婚した NPC との関係 {0} 件をリセット</sys:String>
   <sys:String x:Key="JournalCatAddItem">アイテム追加</sys:String>
   <sys:String x:Key="JournalCatMountUnlock">マウント解放</sys:String>
 

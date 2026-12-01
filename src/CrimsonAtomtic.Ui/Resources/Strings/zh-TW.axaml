@@ -94,6 +94,7 @@
   <sys:String x:Key="MenuEditFactionNodes">編輯勢力據點 (探索 / 設定狀態)(_F)…</sys:String>
   <sys:String x:Key="MenuEditContributions">編輯貢獻度 (勢力貨幣)(_C)…</sys:String>
   <sys:String x:Key="MenuEditFactionRelations">編輯勢力關係 (與我方的戰爭 / 同盟)(_R)…</sys:String>
+  <sys:String x:Key="MenuResetDivorced">重設離婚的 NPC (可重新追求)(_N)…</sys:String>
   <sys:String x:Key="MenuEditItemDyes">編輯物品染色(_D)…</sys:String>
   <sys:String x:Key="MenuKnownDyes">已知染色(_Y)…</sys:String>
   <sys:String x:Key="KnownDyesWindowTitle">已知染色</sys:String>
@@ -364,6 +365,25 @@
   <sys:String x:Key="RelGroupEffectUndefined">未定義</sys:String>
   <sys:String x:Key="RelColCurrent">目前</sys:String>
   <sys:String x:Key="RelColNew">新關係</sys:String>
+  <sys:String x:Key="MaritalWindowTitle">重設離婚的 NPC</sys:String>
+  <sys:String x:Key="MaritalHeader">離婚後的 NPC 不再有好感互動。重設會把關係恢復成「無關係」，可以從頭重新追求。只列出一般 NPC；魔女的戀愛是任務，不會更動。克里夫的重設已在遊戲內確認到可以重新追求，再次結婚尚未試過。下次 檔案 → 儲存 時寫入檔案。</sys:String>
+  <sys:String x:Key="MaritalColNpc">NPC</sys:String>
+  <sys:String x:Key="MaritalColKey">鍵值</sys:String>
+  <sys:String x:Key="MaritalColHero">離婚對象</sys:String>
+  <sys:String x:Key="MaritalColParty">同行中</sys:String>
+  <sys:String x:Key="MaritalColTried">此主角的重設</sys:String>
+  <sys:String x:Key="MaritalReset">重設所選</sys:String>
+  <sys:String x:Key="MaritalTried">已在遊戲內試過</sys:String>
+  <sys:String x:Key="MaritalNotTried">未在遊戲內試過</sys:String>
+  <sys:String x:Key="MaritalNone">這個存檔沒有離婚的 NPC。</sys:String>
+  <sys:String x:Key="MaritalNoneOffered">這個存檔有 {0} 個離婚的 NPC 不能在此重設：屬於魔女，或遊戲資料沒有標示為可結婚的角色。</sys:String>
+  <sys:String x:Key="MaritalHeaderStatus">共 {0} 筆離婚關係。勾選要重設的項目。</sys:String>
+  <sys:String x:Key="MaritalNoneTicked">沒有勾選任何項目。</sys:String>
+  <sys:String x:Key="MaritalConfirmTitle">重設離婚的 NPC？</sys:String>
+  <sys:String x:Key="MaritalConfirmBody" xml:space="preserve">要把 {0} 筆離婚關係恢復成無關係，讓 NPC 可以重新追求嗎？&#10;&#10;{1}&#10;&#10;不寫入直接重新載入即可回復。</sys:String>
+  <sys:String x:Key="MaritalDone">完成：已重設 {0} 筆關係。下次 檔案 → 儲存 時寫入檔案。</sys:String>
+  <sys:String x:Key="MaritalFailed">沒有任何變更：{0}</sys:String>
+  <sys:String x:Key="MaritalErrNotDivorced">角色 {0} 不是可以重設的離婚 NPC。</sys:String>
   <sys:String x:Key="MenuFontSize">字型大小(_F)</sys:String>
   <sys:String x:Key="SummaryToggleTip">顯示 / 隱藏存檔摘要面板 — 把空間讓給主資料表格。</sys:String>
   <sys:String x:Key="MenuLanguage">次要語言(_S)</sys:String>
@@ -724,6 +744,8 @@
   <sys:String x:Key="JournalContributions">已設定 {0} 筆貢獻度，新增 {1} 筆</sys:String>
   <sys:String x:Key="JournalCatFactionRelations">勢力關係</sys:String>
   <sys:String x:Key="JournalFactionRelations">已設定與 {0} 個勢力的關係，並變更 {1} 個關係群組</sys:String>
+  <sys:String x:Key="JournalCatMarriage">婚姻</sys:String>
+  <sys:String x:Key="JournalDivorceReset">已重設 {0} 筆離婚的 NPC 關係</sys:String>
   <sys:String x:Key="JournalCatAddItem">新增道具</sys:String>
   <sys:String x:Key="JournalCatMountUnlock">坐騎解鎖</sys:String>
 

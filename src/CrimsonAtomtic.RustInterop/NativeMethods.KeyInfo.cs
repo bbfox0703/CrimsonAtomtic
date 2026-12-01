@@ -638,6 +638,11 @@ internal static partial class NativeMethods
     public static partial int CharacterInfoLookupFactionKey(
         CrimsonCharacterInfoHandle handle, uint characterKey, out uint factionKey);
 
+    // The row's _isMarriageable flag (1 or 0); NOT_FOUND when the character is unknown.
+    [LibraryImport(LibraryName, EntryPoint = "crimson_characterinfo_lookup_marriageable")]
+    public static partial int CharacterInfoLookupMarriageable(
+        CrimsonCharacterInfoHandle handle, uint characterKey, out byte marriageable);
+
     // Number of characterinfo rows whose FactionKey equals factionKey (always OK).
     [LibraryImport(LibraryName, EntryPoint = "crimson_characterinfo_faction_member_count")]
     public static partial int CharacterInfoFactionMemberCount(

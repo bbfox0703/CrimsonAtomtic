@@ -315,6 +315,23 @@ public sealed partial class MainWindow
         ShowTool(doc, new ContributionEditorWindow { DataContext = contributions });
     }
 
+    /// <summary>Reset Divorced NPCs; a save without one to reset says so in the status footer.</summary>
+    private async void OnResetDivorcedClick(object? sender, RoutedEventArgs e)
+    {
+        if (CurrentDocument() is not { } doc)
+        {
+            return;
+        }
+        var divorced = await DivorceResetViewModel.CreateAsync(doc.Vm);
+        if (!divorced.HasRows)
+        {
+            doc.Vm.BulkOpStatus = divorced.EmptySummary;
+            return;
+        }
+        divorced.ConfirmRequested = ConfirmAsync;
+        ShowTool(doc, new DivorceResetWindow { DataContext = divorced });
+    }
+
     /// <summary>Find Items: a search across every bag. Go jumps the main window and leaves the list open.</summary>
     private void OnFindItemsClick(object? sender, RoutedEventArgs e)
     {

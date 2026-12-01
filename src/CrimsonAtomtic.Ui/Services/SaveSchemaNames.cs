@@ -15,6 +15,7 @@ public static class SaveSchemaNames
     public const string MissionStateData = "MissionStateData";
     public const string MercenaryClanSaveData = "MercenaryClanSaveData";
     public const string FactionSaveData = "FactionSaveData";
+    public const string FieldNpcSaveData = "FieldNPCSaveData";
 
     // ── Inventory and items ─────────────────────────────────────────────
     public const string InventoryList = "_inventorylist";
@@ -53,6 +54,12 @@ public static class SaveSchemaNames
     public const string MercenaryDataList = "_mercenaryDataList";
     public const string MercenaryNo = "_mercenaryNo";
     public const string CharacterKey = "_characterKey";
+
+    // ── Marriage ("Maritial" is the game's spelling) ────────────────────
+    public const string NpcMaritalStateDataList = "_npcMaritialStateDataList";
+    public const string PlayableCharacterKey = "_playableCharacterKey";
+    public const string MaritalState = "_maritalState";
+    public const string IsParty = "_isParty";
 
     // ── Factions ────────────────────────────────────────────────────────
     public const string OwnerFactionKey = "_ownerFactionKey";

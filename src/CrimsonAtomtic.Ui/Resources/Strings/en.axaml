@@ -87,6 +87,7 @@
   <sys:String x:Key="MenuEditFactionNodes">Edit _Faction Nodes (discover / set state)…</sys:String>
   <sys:String x:Key="MenuEditContributions">Edit _Contributions (faction currencies)…</sys:String>
   <sys:String x:Key="MenuEditFactionRelations">Edit Faction _Relations (war / ally with your faction)…</sys:String>
+  <sys:String x:Key="MenuResetDivorced">Reset Divorced _NPCs (court again)…</sys:String>
   <sys:String x:Key="MenuEditItemDyes">Edit Item _Dyes…</sys:String>
   <sys:String x:Key="MenuKnownDyes">Known D_ye Colours…</sys:String>
   <sys:String x:Key="KnownDyesWindowTitle">Known dye colours</sys:String>
@@ -357,6 +358,25 @@
   <sys:String x:Key="RelGroupEffectUndefined">Undefined</sys:String>
   <sys:String x:Key="RelColCurrent">Current</sys:String>
   <sys:String x:Key="RelColNew">New relation</sys:String>
+  <sys:String x:Key="MaritalWindowTitle">Reset Divorced NPCs</sys:String>
+  <sys:String x:Key="MaritalHeader">An NPC you divorced offers no affinity interaction. A reset puts the relationship back to none, so the NPC can be courted again from the start. Only ordinary NPCs are listed: the witches' romances are quests and are left alone. Tried in the game for Kliff up to courting again; a second wedding was not tried. Saves to the file on next File → Save.</sys:String>
+  <sys:String x:Key="MaritalColNpc">NPC</sys:String>
+  <sys:String x:Key="MaritalColKey">Key</sys:String>
+  <sys:String x:Key="MaritalColHero">Divorced from</sys:String>
+  <sys:String x:Key="MaritalColParty">Travelling</sys:String>
+  <sys:String x:Key="MaritalColTried">Reset for this hero</sys:String>
+  <sys:String x:Key="MaritalReset">Reset selected</sys:String>
+  <sys:String x:Key="MaritalTried">Tried in game</sys:String>
+  <sys:String x:Key="MaritalNotTried">Not tried in game</sys:String>
+  <sys:String x:Key="MaritalNone">No divorced NPC in this save.</sys:String>
+  <sys:String x:Key="MaritalNoneOffered">{0} divorced NPC(s) in this save cannot be reset here: a witch, or a character the game data does not list as marriageable.</sys:String>
+  <sys:String x:Key="MaritalHeaderStatus">{0} divorced relationship(s). Tick the ones to reset.</sys:String>
+  <sys:String x:Key="MaritalNoneTicked">Nothing is ticked.</sys:String>
+  <sys:String x:Key="MaritalConfirmTitle">Reset divorced NPCs?</sys:String>
+  <sys:String x:Key="MaritalConfirmBody" xml:space="preserve">Put {0} divorced relationship(s) back to no relationship, so the NPC can be courted again?&#10;&#10;{1}&#10;&#10;Reversible by reloading the save without writing.</sys:String>
+  <sys:String x:Key="MaritalDone">Done: reset {0} relationship(s). Saved to the file on File → Save.</sys:String>
+  <sys:String x:Key="MaritalFailed">Nothing was changed: {0}</sys:String>
+  <sys:String x:Key="MaritalErrNotDivorced">Character {0} is not a divorced NPC that can be reset.</sys:String>
   <sys:String x:Key="MenuFontSize">_Font Size</sys:String>
   <sys:String x:Key="SummaryToggleTip">Show / hide the Save Summary panel — claim more room for the main grids.</sys:String>
   <sys:String x:Key="MenuLanguage">_Secondary Language</sys:String>
@@ -722,6 +742,8 @@
   <sys:String x:Key="JournalContributions">Set {0} contribution stack(s), added {1}</sys:String>
   <sys:String x:Key="JournalCatFactionRelations">Faction relations</sys:String>
   <sys:String x:Key="JournalFactionRelations">Set the relation with {0} faction(s) and the relation group of {1}</sys:String>
+  <sys:String x:Key="JournalCatMarriage">Marriage</sys:String>
+  <sys:String x:Key="JournalDivorceReset">Reset {0} divorced NPC relationship(s)</sys:String>
   <sys:String x:Key="JournalCatAddItem">Add item</sys:String>
   <sys:String x:Key="JournalCatMountUnlock">Mount unlock</sys:String>
 

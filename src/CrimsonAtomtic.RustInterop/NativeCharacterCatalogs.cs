@@ -153,6 +153,18 @@ public sealed class NativeCharacterInfoCatalog : NativeCatalog
     }
 
     /// <summary>
+    /// Whether the game lets a hero marry this character (the row's
+    /// <c>_isMarriageable</c>), or null for an unknown one. Several NPCs in
+    /// the world can share a character row.
+    /// </summary>
+    public bool? LookupMarriageable(uint characterKey)
+    {
+        ThrowIfDisposed();
+        var rc = NativeMethods.CharacterInfoLookupMarriageable(_handle, characterKey, out var marriageable);
+        return NameBuffer.NoneOrThrow(rc, "crimson_characterinfo_lookup_marriageable") ? null : marriageable != 0;
+    }
+
+    /// <summary>
     /// How many characters belong to <paramref name="factionKey"/>
     /// (characterinfo's faction field). 0 for an unknown faction.
     /// </summary>
