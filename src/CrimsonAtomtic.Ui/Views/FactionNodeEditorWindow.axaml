@@ -10,7 +10,7 @@
         x:DataType="vm:FactionNodeEditorViewModel"
         Title="{DynamicResource FactionNodeWindowTitle}"
         Icon="/Assets/MainIcon.ico"
-        Width="1000" Height="640"
+        Width="1300" Height="640"
         MinWidth="720" MinHeight="400"
         FontSize="{Binding $parent[Window].FontSize, FallbackValue=14}">
 
@@ -109,6 +109,8 @@
               MinWidth="80" />
     </Grid>
 
+    <!-- Fixed widths: with a star column the grid shrinks the others to fit,
+         down to slivers, instead of scrolling sideways. -->
     <DataGrid ItemsSource="{Binding Rows}"
               CanUserResizeColumns="True"
               CanUserSortColumns="True"
@@ -128,7 +130,7 @@
         <DataGridTextColumn Header="{DynamicResource FactionNodeColPlace}"
                             Binding="{Binding PlaceName}"
                             IsReadOnly="True"
-                            Width="*" />
+                            Width="200" />
         <DataGridTextColumn Header="{DynamicResource FactionNodeColRegion}"
                             Binding="{Binding RegionLabel}"
                             IsReadOnly="True"
@@ -136,24 +138,32 @@
         <DataGridTextColumn Header="{DynamicResource FactionNodeColOwner}"
                             Binding="{Binding OwnerName}"
                             IsReadOnly="True"
-                            Width="*" />
+                            Width="180" />
         <DataGridTextColumn Header="{DynamicResource FactionNodeColKey}"
                             Binding="{Binding OwnerKeyText}"
                             IsReadOnly="True"
-                            Width="110"
+                            Width="90"
                             FontFamily="Consolas, Menlo, monospace" />
+        <DataGridTextColumn Header="{DynamicResource FactionNodeColSource}"
+                            Binding="{Binding SourceLabel}"
+                            IsReadOnly="True"
+                            Width="110" />
         <DataGridTextColumn Header="{DynamicResource FactionNodeColState}"
                             Binding="{Binding StateLabel}"
                             IsReadOnly="True"
-                            Width="130" />
+                            Width="110" />
         <DataGridTextColumn Header="{DynamicResource FactionNodeColConqueror}"
                             Binding="{Binding ConquerorName}"
                             IsReadOnly="True"
-                            Width="200" />
+                            Width="185" />
+        <DataGridTextColumn Header="{DynamicResource FactionNodeColConquerorSource}"
+                            Binding="{Binding ConquerorSourceLabel}"
+                            IsReadOnly="True"
+                            Width="115" />
         <DataGridTextColumn Header="{DynamicResource FactionNodeColCapital}"
                             Binding="{Binding CapitalText}"
                             IsReadOnly="True"
-                            Width="70" />
+                            Width="75" />
       </DataGrid.Columns>
     </DataGrid>
   </DockPanel>

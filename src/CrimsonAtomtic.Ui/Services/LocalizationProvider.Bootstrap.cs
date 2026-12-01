@@ -241,6 +241,8 @@ public sealed partial class LocalizationProvider
     private void TryMergeDlcTables(string gameRoot)
     {
         _mergedDlcTables.Clear();
+        _dlcFactionSource.Clear();
+        _dlcFactionNodeSource.Clear();
         foreach (var dlc in GameDataLayout.DlcNames(gameRoot))
         {
             var pamt = Path.Combine(
@@ -250,9 +252,27 @@ public sealed partial class LocalizationProvider
                 continue;
             }
             Merge(KnowledgeInfoTable, (b, h) => _knowledgeInfo?.MergeDlcFromBytes(b, h));
+            var baseNodes = _factionNodeInfo?.EntryCount ?? 0;
             Merge(FactionNodeTable, (b, h) => _factionNodeInfo?.MergeDlcFromBytes(b, h));
+            NoteAddedRows(_factionNodeInfo?.EntryCount ?? 0, baseNodes,
+                i => _factionNodeInfo?.GetEntryKey(i), _dlcFactionNodeSource);
+            var baseFactions = _factionInfo?.EntryCount ?? 0;
             Merge(FactionInfoTable, (b, h) => _factionInfo?.MergeDlcFromBytes(b, h));
+            NoteAddedRows(_factionInfo?.EntryCount ?? 0, baseFactions,
+                i => _factionInfo?.GetEntryKey(i), _dlcFactionSource);
             Merge(CharacterInfoTable, (b, h) => _characterInfo?.MergeDlcFromBytes(b, h));
+
+            // A merge appends the rows the table lacked, so these are the DLC's own.
+            void NoteAddedRows(int count, int before, Func<int, uint?> keyAt, Dictionary<uint, string> source)
+            {
+                for (var i = before; i < count; i++)
+                {
+                    if (keyAt(i) is { } key)
+                    {
+                        source[key] = dlc;
+                    }
+                }
+            }
 
             void Merge(string table, Func<byte[], byte[], int?> merge)
             {
@@ -549,6 +569,8 @@ public sealed partial class LocalizationProvider
         // Niche bridges.
         _factionNodeInfo?.Dispose(); _factionNodeInfo = null;
         _factionInfo?.Dispose(); _factionInfo = null;
+        _dlcFactionNodeSource.Clear();
+        _dlcFactionSource.Clear();
         _factionMembers = null;
         _factionRelationGroupInfo?.Dispose(); _factionRelationGroupInfo = null;
         _houseInfo?.Dispose(); _houseInfo = null;

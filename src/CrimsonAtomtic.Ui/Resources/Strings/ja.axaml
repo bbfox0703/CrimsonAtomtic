@@ -307,7 +307,7 @@
   <sys:String x:Key="SaFailed">0x{0} で失敗:{3}。それより前の {1}/{2} 件は完了しています。この項目には何も書き込んでいません。</sys:String>
   <sys:String x:Key="FactionNodeWindowTitle">勢力拠点を編集</sys:String>
   <sys:String x:Key="FactionNodeHeader">勢力拠点を発見したり状態を設定します。行をチェックし、対象の状態を選んで「選択を設定」を押します。または「すべて発見」で未発見の拠点をすべてアクティブにします。状態のみを変更します（その他のフィールドはカタログ/ワールド側で整合）。次回のファイル → 保存で書き込まれます。</sys:String>
-  <sys:String x:Key="FactionNodeSearchHint">地名、内部名、キー、状態で絞り込み…</sys:String>
+  <sys:String x:Key="FactionNodeSearchHint">地名、内部名、キー、状態、出所で絞り込み…</sys:String>
   <sys:String x:Key="FactionNodeFilterState">状態:</sys:String>
   <sys:String x:Key="FactionNodeFilterConqueror">征服者:</sys:String>
   <sys:String x:Key="FactionNodeFilterAllStates">すべての状態</sys:String>
@@ -323,8 +323,10 @@
   <sys:String x:Key="FactionNodeInvert">選択を反転</sys:String>
   <sys:String x:Key="FactionNodeColOwner">内部名</sys:String>
   <sys:String x:Key="FactionNodeColKey">キー</sys:String>
+  <sys:String x:Key="FactionNodeColSource">出所</sys:String>
   <sys:String x:Key="FactionNodeColState">状態</sys:String>
   <sys:String x:Key="FactionNodeColConqueror">征服者</sys:String>
+  <sys:String x:Key="FactionNodeColConquerorSource">征服者の出所</sys:String>
   <sys:String x:Key="FactionNodeColCapital">首都</sys:String>
   <sys:String x:Key="FactionNodeTargetStateLabel">対象の状態:</sys:String>
   <sys:String x:Key="FactionNodeSetSelected">選択を設定</sys:String>
@@ -344,7 +346,7 @@
   <sys:String x:Key="ContribColNew">新しい数</sys:String>
   <sys:String x:Key="RelWindowTitle">勢力関係を編集</sys:String>
   <sys:String x:Key="RelHeader">各勢力と自勢力の関係です。ゲームは勢力に名前を付けていないため、メンバーの最も多い名前（例: エルナンド衛兵隊）で表示し、メンバー数順に並べます — その土地の一般 NPC が属する勢力が敵対を決めます。関係の行がない勢力は関係グループに従い（グループ既定）、行があればそちらが優先されます（戦争・血盟はゲーム内で確認済み）。変更は双方向に書き込み、次の ファイル → 保存 でファイルに書き込みます。</sys:String>
-  <sys:String x:Key="RelSearchHint">メンバー名、勢力、キー、首領、地域、グループ、現在の関係で絞り込み…</sys:String>
+  <sys:String x:Key="RelSearchHint">メンバー名、勢力、キー、首領、地域、グループ、出所、現在の関係で絞り込み…</sys:String>
   <sys:String x:Key="RelOnlyWithRows">関係の行がある勢力のみ</sys:String>
   <sys:String x:Key="RelFilterRelation">現在の関係:</sys:String>
   <sys:String x:Key="RelFilterAllRelations">すべての関係</sys:String>
@@ -355,6 +357,7 @@
   <sys:String x:Key="RelColMembers">メンバー数</sys:String>
   <sys:String x:Key="RelColTypical">代表的なメンバー</sys:String>
   <sys:String x:Key="RelColKey">キー</sys:String>
+  <sys:String x:Key="RelColSource">出所</sys:String>
   <sys:String x:Key="RelColLeader">首領</sys:String>
   <sys:String x:Key="RelColGroup">関係グループ（変更可）</sys:String>
   <sys:String x:Key="RelColGroupEffect">グループ既定の効果</sys:String>
@@ -997,6 +1000,9 @@
   <sys:String x:Key="RelErrNoBlock">このセーブには FactionSaveData ブロックがありません。</sys:String>
   <sys:String x:Key="RelErrNoFaction">勢力 {0} はこのセーブの勢力一覧にありません。</sys:String>
   <sys:String x:Key="RelGroupDefault">グループ既定（行なし）</sys:String>
+  <sys:String x:Key="GameDataSourceBase">本編</sys:String>
+  <sys:String x:Key="GameDataSourceDlc">DLC ({0})</sys:String>
+  <sys:String x:Key="GameDataSourceUnknown">不明</sys:String>
   <sys:String x:Key="RelNeutral">中立</sys:String>
   <sys:String x:Key="RelWar">戦争</sys:String>
   <sys:String x:Key="RelAgreement">協定</sys:String>

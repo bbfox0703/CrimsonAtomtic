@@ -146,6 +146,8 @@ public sealed partial class FactionNodeEditorViewModel : ObservableObject
                 && !r.PlaceName.Contains(search!, StringComparison.OrdinalIgnoreCase)
                 && !r.OwnerKeyText.Contains(search!, StringComparison.OrdinalIgnoreCase)
                 && !r.StateLabel.Contains(search!, StringComparison.OrdinalIgnoreCase)
+                && !r.SourceLabel.Contains(search!, StringComparison.OrdinalIgnoreCase)
+                && !r.ConquerorSourceLabel.Contains(search!, StringComparison.OrdinalIgnoreCase)
                 && (r.ConquerorName is null || !r.ConquerorName.Contains(search!, StringComparison.OrdinalIgnoreCase)))
             {
                 continue;
@@ -291,7 +293,11 @@ public sealed partial class FactionNodeEditorViewModel : ObservableObject
             var place = english is null ? string.Empty
                 : secondary is null || secondary == english ? english
                 : $"{english} / {secondary}";
-            rows.Add(new FactionNodeRow(t, owner, place, t.ConquerorKey == 0 ? null : Label(t.ConquerorKey)));
+            rows.Add(new FactionNodeRow(t, owner, place, t.ConquerorKey == 0 ? null : Label(t.ConquerorKey))
+            {
+                SourceLabel = loc.FactionNodeSource(t.OwnerKey).Label,
+                ConquerorSourceLabel = t.ConquerorKey == 0 ? string.Empty : loc.FactionSource(t.ConquerorKey).Label,
+            });
         }
         // Region, then named places first, then by place name.
         rows.Sort((a, b) =>
@@ -334,7 +340,9 @@ public sealed partial class FactionNodeEditorViewModel : ObservableObject
                      .GroupBy(r => r.Target.ConquerorKey)
                      .OrderByDescending(g => g.Count()))
         {
-            ConquerorFilters.Add(new NodeFilterOption($"{Label(g.Key)} ({g.Count():N0})", g.Key));
+            var source = loc.FactionSource(g.Key);
+            var tag = source.Dlc is null ? string.Empty : $" [{source.Label}]";
+            ConquerorFilters.Add(new NodeFilterOption($"{Label(g.Key)}{tag} ({g.Count():N0})", g.Key));
         }
         SelectedConquerorFilter = ConquerorFilters.FirstOrDefault(o => o.Value == keep) ?? ConquerorFilters[0];
         ApplyFilter();
@@ -399,7 +407,15 @@ public sealed partial class FactionNodeRow : ObservableObject
     public string OwnerName { get; }
     public string OwnerKeyText => Target.OwnerKey.ToString(System.Globalization.CultureInfo.InvariantCulture);
     public string StateLabel => MainWindowViewModel.FactionNodeStates.Label(Target.CurrentState);
+
+    /// <summary>Whether the base game or a DLC defines the node.</summary>
+    public string SourceLabel { get; internal init; } = string.Empty;
+
     public string? ConquerorName { get; }
+
+    /// <summary>Whether the base game or a DLC defines the conqueror; empty without one.</summary>
+    public string ConquerorSourceLabel { get; internal init; } = string.Empty;
+
     public string CapitalText => Target.IsCapital ? "★" : string.Empty;
 
     [ObservableProperty]

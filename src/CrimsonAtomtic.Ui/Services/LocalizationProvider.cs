@@ -346,6 +346,12 @@ public sealed partial class LocalizationProvider : IDisposable
     /// <summary>Owns each DLC's key-table bridges.</summary>
     private readonly List<IDisposable> _dlcBridges = [];
 
+    /// <summary>The DLC defining each faction the base game lacks.</summary>
+    private readonly Dictionary<uint, string> _dlcFactionSource = [];
+
+    /// <summary>The DLC defining each faction node the base game lacks.</summary>
+    private readonly Dictionary<uint, string> _dlcFactionNodeSource = [];
+
     /// <summary>(DLC name, table stem) pairs merged into their base bridge.</summary>
     private readonly HashSet<(string Dlc, string Table)> _mergedDlcTables = [];
 

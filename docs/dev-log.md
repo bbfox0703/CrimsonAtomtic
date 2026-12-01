@@ -28,6 +28,24 @@ read from the top.
 
 -----
 
+## 2026-12-01 (no release) — Faction windows say what is DLC
+
+- **What changes:** Edit Faction Relations has a Source column (Base game, DLC (dlc_01), or Unknown when the
+  installed game has no such faction), Edit Faction Nodes one for the node and one for its conqueror, and
+  the conqueror filter tags DLC factions. The search boxes match the source, so "DLC" lists the DLC's rows.
+- **How:** a row is the DLC's when merging the DLC's table into the base one appended it
+  (`LocalizationProvider.FactionSource` / `FactionNodeSource`; new binding `crimson_factionnode_get_entry`).
+  Being in the DLC's table is not enough: of dlc_01's 91 factions 80 repeat a base one, of its 761 nodes 619.
+- **Found on the way:** the relations grid had fixed columns wider than its window, so its two star columns
+  (typical members, internal name) had shrunk to nothing. Both grids now use fixed widths and scroll
+  sideways, the windows open 1,300 wide, the first relations column is frozen, and Leader moved last.
+- **Checked** in the AOT build on a copy of slot102: 145 factions of which 11 DLC (1000099 Faction_Satyros
+  among them), 1,262 nodes of which 142 DLC and 1,120 base.
+- **Not verified:** nothing was loaded in the game; no save data is written differently.
+- **Tests:** 589 C# (two added) and 53 Python green; AOT publish without warnings.
+
+-----
+
 ## 2026-12-01 (no release) — Game 2.06.01 checked (content only); item icons past the first
 
 - **What changes:** the lantern 2.06.01 remodels (1007080) has its icon again, and refilling the icon cache

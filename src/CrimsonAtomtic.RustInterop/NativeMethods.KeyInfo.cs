@@ -310,6 +310,11 @@ internal static partial class NativeMethods
         CrimsonFactionNodeInfoHandle handle, uint factionNodeKey,
         byte* buf, nuint bufLen, out nuint required);
 
+    [LibraryImport(LibraryName, EntryPoint = "crimson_factionnode_get_entry")]
+    public static unsafe partial int FactionNodeInfoGetEntry(
+        CrimsonFactionNodeInfoHandle handle, uint idx, out uint outKey,
+        byte* buf, nuint bufLen, out nuint required);
+
     // The node's place name: the title of the knowledge row it names
     // (PALOC (hashlittle2(name) << 32) | 0x490), in the language of palocHandle.
     [LibraryImport(LibraryName, EntryPoint = "crimson_factionnode_lookup_display_name")]

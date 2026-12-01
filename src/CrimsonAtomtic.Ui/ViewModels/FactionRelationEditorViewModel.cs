@@ -98,7 +98,10 @@ public sealed partial class FactionRelationEditorViewModel : ObservableObject
                     loc.FactionMemberCount(e.FactionKey),
                     e.LeaderCharacterKey == 0 ? string.Empty : Name(loc, "CharacterKey", e.LeaderCharacterKey),
                     groups,
-                    GroupEffect);
+                    GroupEffect)
+                {
+                    SourceLabel = loc.FactionSource(e.FactionKey).Label,
+                };
             })
             .OrderByDescending(r => r.MemberCount)
             .ThenBy(r => r.FactionName, StringComparer.Ordinal)
@@ -150,6 +153,7 @@ public sealed partial class FactionRelationEditorViewModel : ObservableObject
                 && !r.DisplayName.Contains(search, StringComparison.OrdinalIgnoreCase)
                 && !r.TypicalMembers.Contains(search, StringComparison.OrdinalIgnoreCase)
                 && !r.KeyText.Contains(search, StringComparison.OrdinalIgnoreCase)
+                && !r.SourceLabel.Contains(search, StringComparison.OrdinalIgnoreCase)
                 && !r.LeaderName.Contains(search, StringComparison.OrdinalIgnoreCase)
                 && !r.GroupName.Contains(search, StringComparison.OrdinalIgnoreCase)
                 && !r.CurrentText.Contains(search, StringComparison.OrdinalIgnoreCase))
@@ -294,6 +298,10 @@ public sealed partial class FactionRelationRow : ObservableObject
     public int MemberCount { get; }
 
     public string KeyText => Entry.FactionKey.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Whether the base game or a DLC defines the faction.</summary>
+    public string SourceLabel { get; internal init; } = string.Empty;
+
     public string LeaderName { get; }
     public string GroupName { get; }
     public IReadOnlyList<FactionRelationOption> Options { get; }

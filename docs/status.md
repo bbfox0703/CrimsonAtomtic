@@ -52,7 +52,7 @@ As of 2026-12-01. What shipped, release by release, is in
   `rollForward: disable`), ILCompiler pin 10.0.15. SkiaSharp 3.119.4, HarfBuzzSharp 8.3.1.5 and
   Tmds.DBus.Protocol 0.94.2 stay at the versions Avalonia 12.2 is built
   against; `Directory.Packages.props` says why.
-- **Health:** 587 C# and 53 Python tests green on 2026-12-01 (`dev`), against the live
+- **Health:** 589 C# and 53 Python tests green on 2026-12-01 (`dev`), against the live
   2.06.01 install, about 9 min for the C# suite; AOT publish without warnings.
 - **Code audit 2026-11-28:** fixed except what waits on data or an in-game check;
   the open rows are in [the control table](code-audit-2026-11-28-control.md).

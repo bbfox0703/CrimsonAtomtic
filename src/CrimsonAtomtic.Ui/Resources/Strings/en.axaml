@@ -300,7 +300,7 @@
   <sys:String x:Key="SaFailed">Failed at 0x{0}: {3}. The {1} of {2} challenge(s) before it are complete; nothing of it was written.</sys:String>
   <sys:String x:Key="FactionNodeWindowTitle">Edit Faction Nodes</sys:String>
   <sys:String x:Key="FactionNodeHeader">Discover or set the state of faction strongholds. Tick rows, pick a target state, then Set selected — or use Discover all to set every undiscovered node to Active. State only; the catalog/world reconciles other fields. Saves to the file on next File → Save.</sys:String>
-  <sys:String x:Key="FactionNodeSearchHint">Filter by place name, internal name, key, or state…</sys:String>
+  <sys:String x:Key="FactionNodeSearchHint">Filter by place name, internal name, key, state, or source…</sys:String>
   <sys:String x:Key="FactionNodeFilterState">State:</sys:String>
   <sys:String x:Key="FactionNodeFilterConqueror">Conqueror:</sys:String>
   <sys:String x:Key="FactionNodeFilterAllStates">All states</sys:String>
@@ -316,8 +316,10 @@
   <sys:String x:Key="FactionNodeInvert">Invert selection</sys:String>
   <sys:String x:Key="FactionNodeColOwner">Internal name</sys:String>
   <sys:String x:Key="FactionNodeColKey">Key</sys:String>
+  <sys:String x:Key="FactionNodeColSource">Source</sys:String>
   <sys:String x:Key="FactionNodeColState">State</sys:String>
   <sys:String x:Key="FactionNodeColConqueror">Conqueror</sys:String>
+  <sys:String x:Key="FactionNodeColConquerorSource">Conqueror source</sys:String>
   <sys:String x:Key="FactionNodeColCapital">Capital</sys:String>
   <sys:String x:Key="FactionNodeTargetStateLabel">Target state:</sys:String>
   <sys:String x:Key="FactionNodeSetSelected">Set selected</sys:String>
@@ -337,7 +339,7 @@
   <sys:String x:Key="ContribColNew">New amount</sys:String>
   <sys:String x:Key="RelWindowTitle">Edit Faction Relations</sys:String>
   <sys:String x:Key="RelHeader">Each faction's relation with yours. Factions have no names in the game, so a faction is shown by its members' most common names (e.g. Hernandian Guard) and sorted by member count — the faction a place's rank-and-file NPCs belong to is what turns it hostile. With no relation row a faction follows its relation group (Group default); a row overrides it (War and Blood ally confirmed in-game). Changes are written both ways; saves to the file on next File → Save.</sys:String>
-  <sys:String x:Key="RelSearchHint">Filter by member name, faction, key, leader, region, group, or current relation…</sys:String>
+  <sys:String x:Key="RelSearchHint">Filter by member name, faction, key, leader, region, group, source, or current relation…</sys:String>
   <sys:String x:Key="RelOnlyWithRows">Only factions with a relation row</sys:String>
   <sys:String x:Key="RelFilterRelation">Current:</sys:String>
   <sys:String x:Key="RelFilterAllRelations">All relations</sys:String>
@@ -348,6 +350,7 @@
   <sys:String x:Key="RelColMembers">Members</sys:String>
   <sys:String x:Key="RelColTypical">Typical members</sys:String>
   <sys:String x:Key="RelColKey">Key</sys:String>
+  <sys:String x:Key="RelColSource">Source</sys:String>
   <sys:String x:Key="RelColLeader">Leader</sys:String>
   <sys:String x:Key="RelColGroup">Relation group (editable)</sys:String>
   <sys:String x:Key="RelColGroupEffect">Group default</sys:String>
@@ -994,6 +997,9 @@
   <sys:String x:Key="RelErrNoBlock">This save has no FactionSaveData block.</sys:String>
   <sys:String x:Key="RelErrNoFaction">Faction {0} is not in this save's faction list.</sys:String>
   <sys:String x:Key="RelGroupDefault">Group default (no row)</sys:String>
+  <sys:String x:Key="GameDataSourceBase">Base game</sys:String>
+  <sys:String x:Key="GameDataSourceDlc">DLC ({0})</sys:String>
+  <sys:String x:Key="GameDataSourceUnknown">Unknown</sys:String>
   <sys:String x:Key="RelNeutral">Neutral</sys:String>
   <sys:String x:Key="RelWar">War</sys:String>
   <sys:String x:Key="RelAgreement">Agreement</sys:String>

@@ -307,7 +307,7 @@
   <sys:String x:Key="SaFailed">在 0x{0} 失敗：{3}。它之前的 {1}/{2} 項已完成；這一項未寫入任何內容。</sys:String>
   <sys:String x:Key="FactionNodeWindowTitle">編輯勢力據點</sys:String>
   <sys:String x:Key="FactionNodeHeader">探索或設定勢力據點的狀態。勾選列、選擇目標狀態，再按「設定所選」；或用「全部探索」把所有未探索的據點設為啟用。只變更狀態（其餘欄位由目錄／世界端自動校正）。下次檔案 → 儲存時寫入。</sys:String>
-  <sys:String x:Key="FactionNodeSearchHint">以地名、內部名稱、鍵值或狀態篩選…</sys:String>
+  <sys:String x:Key="FactionNodeSearchHint">以地名、內部名稱、鍵值、狀態或來源篩選…</sys:String>
   <sys:String x:Key="FactionNodeFilterState">狀態：</sys:String>
   <sys:String x:Key="FactionNodeFilterConqueror">征服者：</sys:String>
   <sys:String x:Key="FactionNodeFilterAllStates">全部狀態</sys:String>
@@ -323,8 +323,10 @@
   <sys:String x:Key="FactionNodeInvert">反向選擇</sys:String>
   <sys:String x:Key="FactionNodeColOwner">內部名稱</sys:String>
   <sys:String x:Key="FactionNodeColKey">鍵值</sys:String>
+  <sys:String x:Key="FactionNodeColSource">來源</sys:String>
   <sys:String x:Key="FactionNodeColState">狀態</sys:String>
   <sys:String x:Key="FactionNodeColConqueror">征服者</sys:String>
+  <sys:String x:Key="FactionNodeColConquerorSource">征服者來源</sys:String>
   <sys:String x:Key="FactionNodeColCapital">首都</sys:String>
   <sys:String x:Key="FactionNodeTargetStateLabel">目標狀態:</sys:String>
   <sys:String x:Key="FactionNodeSetSelected">設定所選</sys:String>
@@ -344,7 +346,7 @@
   <sys:String x:Key="ContribColNew">新數量</sys:String>
   <sys:String x:Key="RelWindowTitle">編輯勢力關係</sys:String>
   <sys:String x:Key="RelHeader">各勢力與我方的關係。遊戲沒有替勢力命名，所以用成員最常見的名稱（例如「埃爾南德警衛隊」）來表示，並依成員數排序——決定一個地方會不會敵對的，是當地一般 NPC 所屬的勢力。沒有關係紀錄的勢力依其關係群組決定敵友（群組預設），有紀錄時以紀錄為準（戰爭、血盟已在遊戲內確認）。變更會雙向寫入；下次 檔案 → 儲存 時寫入檔案。</sys:String>
-  <sys:String x:Key="RelSearchHint">依成員名稱、勢力、key、首領、地區、群組或目前關係篩選…</sys:String>
+  <sys:String x:Key="RelSearchHint">依成員名稱、勢力、key、首領、地區、群組、來源或目前關係篩選…</sys:String>
   <sys:String x:Key="RelOnlyWithRows">只顯示有關係紀錄的勢力</sys:String>
   <sys:String x:Key="RelFilterRelation">目前關係：</sys:String>
   <sys:String x:Key="RelFilterAllRelations">全部關係</sys:String>
@@ -355,6 +357,7 @@
   <sys:String x:Key="RelColMembers">成員數</sys:String>
   <sys:String x:Key="RelColTypical">典型成員</sys:String>
   <sys:String x:Key="RelColKey">Key</sys:String>
+  <sys:String x:Key="RelColSource">來源</sys:String>
   <sys:String x:Key="RelColLeader">首領</sys:String>
   <sys:String x:Key="RelColGroup">關係群組（可改）</sys:String>
   <sys:String x:Key="RelColGroupEffect">群組預設效果</sys:String>
@@ -996,6 +999,9 @@
   <sys:String x:Key="RelErrNoBlock">此存檔沒有 FactionSaveData 區塊。</sys:String>
   <sys:String x:Key="RelErrNoFaction">勢力 {0} 不在此存檔的勢力清單中。</sys:String>
   <sys:String x:Key="RelGroupDefault">群組預設（無紀錄）</sys:String>
+  <sys:String x:Key="GameDataSourceBase">本體</sys:String>
+  <sys:String x:Key="GameDataSourceDlc">DLC ({0})</sys:String>
+  <sys:String x:Key="GameDataSourceUnknown">不明</sys:String>
   <sys:String x:Key="RelNeutral">中立</sys:String>
   <sys:String x:Key="RelWar">戰爭</sys:String>
   <sys:String x:Key="RelAgreement">協定</sys:String>

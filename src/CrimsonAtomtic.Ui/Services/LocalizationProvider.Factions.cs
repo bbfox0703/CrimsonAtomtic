@@ -136,6 +136,21 @@ public sealed partial class LocalizationProvider
     }
 
     /// <summary>
+    /// Whether a faction comes from the base game or a DLC. A DLC's table
+    /// repeats many base factions; those count as the base game's.
+    /// </summary>
+    public GameDataSource FactionSource(uint factionKey) =>
+        _dlcFactionSource.TryGetValue(factionKey, out var dlc)
+            ? new GameDataSource(true, dlc)
+            : new GameDataSource(_factionInfo?.LookupStringKey(factionKey) is not null, null);
+
+    /// <summary>As <see cref="FactionSource"/>, for a faction node.</summary>
+    public GameDataSource FactionNodeSource(uint nodeKey) =>
+        _dlcFactionNodeSource.TryGetValue(nodeKey, out var dlc)
+            ? new GameDataSource(true, dlc)
+            : new GameDataSource(_factionNodeInfo?.LookupStringKey(nodeKey) is not null, null);
+
+    /// <summary>
     /// What two relation groups are to each other by default — the stance a
     /// faction takes toward another when the save has no relation row between
     /// them: War or BloodAlly (game data). Null for an
