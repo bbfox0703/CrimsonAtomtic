@@ -366,7 +366,7 @@
   <sys:String x:Key="RelColCurrent">目前</sys:String>
   <sys:String x:Key="RelColNew">新關係</sys:String>
   <sys:String x:Key="MaritalWindowTitle">重設離婚的 NPC</sys:String>
-  <sys:String x:Key="MaritalHeader">離婚後的 NPC 不再有好感互動。重設會把關係恢復成「無關係」，可以從頭重新追求。只列出一般 NPC；魔女的戀愛是任務，不會更動。克里夫的重設已在遊戲內確認到可以重新追求，再次結婚尚未試過。下次 檔案 → 儲存 時寫入檔案。</sys:String>
+  <sys:String x:Key="MaritalHeader">離婚後的 NPC 不再有好感互動。重設會把關係恢復成「無關係」，可以從頭重新追求。只列出一般 NPC；女巫的戀愛是任務，不會更動。克里夫的重設已在遊戲內確認到可以重新追求，再次結婚尚未試過。下次 檔案 → 儲存 時寫入檔案。</sys:String>
   <sys:String x:Key="MaritalColNpc">NPC</sys:String>
   <sys:String x:Key="MaritalColKey">鍵值</sys:String>
   <sys:String x:Key="MaritalColHero">離婚對象</sys:String>
@@ -376,7 +376,7 @@
   <sys:String x:Key="MaritalTried">已在遊戲內試過</sys:String>
   <sys:String x:Key="MaritalNotTried">未在遊戲內試過</sys:String>
   <sys:String x:Key="MaritalNone">這個存檔沒有離婚的 NPC。</sys:String>
-  <sys:String x:Key="MaritalNoneOffered">這個存檔有 {0} 個離婚的 NPC 不能在此重設：屬於魔女，或遊戲資料沒有標示為可結婚的角色。</sys:String>
+  <sys:String x:Key="MaritalNoneOffered">這個存檔有 {0} 個離婚的 NPC 不能在此重設：屬於女巫，或遊戲資料沒有標示為可結婚的角色。</sys:String>
   <sys:String x:Key="MaritalHeaderStatus">共 {0} 筆離婚關係。勾選要重設的項目。</sys:String>
   <sys:String x:Key="MaritalNoneTicked">沒有勾選任何項目。</sys:String>
   <sys:String x:Key="MaritalConfirmTitle">重設離婚的 NPC？</sys:String>
