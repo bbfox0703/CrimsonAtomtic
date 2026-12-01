@@ -14,7 +14,7 @@ public sealed class ScalarTagTests
     [Fact]
     public void LiveSave_EveryFixedScalarCarriesItsTag_AndPresentValuesAgree()
     {
-        var path = LiveSaves.Newest();
+        var path = TestSaves.Newest();
         if (path is null) return;
         using var loader = new NativeSaveLoader();
         var summary = loader.Load(path);

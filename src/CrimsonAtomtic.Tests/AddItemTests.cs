@@ -9,7 +9,7 @@ namespace CrimsonAtomtic.Tests;
 
 /// <summary>
 /// Add Item (into the bag on screen) and Grant (into a container by key) on a
-/// copy of a live save. Both clone an existing item and patch its identity in
+/// copy of a test save. Both clone an existing item and patch its identity in
 /// one batch: the result has to be a new item of its own, and a failure must
 /// not leave the clone, whose <c>_itemNo</c> and <c>_slotNo</c> are the
 /// template's and crash the game on load.
@@ -57,7 +57,7 @@ public sealed class AddItemTests(GameDataFixture game)
     /// </summary>
     private async Task<Harness?> OpenBagAsync()
     {
-        if (game.Localization is not { } localization || LiveSaves.Newest() is not { } live)
+        if (game.Localization is not { } localization || TestSaves.Newest() is not { } live)
         {
             return null;
         }

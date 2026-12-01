@@ -9,7 +9,7 @@ namespace CrimsonAtomtic.Tests;
 /// <summary>
 /// The document's life in <see cref="MainWindowViewModel"/>: open, edit, Save,
 /// Save As, restore, and everything that has to leave the edits in memory and
-/// marked unsaved. Runs on a scratch copy of a live save whose folder stands
+/// marked unsaved. Runs on a scratch copy of a test save whose folder stands
 /// in for a game slot.
 /// </summary>
 [Collection(LiveEditGroup.Name)]
@@ -88,7 +88,7 @@ public sealed class SaveLifecycleTests(GameDataFixture game)
 
     private async Task<Harness?> OpenAsync(Action<ScratchSave>? prepare = null)
     {
-        if (game.Localization is not { } localization || LiveSaves.Newest() is not { } live)
+        if (game.Localization is not { } localization || TestSaves.Newest() is not { } live)
         {
             return null;
         }

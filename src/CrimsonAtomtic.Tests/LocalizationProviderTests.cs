@@ -175,7 +175,7 @@ public sealed class LocalizationProviderTests
             return;
         }
         var pamt = LiveInstall.FindGroupPamt(GameDataLayout.GameDataGroup);
-        var savePath = LiveSaves.Newest();
+        var savePath = TestSaves.Newest();
         if (pamt is null || savePath is null)
         {
             return;
@@ -203,7 +203,7 @@ public sealed class LocalizationProviderTests
             .Where(k => k != 0 && !loc.ResolveByFieldTypeName("FactionKey", k).StartsWith("Faction_", StringComparison.Ordinal))
             .ToList();
         Assert.True(unresolved.Count == 0,
-            $"{LiveSaves.Describe(savePath)}: FactionKeys with no faction row: {string.Join(", ", unresolved)}");
+            $"{TestSaves.Describe(savePath)}: FactionKeys with no faction row: {string.Join(", ", unresolved)}");
 
         void Walk(BlockDetails b)
         {

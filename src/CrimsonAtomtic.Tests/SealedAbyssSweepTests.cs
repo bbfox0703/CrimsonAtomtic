@@ -8,7 +8,7 @@ using Challenge = CrimsonAtomtic.Ui.Services.SealedAbyssService.CurrentChallenge
 namespace CrimsonAtomtic.Tests;
 
 /// <summary>
-/// Completing Sealed Abyss Artifact challenges on a copy of a live save: the
+/// Completing Sealed Abyss Artifact challenges on a copy of a test save: the
 /// bulk sweep, which runs as one deferred batch, and the single-challenge
 /// button. Each challenge's progress tracker is flipped and a copy of it
 /// becomes the follow-up mission, so a half-written challenge would leave a
@@ -60,7 +60,7 @@ public sealed class SealedAbyssSweepTests(GameDataFixture game)
         {
             return null;
         }
-        foreach (var live in LiveSaves.All())
+        foreach (var live in TestSaves.All())
         {
             var save = new ScratchSave(live);
             var native = new NativeSaveLoader();

@@ -57,7 +57,7 @@ public sealed class FindItemsTests(GameDataFixture game)
         }
     }
 
-    private Harness? Open() => game.Localization is { } localization && LiveSaves.Newest() is { } live
+    private Harness? Open() => game.Localization is { } localization && TestSaves.Newest() is { } live
         ? new Harness(live, localization)
         : null;
 

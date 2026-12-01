@@ -7,8 +7,8 @@ namespace CrimsonAtomtic.Tests;
 
 /// <summary>
 /// End-to-end smoke tests for <see cref="NativeSaveLoader"/>. Drives the
-/// real crimson-rs C ABI against the <b>most recently written</b> live save
-/// (<see cref="LiveSaves"/>) — the format the installed game writes today —
+/// real crimson-rs C ABI against the <b>newest</b> test save
+/// (<see cref="TestSaves"/>) — the format the installed game writes today —
 /// and <see cref="Load_EveryLiveSave_ReturnsConsistentSummary"/> against
 /// every save on the machine. Tests skip cleanly when no save is present so
 /// CI / fresh machines don't fail — matching the Rust side's
@@ -16,7 +16,7 @@ namespace CrimsonAtomtic.Tests;
 /// </summary>
 public sealed class NativeSaveLoaderTests
 {
-    private static string? FindLiveSave() => LiveSaves.Newest();
+    private static string? FindLiveSave() => TestSaves.Newest();
 
     /// <summary>
     /// Block 0 field 0 is the u32 <c>_characterKey</c> the scalar-mutation
@@ -34,7 +34,7 @@ public sealed class NativeSaveLoaderTests
     }
 
     /// <summary>
-    /// Every live save loads with a consistent header and every present
+    /// Every test save loads with a consistent header and every present
     /// field decoded — the newest one because that is the format the
     /// installed game writes, the older ones because the editor promises to
     /// re-save any patch's save in its own format. Problems are collected
@@ -45,7 +45,7 @@ public sealed class NativeSaveLoaderTests
     [Fact]
     public void Load_EveryLiveSave_ReturnsConsistentSummary()
     {
-        var saves = LiveSaves.All();
+        var saves = TestSaves.All();
         if (saves.Count == 0)
         {
             return;
@@ -57,13 +57,13 @@ public sealed class NativeSaveLoaderTests
             i => perSave[i] = SummaryProblems(saves[i]));
         var problems = perSave.SelectMany(p => p).ToList();
         Assert.True(problems.Count == 0,
-            $"{problems.Count} problem(s) across {saves.Count} live save(s):\n"
+            $"{problems.Count} problem(s) across {saves.Count} test save(s):\n"
             + string.Join("\n", problems));
     }
 
     private static List<string> SummaryProblems(string path)
     {
-        var name = LiveSaves.Describe(path);
+        var name = TestSaves.Describe(path);
         SaveSummary summary;
         try
         {
@@ -138,12 +138,12 @@ public sealed class NativeSaveLoaderTests
     [Fact]
     public void NewestSave_DecodesCompletelyAndRewritesIdentically()
     {
-        var path = LiveSaves.Newest();
+        var path = TestSaves.Newest();
         if (path is null)
         {
             return;
         }
-        var name = LiveSaves.Describe(path);
+        var name = TestSaves.Describe(path);
         using var loader = new NativeSaveLoader();
         var summary = loader.Load(path);
         Assert.True(summary.HmacOk, $"{name}: HMAC does not verify");
@@ -485,7 +485,7 @@ public sealed class NativeSaveLoaderTests
         // assert (a) the post-mutation read isn't the cached pre-mutation
         // instance, and (b) the new instance carries the mutated value
         // (so we didn't accidentally serve a different stale entry).
-        // Mutations only affect in-memory state — the live save on disk
+        // Mutations only affect in-memory state — the test save on disk
         // is untouched unless WriteToFile is called.
         var path = FindLiveSave();
         if (path is null)
@@ -702,7 +702,7 @@ public sealed class NativeSaveLoaderTests
 
         var target = FindNestedU32Target(loader, path);
         Assert.True(target is not null,
-            "expected a one-step-reachable u32 scalar in a live save; schema or fixture drifted");
+            "expected a one-step-reachable u32 scalar in a test save; schema or fixture drifted");
         var t = target!.Value;
 
         // Sentinel guaranteed to differ from the original value.
@@ -787,7 +787,7 @@ public sealed class NativeSaveLoaderTests
         // Op 2: nested — first one-step-reachable u32 anywhere in the save.
         var nested = FindNestedU32Target(loader, path);
         Assert.True(nested is not null,
-            "expected a one-step-reachable u32 scalar in a live save");
+            "expected a one-step-reachable u32 scalar in a test save");
         var n = nested!.Value;
         var nestedSentinel = n.OriginalValue + 0x0BADF00Du;
         var nestedBytes = new byte[4];
@@ -1052,7 +1052,7 @@ public sealed class NativeSaveLoaderTests
         // At least one of the two must show up in a real save — Inventory
         // saves are full of ObjectLists, and Equipment uses Locators.
         Assert.True(withChild is not null || withElements is not null,
-            "expected at least one block with nested data in a live save");
+            "expected at least one block with nested data in a test save");
 
         if (withChild is not null)
         {
@@ -1079,7 +1079,7 @@ public sealed class NativeSaveLoaderTests
 
     // ── Length-changing edits ──────────────────────────────────────────────
     //
-    // Each test loads a live save, mutates via the new entry points, and
+    // Each test loads a test save, mutates via the new entry points, and
     // either asserts the byte-perfect round-trip (clone+remove cycle),
     // confirms the round-trip survives a write→re-read cycle, or covers
     // an error path that must leave the handle untouched.
@@ -2126,7 +2126,7 @@ public sealed class NativeSaveLoaderTests
     // - abort restores the blocks to the pre-begin state.
     // - WriteToFile is rejected mid-batch (BATCH_IN_PROGRESS).
     //
-    // These tests pin the C# wiring against the live save; the
+    // These tests pin the C# wiring against the test save; the
     // crimson-rs side already has its own Rust-level coverage of the
     // same invariants.
 

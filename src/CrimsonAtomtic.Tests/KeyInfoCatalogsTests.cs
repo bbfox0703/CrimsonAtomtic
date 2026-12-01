@@ -196,7 +196,7 @@ public sealed class KeyInfoCatalogsTests
                     $"expected >1k gimmicks, got {cat.EntryCount}");
 
         // Internal-name + display-name resolution is exercised end-to-end
-        // by the live save's GimmickInfoKey values via the editor's
+        // by the test save's GimmickInfoKey values via the editor's
         // dispatch path; here we just smoke-test the bridge surface.
         using var paloc = LoadEnglishPaloc(paz, p0020);
         Assert.Null(cat.LookupStringKey(uint.MaxValue));
@@ -218,7 +218,7 @@ public sealed class KeyInfoCatalogsTests
                     $"expected >100 character entries, got {cat.EntryCount}");
 
         // Internal-name + display-name miss path. Real lookups are
-        // exercised end-to-end by the live save's CharacterKey values
+        // exercised end-to-end by the test save's CharacterKey values
         // via the editor's dispatch path; here we just smoke-test the
         // bridge surface plus the obviously-missing key for both
         // surfaces.

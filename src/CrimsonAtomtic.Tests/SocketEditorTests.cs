@@ -28,7 +28,7 @@ namespace CrimsonAtomtic.Tests;
 /// <para>
 /// Both are asserted against real game data rather than a fixture, so
 /// they also act as a schema-drift alarm. Every test skips cleanly when
-/// the live save / install isn't present, matching the rest of the suite.
+/// the test save / install isn't present, matching the rest of the suite.
 /// </para>
 /// </remarks>
 public sealed class SocketEditorTests : IDisposable
@@ -64,7 +64,7 @@ public sealed class SocketEditorTests : IDisposable
         return null;
     }
 
-    /// <summary>Copy a live save into a scratch dir so tests never write user data.</summary>
+    /// <summary>Copy a test save into a scratch dir so tests never write user data.</summary>
     private string CopyToScratch(string savePath)
     {
         var dir = Path.Combine(Path.GetTempPath(),
@@ -83,7 +83,7 @@ public sealed class SocketEditorTests : IDisposable
         string SavePath);
 
     /// <summary>
-    /// Load the newest live save that has sockets into a scratch copy and
+    /// Load the newest test save that has sockets into a scratch copy and
     /// build a real <see cref="SocketEditorViewModel"/> over it — newest,
     /// so the write path is exercised against the format the installed game
     /// writes today. Returns <c>null</c> when the machine has no game
@@ -96,7 +96,7 @@ public sealed class SocketEditorTests : IDisposable
             return null;
         }
         var gameRoot = FindGameRoot();
-        var saves = LiveSaves.All();
+        var saves = TestSaves.All();
         if (gameRoot is null || saves.Count == 0)
         {
             return null;
@@ -206,7 +206,7 @@ public sealed class SocketEditorTests : IDisposable
 
     /// <summary>
     /// The two invariants the editor has to preserve, asserted against
-    /// every socket-bearing item the game wrote across every live save:
+    /// every socket-bearing item the game wrote across every test save:
     /// <c>_validSocketCount</c> is absent or &gt;= 1 (never an explicit
     /// 0), and no socket is filled at an index the count doesn't cover.
     /// </summary>
@@ -221,7 +221,7 @@ public sealed class SocketEditorTests : IDisposable
     public void GameWrittenSaves_NeverEncodeZeroOrOverfilledSocketCounts()
     {
         var gameRoot = FindGameRoot();
-        var saves = LiveSaves.All();
+        var saves = TestSaves.All();
         if (!File.Exists("crimson_rs.dll") || gameRoot is null || saves.Count == 0)
         {
             return;

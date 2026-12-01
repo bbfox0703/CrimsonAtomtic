@@ -51,7 +51,7 @@ public sealed class SocketEditorWriteTests(GameDataFixture game)
         {
             return null;
         }
-        foreach (var live in LiveSaves.All())
+        foreach (var live in TestSaves.All())
         {
             var save = new ScratchSave(live);
             var native = new NativeSaveLoader();

@@ -57,7 +57,7 @@ public sealed class ItemCloneTests
     [Fact]
     public void Write_LiveSave_AddsAUniqueItemThatSurvivesReload()
     {
-        var path = LiveSaves.Newest();
+        var path = TestSaves.Newest();
         if (path is null) return;
         using var loader = new NativeSaveLoader();
         var summary = loader.Load(path);

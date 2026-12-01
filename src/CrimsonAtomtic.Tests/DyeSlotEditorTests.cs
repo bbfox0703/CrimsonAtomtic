@@ -8,7 +8,7 @@ namespace CrimsonAtomtic.Tests;
 
 /// <summary>
 /// The per-item dye editor's writes (<see cref="DyeSlotEditorViewModel"/>) on
-/// a copy of a live save: what Apply, Add and Remove put in the save body,
+/// a copy of a test save: what Apply, Add and Remove put in the save body,
 /// what a failed batch leaves, and the refusal once the save changed
 /// elsewhere. Each Apply and Add runs as one deferred batch.
 /// </summary>
@@ -56,7 +56,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         LiveEdit.Field(LiveEdit.Walk(loader, path, row.BlockIndex, row.BuildPathToItem()), SaveSchemaNames.ItemDyeDataList);
 
     /// <summary>
-    /// The first dyed item, over the live saves newest first, whose editor
+    /// The first dyed item, over the test saves newest first, whose editor
     /// satisfies <paramref name="wanted"/>; null when there is none (or no
     /// install), and the caller skips.
     /// </summary>
@@ -67,7 +67,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         {
             return null;
         }
-        foreach (var live in LiveSaves.All())
+        foreach (var live in TestSaves.All())
         {
             var save = new ScratchSave(live);
             var native = new NativeSaveLoader();

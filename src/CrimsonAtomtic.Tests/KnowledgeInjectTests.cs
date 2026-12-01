@@ -8,7 +8,7 @@ namespace CrimsonAtomtic.Tests;
 
 /// <summary>
 /// Learning knowledge (<see cref="MainWindowViewModel.LearnKnowledgeAsync"/>)
-/// on a copy of a live save. Every key is cloned from element 0 and patched in
+/// on a copy of a test save. Every key is cloned from element 0 and patched in
 /// one deferred batch, so a key that fails must not leave a second element 0.
 /// </summary>
 [Collection(LiveEditGroup.Name)]
@@ -47,7 +47,7 @@ public sealed class KnowledgeInjectTests(GameDataFixture game)
 
     private async Task<Harness?> OpenAsync()
     {
-        if (game.Localization is not { } localization || LiveSaves.Newest() is not { } live)
+        if (game.Localization is not { } localization || TestSaves.Newest() is not { } live)
         {
             return null;
         }

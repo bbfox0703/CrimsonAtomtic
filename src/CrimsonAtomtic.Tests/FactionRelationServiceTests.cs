@@ -16,7 +16,7 @@ public sealed class FactionRelationServiceTests(ITestOutputHelper output)
     [Fact]
     public void Apply_AllFourShapes_RoundTripBothWays()
     {
-        if (!File.Exists("crimson_rs.dll") || LiveSaves.Newest() is not { } save)
+        if (!File.Exists("crimson_rs.dll") || TestSaves.Newest() is not { } save)
         {
             return;
         }
@@ -133,7 +133,7 @@ public sealed class FactionRelationServiceTests(ITestOutputHelper output)
     [Fact]
     public void Apply_ChangesARelationGroup_AndReadsBack()
     {
-        if (!File.Exists("crimson_rs.dll") || LiveSaves.Newest() is not { } save)
+        if (!File.Exists("crimson_rs.dll") || TestSaves.Newest() is not { } save)
         {
             return;
         }

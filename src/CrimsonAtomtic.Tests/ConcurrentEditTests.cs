@@ -33,7 +33,7 @@ public sealed class ConcurrentEditTests(GameDataFixture game)
 
     private async Task<Session?> OpenAsync()
     {
-        if (game.Localization is not { } localization || LiveSaves.Newest() is not { } live) return null;
+        if (game.Localization is not { } localization || TestSaves.Newest() is not { } live) return null;
         var save = new ScratchSave(live);
         var native = new NativeSaveLoader();
         var loader = new FaultInjectingLoader(native);
