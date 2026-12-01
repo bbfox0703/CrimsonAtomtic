@@ -28,6 +28,21 @@ read from the top.
 
 -----
 
+## 2026-12-01 (v2.06.05) — The witches' name in Traditional Chinese released
+
+- **Release:** `VerPatch` 4 → 5 (game 2.06.01); PR #69; tag → `62fb78d` (PR #69 merge); CI run
+  `46675813246`; crimson-rs `7fdd1b0`; exe `2.6.5.36` (build number unchanged); zip 22,484,293 B, sha256
+  `7888a61948aff86aacc94a262ebd1f158eea72002b516e125dc2a82c4508e8ce`, equal to the asset's GitHub digest
+  and the run log. Body = the bilingual notes only, one bullet each. Published 2026-12-01T15:14:34Z, Latest.
+  v2.06.04 stays published (the user's choice); the notes point to it for what is new.
+- **Not verified:** the zip was published without the download checks (file list, exe version, launch); the
+  run log reports four files and no `crimson_rs.dll`. A local AOT build of the same version was launched.
+  Nothing was loaded in the game.
+- **Tests:** the live suite, 603 green, with the version number in. CI: 603 green, with the live tests
+  skipping.
+
+-----
+
 ## 2026-12-01 (no release) — Version 2.06.05: the witches' name in Traditional Chinese
 
 - **What changes:** the divorce reset's two Traditional Chinese texts say 女巫, the game's word (692 uses

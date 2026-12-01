@@ -9,15 +9,15 @@
 > the history behind a decision.
 >
 > Last updated: **2026-12-01** — the editor is checked against game
-> **2.06.01** (paver `2/6/1/0x79e93f75`, `dlc_01` revision 12), and **v2.06.04
-> is tagged, built and PUBLISHED** (2026-12-01T14:47:12Z, marked Latest): tag →
-> `e5a1e81` (PR #67 merge), CI run `46670024760`, crimson-rs `7fdd1b0`, exe
-> `2.6.4.36`, zip 22,484,291 B, sha256 `1cb3fd33…a97b` (equal to the asset's
+> **2.06.01** (paver `2/6/1/0x79e93f75`, `dlc_01` revision 12), and **v2.06.05
+> is tagged, built and PUBLISHED** (2026-12-01T15:14:34Z, marked Latest): tag →
+> `62fb78d` (PR #69 merge), CI run `46675813246`, crimson-rs `7fdd1b0`, exe
+> `2.6.5.36`, zip 22,484,293 B, sha256 `7888a619…e8ce` (equal to the asset's
 > GitHub digest and the run log). The zip was not downloaded and checked
-> before publishing, and nothing in this release was loaded in the game. It
-> ships the divorce reset, the DLC marking in the faction windows and the
-> 2.06.01 icon fix. **Next task: pick from the backlog**, or check the items
-> under "Not yet checked in-game" below.
+> before publishing, and nothing in this release was loaded in the game. It is
+> v2.06.04 (divorce reset, DLC marking in the faction windows, 2.06.01 icon
+> fix) with one Traditional Chinese word corrected. **Next task: pick from the
+> backlog**, or check the items under "Not yet checked in-game" below.
 >
 > **History moved to [dev-log.md](dev-log.md) (2026-11-28):** the
 > per-version narratives that used to follow here (2.00 to 2.06) and the
@@ -28,10 +28,10 @@
 As of 2026-12-01. What shipped, release by release, is in
 [dev-log.md](dev-log.md).
 
-- **Release: v2.06.04 is the current Latest** (published
-  2026-12-01T14:47:12Z; tag → `e5a1e81`, exe `2.6.4.36`; full record in the
-  dev log). The csproj stamps `2.6.5`: **v2.06.05 is prepared, not tagged**; a
-  game minor bump resets `VerPatch` to 1.
+- **Release: v2.06.05 is the current Latest** (published
+  2026-12-01T15:14:34Z; tag → `62fb78d`, exe `2.6.5.36`; full record in the
+  dev log). The csproj stamps `2.6.5`, so the next editor-only release is
+  **v2.06.06**; a game minor bump resets `VerPatch` to 1.
 - **Game: aligned to 2.06, checked on 2.06.01** (paver `2/6/1/0x79e93f75`,
   `dlc_01` revision 12, Steam build 27031466). 2.06.00 stays compatible
   (patch floor 0). The compatibility gate is the `(major, minor)` pair
@@ -57,7 +57,7 @@ As of 2026-12-01. What shipped, release by release, is in
   2.06.01 install, about 9 min for the C# suite; AOT publish without warnings.
 - **Code audit 2026-11-28:** fixed except what waits on data or an in-game check;
   the open rows are in [the control table](code-audit-2026-11-28-control.md).
-- **Not yet checked in-game:** everything in v2.06.03 and v2.06.04; dye slot add / remove, Add Item learning the
+- **Not yet checked in-game:** everything from v2.06.03 on; dye slot add / remove, Add Item learning the
   item's knowledge, the Abyss gate region / altitude columns, relation-group
   edits, a divorce reset for Oongka or Damiane and a second wedding after one
   (Kliff's reset was tried up to courting again, on an edit made by crimson-rs).
