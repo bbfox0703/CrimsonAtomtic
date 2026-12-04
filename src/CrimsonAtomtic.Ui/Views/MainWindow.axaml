@@ -590,6 +590,12 @@
                       ToolTip.Tip="{DynamicResource EditPanelPickCharacterTip}"
                       Click="OnPickCharacterClick"
                       IsVisible="{Binding IsSelectedFieldCharacterKey}" />
+              <!-- Pick item… shares the cell: a field is never both key types. -->
+              <Button Grid.Row="1" Grid.Column="4"
+                      Content="{DynamicResource EditPanelPickItem}"
+                      ToolTip.Tip="{DynamicResource EditPanelPickItemTip}"
+                      Click="OnPickItemClick"
+                      IsVisible="{Binding IsSelectedFieldItemKey}" />
               <Button Grid.Row="1" Grid.Column="5"
                       Content="{DynamicResource EditPanelApply}"
                       Command="{Binding CommitFieldEditCommand}"

@@ -563,6 +563,9 @@
   <sys:String x:Key="CharacterPickerColPick">選択</sys:String>
   <sys:String x:Key="EditPanelPickCharacter">キャラクターを選択…</sys:String>
   <sys:String x:Key="EditPanelPickCharacterTip">キャラクター選択ダイアログを開きます。行を選ぶとその CharacterKey 値がテキストボックスに入力されます。Apply をクリックして反映してください。</sys:String>
+  <sys:String x:Key="EditPanelPickItem">アイテムを選択…</sys:String>
+  <sys:String x:Key="EditPanelPickItemTip">アイテム選択ダイアログを開きます（本編と DLC のアイテム。ソケットなら宝石のみ）。行を選ぶとその ItemKey 値がテキストボックスに入力されます。Apply をクリックして反映してください。</sys:String>
+  <sys:String x:Key="ItemPickerPickFieldTip">このアイテムのキーをフィールドのテキストボックスに入れます。書き込むのは「適用」です。</sys:String>
 
   <!-- Browse-localization dialog -->
   <sys:String x:Key="LocalizationWindowTitle">ローカライズ文字列を参照</sys:String>

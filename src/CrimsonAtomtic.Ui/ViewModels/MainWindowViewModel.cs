@@ -303,6 +303,7 @@ public sealed partial class MainWindowViewModel(
     [NotifyPropertyChangedFor(nameof(CanFillSelectedFieldToMaxStack))]
     [NotifyPropertyChangedFor(nameof(SelectedFieldMaxStackHintText))]
     [NotifyPropertyChangedFor(nameof(IsSelectedFieldCharacterKey))]
+    [NotifyPropertyChangedFor(nameof(IsSelectedFieldItemKey))]
     [NotifyCanExecuteChangedFor(nameof(FillSelectedFieldToMaxStackCommand))]
     private FieldRowViewModel? _selectedField;
 
@@ -314,6 +315,18 @@ public sealed partial class MainWindowViewModel(
     /// </summary>
     public bool IsSelectedFieldCharacterKey =>
         SelectedField is { IsEditable: true, TypeName: "CharacterKey" };
+
+    /// <summary>
+    /// True when the selected scalar is typed <c>ItemKey</c>: the edit panel
+    /// shows "Pick item…" for it.
+    /// </summary>
+    public bool IsSelectedFieldItemKey =>
+        SelectedField is { IsEditable: true, TypeName: SaveSchemaNames.ItemKeyType };
+
+    /// <summary>True when the selected <c>ItemKey</c> is a socket's: its picker lists gems.</summary>
+    public bool IsSelectedFieldSocketGem =>
+        IsSelectedFieldItemKey
+        && string.Equals(CurrentBlock?.ClassName, SaveSchemaNames.ItemSocketSaveData, StringComparison.Ordinal);
 
     /// <summary>
     /// Element selected in the element-picker DataGrid. Two-way binding

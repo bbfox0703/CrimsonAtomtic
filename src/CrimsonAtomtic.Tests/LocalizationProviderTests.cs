@@ -1,6 +1,7 @@
 using CrimsonAtomtic.RustInterop;
 using CrimsonAtomtic.SaveModel;
 using CrimsonAtomtic.Ui.Services;
+using CrimsonAtomtic.Ui.ViewModels;
 using Xunit;
 
 namespace CrimsonAtomtic.Tests;
@@ -308,6 +309,10 @@ public sealed class LocalizationProviderTests
                 Assert.Null(loc.ItemDlcName(1005282));
                 baseItems = loc.ItemCount;
                 Assert.True(baseItems > 5_000);
+                var picker = ItemPickerViewModel.ForField(loc, gemsOnly: false);
+                Assert.Equal(baseItems, picker.TotalItems);
+                Assert.All(picker.Results, r => Assert.Null(r.DlcName));
+                Assert.True(ItemPickerViewModel.ForField(loc, gemsOnly: true).TotalItems > 0);
             }
 
             foreach (var group in new[] { GameDataLayout.GameDataGroup, "0020" })

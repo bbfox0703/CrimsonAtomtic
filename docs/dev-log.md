@@ -28,6 +28,25 @@ read from the top.
 
 -----
 
+## 2026-12-04 (no release) — Pick item… in the field editor
+
+- **What changes:** an `ItemKey` field in the field editor (`_itemKey`, `_transferredItemKey`, a socket's or a
+  quick slot's key, …) gets **Pick item…** beside the textbox, as a `CharacterKey` gets Pick character…. It
+  opens the item picker as a dialog; a row's Pick closes it and fills the textbox, and Apply writes. In a
+  socket it lists only gems. Unset stays the Make-absent button.
+- **DLC (the user's requirement):** the picker lists what the item table lists, the DLC's own items included
+  and marked in its DLC column; an install without DLC lists the base items and nothing else.
+- **How:** `ItemPickerViewModel.ForField` builds the picker (the gem filter is the socket editor's
+  `IsGem`); `MainWindowViewModel.IsSelectedFieldItemKey` / `IsSelectedFieldSocketGem` drive the button.
+- **Not verified:** the dialog was not opened in the running app, and a DLC item written into a save whose
+  owner lacks the DLC is still untested in game (backlog).
+- **Tests:** 618 C# (two added, one extended): the picker for a field lists every item, the `dlc_01` items
+  marked, gems only for a socket; the button shows for an item key and narrows in a socket; on an install
+  without DLC (directory junctions to the base groups) it lists exactly the base items. Against the game's
+  slots, with `dlc_01` installed. AOT publish without warnings.
+
+-----
+
 ## 2026-12-04 (no release) — Field editor dropdowns for items, with unset
 
 - **What changes:** every value dropdown of the field editor starts with unset, which makes the field absent.

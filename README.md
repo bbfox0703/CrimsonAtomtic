@@ -79,7 +79,9 @@ set of Tools-menu bulk operations. Highlights:
   A value dropdown beside the textbox, each list starting with unset (absent):
   an NPC's marital state, affinity and trust; an item's enchant level, valid
   socket count, endurance / sharpness (maximum, or 65535 unbreakable),
-  container and dye theme / palette; every bool.
+  container and dye theme / palette; every bool. An `ItemKey` field gets
+  **Pick item…** (base-game and DLC items, gems only in a socket), a
+  `CharacterKey` field **Pick character…**.
 - **Inventory** — virtualised lists per container, item picker with icons
   via the on-disk `IconCache/`, add-to-bag, fill-stacks-to-max (per bag and
   across all inventories), remove-element.
