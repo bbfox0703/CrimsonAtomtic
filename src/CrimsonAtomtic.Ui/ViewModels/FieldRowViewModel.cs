@@ -36,10 +36,14 @@ public sealed partial class FieldRowViewModel : ObservableObject
     /// </summary>
     public IReadOnlyList<PathStep> EnclosingPath { get; }
 
+    private readonly bool _choiceNamesValue;
+    private bool _syncingChoice;
+
     public FieldRowViewModel(
         DecodedFieldRow row,
         IReadOnlyList<PathStep> enclosingPath,
-        LocalizationProvider? localization = null)
+        LocalizationProvider? localization = null,
+        FieldValueChoiceSet? choices = null)
     {
         _row = row;
         _displayValue = row.Value;
@@ -101,6 +105,66 @@ public sealed partial class FieldRowViewModel : ObservableObject
             _rawText = string.Empty;
             IsEditable = false;
         }
+
+        if (IsEditable && choices is { Items.Count: > 0 })
+        {
+            Choices = choices.Items;
+            _choiceNamesValue = choices.NamesValue;
+            _selectedChoice = ChoiceFor(_rawText);
+            NameFromChoice();
+        }
+    }
+
+    /// <summary>The edit panel's dropdown; empty when the field has none.</summary>
+    public IReadOnlyList<FieldValueChoice> Choices { get; } = [];
+
+    public bool HasChoices => Choices.Count > 0;
+
+    /// <summary>
+    /// The dropdown's entry for <see cref="RawText"/>, null when the text
+    /// matches none. Picking one fills the textbox; typing selects the match.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WantsAbsent))]
+    private FieldValueChoice? _selectedChoice;
+
+    /// <summary>
+    /// True when Apply should make the present field absent: the dropdown's
+    /// absent entry is picked, the game's own shape for this field's zero.
+    /// </summary>
+    public bool WantsAbsent => Present && SelectedChoice is { RawValue: null };
+
+    partial void OnSelectedChoiceChanged(FieldValueChoice? value)
+    {
+        if (_syncingChoice || value is null)
+        {
+            return;
+        }
+        _syncingChoice = true;
+        RawText = value.RawValue ?? string.Empty;
+        _syncingChoice = false;
+    }
+
+    partial void OnRawTextChanged(string value)
+    {
+        if (_syncingChoice || !HasChoices)
+        {
+            return;
+        }
+        _syncingChoice = true;
+        SelectedChoice = ChoiceFor(value);
+        _syncingChoice = false;
+    }
+
+    private FieldValueChoice? ChoiceFor(string raw) =>
+        Choices.FirstOrDefault(c => string.Equals(c.RawValue ?? string.Empty, raw, StringComparison.OrdinalIgnoreCase));
+
+    private void NameFromChoice()
+    {
+        if (_choiceNamesValue)
+        {
+            ResolvedName = ChoiceFor(_committedRawText)?.Label ?? string.Empty;
+        }
     }
 
     public DecodedFieldRow Row => _row;
@@ -119,6 +183,7 @@ public sealed partial class FieldRowViewModel : ObservableObject
     /// DataGrid binds here.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WantsAbsent))]
     private bool _present;
 
     /// <summary>
@@ -195,6 +260,12 @@ public sealed partial class FieldRowViewModel : ObservableObject
                 ResolvedName = _localization.ResolveByFieldTypeName(_row.TypeName, nameKey);
             }
         }
+        else if (IsEditable && !fresh.Present)
+        {
+            _committedRawText = string.Empty;
+            RawText = string.Empty;
+        }
+        NameFromChoice();
         EditError = null;
     }
 

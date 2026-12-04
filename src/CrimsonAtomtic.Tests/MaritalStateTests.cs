@@ -16,6 +16,7 @@ public sealed class MaritalStateTests(GameDataFixture game)
     private const uint Kliff = 1;
     private const uint Dalia = 4009;
     private const uint Areciel = 1002938;
+    private const string AffinityList = "_affinityList";
 
     [Fact]
     public void IsMarriageable_ReadsTheCharacterRowsFlag_Live()
@@ -169,6 +170,72 @@ public sealed class MaritalStateTests(GameDataFixture game)
         Assert.DoesNotContain(witches.Scan().Resettable, e => e.BlockIndex == npc.Block);
         Assert.Equal(1, witches.Scan().Withheld);
         Assert.Throws<InvalidOperationException>(() => witches.Reset([entry with { NpcKey = Areciel }]));
+    }
+
+    /// <summary>
+    /// The field editor writes what the dropdown picks with no check across
+    /// NPCs: Kliff married to two, affinity set, then one back to Single.
+    /// </summary>
+    [Fact]
+    public async Task FieldEditor_MarriesTwoNpcs_AndSingleMakesTheStateAbsent()
+    {
+        if (game.Localization is not { } localization || SaveWithMaritalLists() is not { } live) return;
+        using var save = new ScratchSave(live);
+        using var native = new NativeSaveLoader();
+        var vm = await LiveEdit.OpenMainAsync(native, localization, save);
+        vm.ConfirmRequested = (title, _) => throw new InvalidOperationException($"unexpected prompt: {title}");
+        var npcs = Npcs(native, save.Path, vm.Summary!.Blocks).Take(2).ToList();
+        Assert.Equal(2, npcs.Count);
+
+        foreach (var npc in npcs)
+        {
+            await OpenHeroAsync(vm, npc, SaveSchemaNames.NpcMaritalStateDataList);
+            await PickAsync(vm, SaveSchemaNames.MaritalState, "2");
+        }
+        await OpenHeroAsync(vm, npcs[0], AffinityList);
+        await PickAsync(vm, SaveSchemaNames.Exp, "100");
+        await OpenHeroAsync(vm, npcs[1], SaveSchemaNames.NpcMaritalStateDataList);
+        await PickAsync(vm, SaveSchemaNames.MaritalState, null);
+
+        var (fresh, _) = LiveEdit.WriteAndReload(native, save);
+        using (fresh)
+        {
+            BlockDetails Hero(Npc n) => fresh.LoadBlockDetails(save.Path, n.Block).Fields[n.ListField].Elements![0];
+            Assert.Equal((long)MaritalStateService.Married, LiveEdit.Scalar(Hero(npcs[0]), SaveSchemaNames.MaritalState));
+            Assert.False(LiveEdit.Field(Hero(npcs[1]), SaveSchemaNames.MaritalState).Present);
+            var kliffAffinity = LiveEdit.Field(fresh.LoadBlockDetails(save.Path, npcs[0].Block), AffinityList).Elements![0];
+            Assert.Equal(100, LiveEdit.Scalar(kliffAffinity, SaveSchemaNames.Exp));
+        }
+    }
+
+    /// <summary>Open <paramref name="npc"/>'s block and Kliff's element of <paramref name="list"/>, as the user does.</summary>
+    private static async Task OpenHeroAsync(MainWindowViewModel vm, Npc npc, string list)
+    {
+        vm.SelectedBlock = vm.VisibleBlocks.Single(b => b.Index == npc.Block);
+        for (var i = 0; i < 200 && !IsRootOf(vm, npc); i++)
+        {
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+        Assert.True(IsRootOf(vm, npc));
+        var field = LiveEdit.Field(vm.CurrentBlock!, list);
+        vm.DrillIntoFieldCommand.Execute(field);
+        vm.DrillIntoElementCommand.Execute(field.Elements![0]);
+    }
+
+    private static bool IsRootOf(MainWindowViewModel vm, Npc npc) =>
+        vm.Breadcrumb.Count == 1 && vm.CurrentBlock is { } b
+        && LiveEdit.FieldOrNull(b, SaveSchemaNames.CharacterKey) is { Present: true } key
+        && LiveEdit.Scalar(key) == npc.Key;
+
+    /// <summary>Pick <paramref name="raw"/> (null: absent) from the field's dropdown and Apply.</summary>
+    private static async Task PickAsync(MainWindowViewModel vm, string field, string? raw)
+    {
+        var row = vm.VisibleFields.Single(f => f.Name == field);
+        Assert.True(row.HasChoices);
+        row.SelectedChoice = row.Choices.Single(c => c.RawValue == raw);
+        await vm.CommitFieldEditCommand.ExecuteAsync(row);
+        Assert.Null(row.EditError);
+        Assert.False(row.IsDirtyEdit);
     }
 
     private readonly record struct Npc(int Block, uint Key, int ListField);

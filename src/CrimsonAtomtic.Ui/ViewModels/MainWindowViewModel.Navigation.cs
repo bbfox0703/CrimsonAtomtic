@@ -282,9 +282,11 @@ public sealed partial class MainWindowViewModel
                     // VM tracks on the frame disambiguates which body
                     // region the FFI patches. Localization is passed
                     // through so u32 fields can pre-resolve item names.
+                    var rootClass = _navStack.Last() is BlockFrame root ? root.Block.ClassName : string.Empty;
                     foreach (var field in bf.Block.Fields)
                     {
-                        _allFields.Add(new FieldRowViewModel(field, bf.Path, localization));
+                        _allFields.Add(new FieldRowViewModel(field, bf.Path, localization,
+                            FieldValueChoices.For(rootClass, bf.Block.ClassName, field)));
                     }
                     ApplyFieldsFilter();
                     break;

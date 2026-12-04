@@ -649,6 +649,13 @@
   <sys:String x:Key="EditPanelFillMaxStackTip">このフィールドにアイテムの max_stack_count (iteminfo より) を入れます。テキストボックスにあらかじめ入力されます — 確認後 Apply をクリックしてください。</sys:String>
   <sys:String x:Key="EditPanelMakeAbsent">absent にする</sys:String>
   <sys:String x:Key="EditPanelMakeAbsentTip">このスカラーの存在ビットをオフに反転 — フィールドが block から削除されます (mask bit クリア、payload bytes 破棄)。値を入力して Apply をクリックすると元に戻せます。</sys:String>
+  <sys:String x:Key="EditPanelChoicePlaceholder">値を選択…</sys:String>
+  <sys:String x:Key="EditPanelChoiceTip">ゲームが使う値をテキストボックスに入れます。書き込むのは「適用」です。セーブの他の部分とは照合しません。2 人目の配偶者や魔女の状態も指定どおりに書き込みます。</sys:String>
+  <sys:String x:Key="ChoiceMaritalSingle">独身（absent）</sys:String>
+  <sys:String x:Key="ChoiceMaritalDating">交際中</sys:String>
+  <sys:String x:Key="ChoiceMaritalMarried">既婚</sys:String>
+  <sys:String x:Key="ChoiceMaritalDivorced">離婚</sys:String>
+  <sys:String x:Key="ChoiceAffinityZero">0（absent）</sys:String>
   <sys:String x:Key="MarkChallengeCompleteButton">✓ チャレンジ完了をマーク (Pattern B v1)</sys:String>
   <sys:String x:Key="MarkChallengeCompleteTip">エンジン忠実な単一チャレンジ完了 (Pattern B v1)。ゲームが既にこのチャレンジを検出し、利用可能と表示している (ゲーム内で封印遺物を入手済み) 場合のみ有効化されます。関連エントリを書き込みます — 完了済みだが未受領の状態でゲーム自身が書き込む内容と完全に同じです。生活系のチャレンジには適用されない場合があります。完全テスト未済 — まず必ずセーブをバックアップしてください。</sys:String>
   <sys:String x:Key="MarkChallengeSkipReasonPrefix">無効 — 理由:</sys:String>

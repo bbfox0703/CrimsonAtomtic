@@ -648,6 +648,13 @@
   <sys:String x:Key="EditPanelFillMaxStackTip">把這個欄位填上該物品的 max_stack_count (來自 iteminfo)。會預填到文字框 — 確認後再按 Apply。</sys:String>
   <sys:String x:Key="EditPanelMakeAbsent">標為不存在 (absent)</sys:String>
   <sys:String x:Key="EditPanelMakeAbsentTip">將此 scalar 的存在位元關掉 — 該欄位從 block 移除 (mask bit 清掉，payload bytes 丟棄)。要復原就輸入一個值再按 Apply。</sys:String>
+  <sys:String x:Key="EditPanelChoicePlaceholder">選擇數值…</sys:String>
+  <sys:String x:Key="EditPanelChoiceTip">把遊戲使用的值填入文字框，按「套用」才寫入。不會和存檔的其他部分比對：第二位配偶、女巫的狀態，都照設定寫入。</sys:String>
+  <sys:String x:Key="ChoiceMaritalSingle">單身（absent）</sys:String>
+  <sys:String x:Key="ChoiceMaritalDating">交往中</sys:String>
+  <sys:String x:Key="ChoiceMaritalMarried">已婚</sys:String>
+  <sys:String x:Key="ChoiceMaritalDivorced">離婚</sys:String>
+  <sys:String x:Key="ChoiceAffinityZero">0（absent）</sys:String>
   <sys:String x:Key="MarkChallengeCompleteButton">✓ 標記挑戰完成 (Pattern B v1)</sys:String>
   <sys:String x:Key="MarkChallengeCompleteTip">引擎自然單一挑戰完成 (Pattern B v1)。只有當遊戲已對此挑戰做過偵測、顯示為可用 (你已在遊戲中撿起封印神器) 時才會啟用。會寫入相關項目 — 與遊戲本身在已完成、但尚未領取的狀態的情況完全相同。生活部份的挑戰可能不適用。尚未完整測試 — 請先備份你的存檔。</sys:String>
   <sys:String x:Key="MarkChallengeSkipReasonPrefix">已停用 — 原因：</sys:String>
