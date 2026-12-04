@@ -40,7 +40,8 @@ As of 2026-12-01. What shipped, release by release, is in
 - **Saves are version-agnostic:** each save carries its own schema, so 1.05
   to 2.06 saves load and re-save in their own format. Names and icons resolve
   against the installed game, with each DLC's tables as a fallback.
-- **crimson-rs is vendored at `7fdd1b0`** (crimson-rs PR #134:
+- **crimson-rs is vendored at `18608c2`** (crimson-rs PR #136: docs only, the
+  marriage editing rule binds the UI, not the C ABI; #134:
   `crimson_characterinfo_lookup_marriageable`, #135: marriage tests and docs;
   #133: every item icon; #132: 2.06.01 validated, no parser change), on the
   fork's `main`. CI builds exactly the commit in `vendor/crimson-rs.ref`, which
@@ -59,7 +60,8 @@ As of 2026-12-01. What shipped, release by release, is in
   the open rows are in [the control table](code-audit-2026-11-28-control.md).
 - **Not yet checked in-game:** everything from v2.06.03 on; dye slot add / remove, Add Item learning the
   item's knowledge, the Abyss gate region / altitude columns, relation-group
-  edits, a divorce reset for Oongka or Damiane and a second wedding after one
+  edits, marital state / affinity set in the field editor (two spouses, a witch),
+  a divorce reset for Oongka or Damiane and a second wedding after one
   (Kliff's reset was tried up to courting again, on an edit made by crimson-rs).
   No test save is installed in a slot; test saves come from `crimson-rs-private`
   ([dev-workflow.md](dev-workflow.md#test-saves)).

@@ -16,7 +16,8 @@ internal sealed record DivorcedScan(IReadOnlyList<DivorcedEntry> Resettable, int
 /// <summary>
 /// Puts an NPC a hero is divorced from back to no relationship, by making the
 /// hero's <c>_maritalState</c> and <c>_isParty</c> absent: the shape the game
-/// writes for a hero who never had one. It is the one marital change offered.
+/// writes for a hero who never had one. It is the one marital change this tool makes;
+/// the generic field editor writes any state as a raw edit.
 /// Marrying is quick in the game, ending a marriage also has to resume the
 /// quests the wedding suspended, and a witch's romance is a quest line, so a
 /// witch is refused whatever her state. <paramref name="isMarriageable"/> is
@@ -26,7 +27,10 @@ internal sealed record DivorcedScan(IReadOnlyList<DivorcedEntry> Resettable, int
 internal sealed class MaritalStateService(
     ISaveLoader loader, string savePath, IReadOnlyList<BlockSummary> blocks, Func<uint, bool?> isMarriageable)
 {
-    /// <summary><c>NpcMaritalStateType.Divorced</c>.</summary>
+    /// <summary><c>NpcMaritalStateType</c>, in the order the game registers the names. Single is written as absent.</summary>
+    internal const byte Single = 0;
+    internal const byte Dating = 1;
+    internal const byte Married = 2;
     internal const byte Divorced = 3;
 
     /// <summary>Areciel, Elowen, Bari and Lyselia.</summary>

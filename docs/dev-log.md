@@ -28,6 +28,28 @@ read from the top.
 
 -----
 
+## 2026-12-04 (no release) — Value dropdowns for marital state and affinity in the field editor
+
+- **What changes:** in the field editor, an NPC's `_maritalState` has a dropdown (0 Single, 1 Dating,
+  2 Married, 3 Divorced) and its Name column names the state; the `_exp` of its trust (`_friendly`) and
+  affinity (`_affinityList`) offers 0, 20, 50 and 100; every bool offers true and false. The dropdown fills
+  the textbox and Apply writes, so any other value can still be typed.
+- **Scope (the user's decision):** nothing blocks these edits. A witch's state can be set, and so can a second
+  spouse; nothing is checked against the rest of the save. Tools → Reset Divorced NPCs keeps its own refusals.
+- **How:** `FieldValueChoices` picks the choices from the schema's type name (`NpcMaritalStateType`), the
+  scalar tag, or `_exp` inside `ExperienceLevelSaveData` under `FieldNPCSaveData`. Single and affinity 0 are
+  the "absent" entry, the shape the game writes for the zero: Apply on it makes the field absent without the
+  Make-absent prompt. A field made absent now also clears the textbox's committed value. crimson-rs
+  vendored `7fdd1b0` → `18608c2` (PR #136, docs only: the marriage editing rule is the UI's, not the C ABI's).
+- **Not verified:** none of these edits was loaded in the game: a marriage set by hand (no wedding quest
+  state, `_isParty` left as it was), two spouses at once, or a witch's state. The dropdown was not looked at
+  in the running app; a test drives the same view model.
+- **Tests:** 610 C# (seven added; the live one marries Kliff to two NPCs, sets affinity 100 and puts one back
+  to Single through the field editor, then saves and reads back) against the game's slots, the private pool
+  not being on this machine, with the vendor clone at crimson-rs `18608c2`; AOT publish without warnings.
+
+-----
+
 ## 2026-12-01 (v2.06.05) — The witches' name in Traditional Chinese released
 
 - **Release:** `VerPatch` 4 → 5 (game 2.06.01); PR #69; tag → `62fb78d` (PR #69 merge); CI run

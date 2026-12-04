@@ -895,6 +895,16 @@ public sealed partial class MainWindowViewModel(
         {
             return;
         }
+        // The dropdown's absent entry names the game's shape for the field's
+        // zero, so picking it is the whole confirmation.
+        if (row.SelectedChoice is { RawValue: null })
+        {
+            if (row.Present)
+            {
+                await MakeAbsentAsync(row, confirm: false);
+            }
+            return;
+        }
         if (!ScalarFieldEditing.TryEncode(row.TypeTag, row.RawText, out var bytes, out var err))
         {
             row.EditError = err;
@@ -995,7 +1005,9 @@ public sealed partial class MainWindowViewModel(
     /// once <see cref="FieldRowViewModel.Present"/> is false.
     /// </remarks>
     [RelayCommand]
-    private async Task MakeFieldAbsentAsync(FieldRowViewModel? row)
+    private Task MakeFieldAbsentAsync(FieldRowViewModel? row) => MakeAbsentAsync(row, confirm: true);
+
+    private async Task MakeAbsentAsync(FieldRowViewModel? row, bool confirm)
     {
         var block = SelectedBlock;
         if (row is null || !row.IsEditable || !row.Present
@@ -1004,7 +1016,7 @@ public sealed partial class MainWindowViewModel(
             return;
         }
         var readAt = CurrentMutationVersion();
-        if (ConfirmRequested is { } ask
+        if (confirm && ConfirmRequested is { } ask
             && !await ask(UiText.Get("MakeAbsentTitle", "Make this field absent?"),
                 UiText.Format("MakeAbsentBody",
                     "Removes {0} from the save; the game then reads its default. Some fields must be present "

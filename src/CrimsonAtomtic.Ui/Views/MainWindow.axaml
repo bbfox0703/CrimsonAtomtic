@@ -538,10 +538,27 @@
                          Opacity="0.6"
                          FontFamily="Cascadia Code,Consolas,monospace" />
 
-              <TextBox Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
-                       Text="{Binding SelectedField.RawText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                       KeyDown="OnEditValueKeyDown"
-                       PlaceholderText="{Binding SelectedFieldTypeHint}" />
+              <!-- The value dropdown fills the textbox; Apply still writes,
+                   so a picked value can be reviewed or typed over first. -->
+              <DockPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2">
+                <ComboBox DockPanel.Dock="Left"
+                          MinWidth="180"
+                          Margin="0,0,8,0"
+                          ItemsSource="{Binding SelectedField.Choices, FallbackValue={x:Null}}"
+                          SelectedItem="{Binding SelectedField.SelectedChoice, Mode=TwoWay}"
+                          PlaceholderText="{DynamicResource EditPanelChoicePlaceholder}"
+                          ToolTip.Tip="{DynamicResource EditPanelChoiceTip}"
+                          IsVisible="{Binding SelectedField.HasChoices, FallbackValue=False}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="svc:FieldValueChoice">
+                      <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBox Text="{Binding SelectedField.RawText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         KeyDown="OnEditValueKeyDown"
+                         PlaceholderText="{Binding SelectedFieldTypeHint}" />
+              </DockPanel>
               <!-- Make absent: flips a present scalar to absent. Hidden
                    for already-absent rows (Apply handles the reverse).
                    Placed before Set-to-max so it sits visually adjacent

@@ -60,6 +60,11 @@ public static class SaveSchemaNames
     public const string PlayableCharacterKey = "_playableCharacterKey";
     public const string MaritalState = "_maritalState";
     public const string IsParty = "_isParty";
+    public const string NpcMaritalStateType = "NpcMaritalStateType";
+
+    // ── NPC trust and affinity (`_friendly`, `_affinityList`) ─────────────
+    public const string ExperienceLevelSaveData = "ExperienceLevelSaveData";
+    public const string Exp = "_exp";
 
     // ── Factions ────────────────────────────────────────────────────────
     public const string OwnerFactionKey = "_ownerFactionKey";
