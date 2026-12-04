@@ -28,6 +28,13 @@ public static class SaveSchemaNames
     public const string TransferredItemKey = "_transferredItemKey";
     public const string IsNewMark = "_isNewMark";
     public const string ValidSocketCount = "_validSocketCount";
+    public const string MaxSocketCount = "_maxSocketCount";
+    public const string EnchantLevelType = "TEnchantLevel";
+    public const string EnduranceType = "TEndurance";
+    public const string Endurance = "_endurance";
+    public const string Sharpness = "_sharpness";
+    public const string ItemSocketSaveData = "ItemSocketSaveData";
+    public const string InventoryKeyType = "InventoryKey";
 
     // ── Dye ─────────────────────────────────────────────────────────────
     public const string DyeSlotNo = "_dyeSlotNo";
@@ -38,6 +45,8 @@ public static class SaveSchemaNames
     public const string GrimeOpacity = "_grimeOpacity";
     public const string DyeColorGroupInfoKey = "_dyeColorGroupInfoKey";
     public const string TexturePalleteKey = "_texturePalleteKey";
+    public const string DyeColorGroupInfoKeyType = "DyeColorGroupInfoKey";
+    public const string TexturePalleteKeyType = "PartPrefabDyeTexturePalleteKey";
 
     // ── Stores ──────────────────────────────────────────────────────────
     public const string StoreDataList = "_storeDataList";

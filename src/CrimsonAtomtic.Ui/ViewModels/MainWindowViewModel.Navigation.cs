@@ -286,7 +286,7 @@ public sealed partial class MainWindowViewModel
                     foreach (var field in bf.Block.Fields)
                     {
                         _allFields.Add(new FieldRowViewModel(field, bf.Path, localization,
-                            FieldValueChoices.For(rootClass, bf.Block.ClassName, field)));
+                            FieldValueChoices.For(rootClass, bf.Block, field, localization)));
                     }
                     ApplyFieldsFilter();
                     break;

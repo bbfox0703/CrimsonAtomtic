@@ -895,13 +895,13 @@ public sealed partial class MainWindowViewModel(
         {
             return;
         }
-        // The dropdown's absent entry names the game's shape for the field's
-        // zero, so picking it is the whole confirmation.
+        // Picking unset is the confirmation, unless the game was never seen
+        // leaving this field absent.
         if (row.SelectedChoice is { RawValue: null })
         {
             if (row.Present)
             {
-                await MakeAbsentAsync(row, confirm: false);
+                await MakeAbsentAsync(row, confirm: row.ConfirmUnset);
             }
             return;
         }

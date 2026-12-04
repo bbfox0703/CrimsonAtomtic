@@ -322,6 +322,9 @@ public sealed partial class LocalizationProvider : IDisposable
             [20] = "Collectibles",
         };
 
+    /// <summary>The inventory containers that have a label, by <c>InventoryKey</c>.</summary>
+    public static IReadOnlyDictionary<uint, string> InventoryContainers => InventoryContainerLabels;
+
     private NativeItemInfoCatalog? _itemInfo;
     private NativeStringInfoCatalog? _stringInfo;
 
