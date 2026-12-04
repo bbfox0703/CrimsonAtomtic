@@ -110,6 +110,7 @@ public sealed partial class FieldRowViewModel : ObservableObject
         {
             Choices = choices.Items;
             _choiceNamesValue = choices.NamesValue;
+            ConfirmUnset = choices.ConfirmUnset;
             _selectedChoice = ChoiceFor(_rawText);
             NameFromChoice();
         }
@@ -119,6 +120,9 @@ public sealed partial class FieldRowViewModel : ObservableObject
     public IReadOnlyList<FieldValueChoice> Choices { get; } = [];
 
     public bool HasChoices => Choices.Count > 0;
+
+    /// <summary>True when unsetting the field asks first: the game was never seen leaving it absent.</summary>
+    public bool ConfirmUnset { get; }
 
     /// <summary>
     /// The dropdown's entry for <see cref="RawText"/>, null when the text
@@ -161,9 +165,17 @@ public sealed partial class FieldRowViewModel : ObservableObject
 
     private void NameFromChoice()
     {
-        if (_choiceNamesValue)
+        if (!_choiceNamesValue)
         {
-            ResolvedName = ChoiceFor(_committedRawText)?.Label ?? string.Empty;
+            return;
+        }
+        if (ChoiceFor(_committedRawText) is { } choice)
+        {
+            ResolvedName = choice.Label;
+        }
+        else if (!LocalizationProvider.CanResolveTypeName(_row.TypeName))
+        {
+            ResolvedName = string.Empty;
         }
     }
 

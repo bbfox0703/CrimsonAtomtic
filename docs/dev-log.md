@@ -28,6 +28,31 @@ read from the top.
 
 -----
 
+## 2026-12-04 (no release) — Field editor dropdowns for items, with unset
+
+- **What changes:** every value dropdown of the field editor starts with unset, which makes the field absent.
+  Bools offer unset, true and false. New dropdowns: `_enchantLevel` (1 to 10), `_validSocketCount` (1 to the
+  item's own `_maxSocketCount`), the endurances (`_endurance`: the item's `MaxEndurance` from the item table;
+  a socket's `_currentEndurance`: 100; `_sharpness`: 100; each also 65535 unbreakable), any `InventoryKey`
+  (the labelled containers), `_dyeColorGroupInfoKey` (the dye themes) and `_texturePalleteKey` (the palette
+  tiers). The Name column names the value where it has a name.
+- **Facts (the user's):** 65535 is unbreakable for `_endurance`, `_sharpness` and a socket's
+  `_currentEndurance`; a socket's endurance otherwise tops out at 100.
+- **Why unset:** in item and NPC data the game writes every flag as `true` or absent, never a present `false`
+  (25 bool fields across four saves); a present `false` is found only in three faction and quest fields. An
+  enchant level, a socket count, a sharpness and a palette key of 0 are absent too.
+- **How:** `FieldValueChoices` gets the enclosing block (the item's socket maximum and item key) and the
+  localization (the item table, the dye names). `DyeColorGroupOption.All` / `DyeMaterialOption.All` build the
+  dye lists for both the dye editor and the field editor. Unsetting an endurance, a container or a dye theme,
+  never seen absent, keeps the Make-absent prompt; the other unsets do not ask.
+- **Found on the way:** `_maxSocketCount` is 5 on every item seen; the enchant levels seen run 1 to 10.
+- **Not verified:** nothing of this was loaded in the game, and the dropdowns were not looked at in the running
+  app. Whether 100 is the most a `_sharpness` holds was not checked.
+- **Tests:** 616 C# (six added; a live one sets an item's enchant 10 and lock through the dropdown, saves, then
+  unsets both and reads them back absent), against the game's slots; AOT publish without warnings.
+
+-----
+
 ## 2026-12-04 (no release) — Value dropdowns for marital state and affinity in the field editor
 
 - **What changes:** in the field editor, an NPC's `_maritalState` has a dropdown (0 Single, 1 Dating,

@@ -60,7 +60,8 @@ As of 2026-12-01. What shipped, release by release, is in
   the open rows are in [the control table](code-audit-2026-11-28-control.md).
 - **Not yet checked in-game:** everything from v2.06.03 on; dye slot add / remove, Add Item learning the
   item's knowledge, the Abyss gate region / altitude columns, relation-group
-  edits, marital state / affinity set in the field editor (two spouses, a witch),
+  edits, marital state / affinity set in the field editor (two spouses, a witch), the field
+  editor's item dropdowns and unset (enchant, sockets, endurance, flags),
   a divorce reset for Oongka or Damiane and a second wedding after one
   (Kliff's reset was tried up to courting again, on an edit made by crimson-rs).
   No test save is installed in a slot; test saves come from `crimson-rs-private`

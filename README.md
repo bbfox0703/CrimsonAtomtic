@@ -76,8 +76,10 @@ set of Tools-menu bulk operations. Highlights:
   journal, and a close-on-dirty save prompt. Composite scalars
   (`float3` / `float4` / `quaternion` / `uint4`) display + edit through a
   single bracketed textbox (e.g. `"[1.5, 2.0, -3.25]"` for a position).
-  A value dropdown beside the textbox for an NPC's marital state (Single /
-  Dating / Married / Divorced), its affinity and trust, and every bool.
+  A value dropdown beside the textbox, each list starting with unset (absent):
+  an NPC's marital state, affinity and trust; an item's enchant level, valid
+  socket count, endurance / sharpness (maximum, or 65535 unbreakable),
+  container and dye theme / palette; every bool.
 - **Inventory** — virtualised lists per container, item picker with icons
   via the on-disk `IconCache/`, add-to-bag, fill-stacks-to-max (per bag and
   across all inventories), remove-element.

@@ -92,36 +92,13 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
 
     private void BuildDropdownOptions()
     {
-        // Color-group dropdown: full enumeration. ~10 rows in 1.07.
-        if (_localization.DyeColorGroupInfo is { } cg)
+        foreach (var option in DyeColorGroupOption.All(_localization))
         {
-            for (var i = 0; i < cg.EntryCount; i++)
-            {
-                var entry = cg.GetEntry(i);
-                if (entry is not { } e) continue;
-                var (english, secondary) = _localization.ResolveDyeThemeName(e.Key);
-                var shown = english is null ? null
-                    : secondary is null || secondary == english ? english
-                    : $"{english} / {secondary}";
-                ColorGroupOptions.Add(new DyeColorGroupOption(e.Key, e.Name,
-                    shown is null ? null : $"{shown} ({DyeColorGroupOption.ShortCode(e.Name)})"));
-            }
+            ColorGroupOptions.Add(option);
         }
-        // Material/palette dropdown: enumerate, label each with its
-        // first sub-record's material name so the user sees something
-        // meaningful ("0 — cloth" / "1 — leather" / …). 11 rows in 1.07.
-        if (_localization.DyeTexturePalleteInfo is { } pal)
+        foreach (var option in DyeMaterialOption.All(_localization))
         {
-            for (var i = 0; i < pal.EntryCount; i++)
-            {
-                var keyN = pal.GetEntryKey(i);
-                if (keyN is not { } key) continue;
-                var subCount = pal.LookupSubCount(key) ?? 0;
-                var primaryMat = subCount > 0
-                    ? (pal.LookupSubMaterialName(key, 0) ?? string.Empty)
-                    : string.Empty;
-                MaterialOptions.Add(new DyeMaterialOption(key, primaryMat, subCount));
-            }
+            MaterialOptions.Add(option);
         }
     }
 
@@ -914,6 +891,25 @@ public sealed record DyeMaterialOption(uint Key, string PrimaryMaterialName, int
     public string Display => string.IsNullOrEmpty(PrimaryMaterialName)
         ? $"{Key}"
         : $"{Key} — {PrimaryMaterialName} ({SubCount} sub)";
+
+    /// <summary>
+    /// Every palette tier of the installed game, each labelled with its
+    /// first sub-record's material name ("0 — cloth"). Empty without the table.
+    /// </summary>
+    public static IEnumerable<DyeMaterialOption> All(LocalizationProvider localization)
+    {
+        if (localization.DyeTexturePalleteInfo is not { } pal)
+        {
+            yield break;
+        }
+        for (var i = 0; i < pal.EntryCount; i++)
+        {
+            if (pal.GetEntryKey(i) is not { } key) continue;
+            var subCount = pal.LookupSubCount(key) ?? 0;
+            var primaryMat = subCount > 0 ? (pal.LookupSubMaterialName(key, 0) ?? string.Empty) : string.Empty;
+            yield return new DyeMaterialOption(key, primaryMat, subCount);
+        }
+    }
 }
 
 /// <summary>
@@ -924,6 +920,24 @@ public sealed record DyeMaterialOption(uint Key, string PrimaryMaterialName, int
 public sealed record DyeColorGroupOption(uint Key, string Name, string? DisplayName = null)
 {
     public string Display => DisplayName ?? (string.IsNullOrEmpty(Name) ? $"0x{Key:X8}" : Name);
+
+    /// <summary>Every dye theme of the installed game. Empty without the table.</summary>
+    public static IEnumerable<DyeColorGroupOption> All(LocalizationProvider localization)
+    {
+        if (localization.DyeColorGroupInfo is not { } cg)
+        {
+            yield break;
+        }
+        for (var i = 0; i < cg.EntryCount; i++)
+        {
+            if (cg.GetEntry(i) is not { } e) continue;
+            var (english, secondary) = localization.ResolveDyeThemeName(e.Key);
+            var shown = english is null ? null
+                : secondary is null || secondary == english ? english
+                : $"{english} / {secondary}";
+            yield return new DyeColorGroupOption(e.Key, e.Name, shown is null ? null : $"{shown} ({ShortCode(e.Name)})");
+        }
+    }
 
     /// <summary><c>Her_Color_Group_I</c> → "Her"; <c>Dem_Color_Group_II</c> → "Dem II" (the three Dem themes share a name).</summary>
     public static string ShortCode(string internalName)
