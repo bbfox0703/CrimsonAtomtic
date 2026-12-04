@@ -35,6 +35,7 @@ public static class SaveSchemaNames
     public const string Sharpness = "_sharpness";
     public const string ItemSocketSaveData = "ItemSocketSaveData";
     public const string InventoryKeyType = "InventoryKey";
+    public const string ItemKeyType = "ItemKey";
 
     // ── Dye ─────────────────────────────────────────────────────────────
     public const string DyeSlotNo = "_dyeSlotNo";

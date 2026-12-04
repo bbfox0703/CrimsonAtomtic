@@ -208,6 +208,54 @@ public sealed class FieldValueChoicesTests(GameDataFixture game)
                 .Elements![(int)r.InventoryElementIndex], SaveSchemaNames.ItemList).Elements![(int)r.ItemElementIndex];
     }
 
+    /// <summary>
+    /// "Pick item…" lists every item the game data has, the DLC's marked, and
+    /// only gems for a socket.
+    /// </summary>
+    [Fact]
+    public void ItemPicker_ForAField_ListsBaseAndDlcItems_AndGemsForASocket_Live()
+    {
+        if (game.Localization is not { } localization || localization.ItemCount == 0) return;
+        var all = ItemPickerViewModel.ForField(localization, gemsOnly: false);
+        Assert.Equal(localization.ItemCount, all.TotalItems);
+        all.SearchText = "dlc_";
+        var dlcOnly = LiveEdit.ItemKeys(localization).Count(k => localization.ItemDlcName(k) is not null);
+        Assert.Equal(dlcOnly > 0, all.Results.Count > 0);
+        Assert.All(all.Results, r => Assert.NotNull(r.DlcName));
+
+        var gems = ItemPickerViewModel.ForField(localization, gemsOnly: true);
+        Assert.InRange(gems.TotalItems, 1, all.TotalItems - 1);
+    }
+
+    /// <summary>The edit panel offers "Pick item…" on an item's key, and gems on a socket's.</summary>
+    [Fact]
+    public async Task PickItem_ShowsForAnItemKey_AndNarrowsToGemsInASocket_Live()
+    {
+        if (game.Localization is not { } localization || TestSaves.Newest() is not { } live) return;
+        using var save = new ScratchSave(live);
+        using var native = new NativeSaveLoader();
+        var vm = await LiveEdit.OpenMainAsync(native, localization, save);
+        var item = native.ListInventoryItems(out _).First(r => LiveEdit.FieldOrNull(ItemOf(r), SaveSchemaNames.SocketSaveDataList)
+            is { Elements: { Count: > 0 } sockets } && sockets.Any(s => LiveEdit.Field(s, SaveSchemaNames.ItemKey).Present));
+        await vm.NavigateToInventoryItemAsync(item);
+
+        vm.SelectedField = vm.VisibleFields.Single(f => f.Name == SaveSchemaNames.StackCount);
+        Assert.False(vm.IsSelectedFieldItemKey);
+        vm.SelectedField = vm.VisibleFields.Single(f => f.Name == SaveSchemaNames.TransferredItemKey);
+        Assert.True(vm.IsSelectedFieldItemKey);
+        Assert.False(vm.IsSelectedFieldSocketGem);
+
+        var socketList = vm.CurrentBlock!.Fields.Single(f => f.Name == SaveSchemaNames.SocketSaveDataList);
+        vm.DrillIntoFieldCommand.Execute(socketList);
+        vm.DrillIntoElementCommand.Execute(socketList.Elements!.First(s => LiveEdit.Field(s, SaveSchemaNames.ItemKey).Present));
+        vm.SelectedField = vm.VisibleFields.Single(f => f.Name == SaveSchemaNames.ItemKey);
+        Assert.True(vm.IsSelectedFieldSocketGem);
+
+        BlockDetails ItemOf(InventoryItemRecord r) =>
+            LiveEdit.Field(LiveEdit.Field(native.LoadBlockDetails(save.Path, (int)r.BlockIndex), SaveSchemaNames.InventoryList)
+                .Elements![(int)r.InventoryElementIndex], SaveSchemaNames.ItemList).Elements![(int)r.ItemElementIndex];
+    }
+
     [Fact]
     public void ARowWithoutChoices_KeepsThePlainTextbox()
     {

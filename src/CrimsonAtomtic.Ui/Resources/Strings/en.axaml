@@ -556,6 +556,9 @@
   <sys:String x:Key="CharacterPickerColPick">Pick</sys:String>
   <sys:String x:Key="EditPanelPickCharacter">Pick character…</sys:String>
   <sys:String x:Key="EditPanelPickCharacterTip">Open the character picker dialog. Select a row to fill the textbox with that CharacterKey value; click Apply to commit.</sys:String>
+  <sys:String x:Key="EditPanelPickItem">Pick item…</sys:String>
+  <sys:String x:Key="EditPanelPickItemTip">Open the item picker: base-game and DLC items, gems only for a socket. Pick a row to fill the textbox with that ItemKey; click Apply to commit.</sys:String>
+  <sys:String x:Key="ItemPickerPickFieldTip">Fill the field's textbox with this item's key; Apply writes it.</sys:String>
 
   <!-- Browse-localization dialog -->
   <sys:String x:Key="LocalizationWindowTitle">Browse localization</sys:String>

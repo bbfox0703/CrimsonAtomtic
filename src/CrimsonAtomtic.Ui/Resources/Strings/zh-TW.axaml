@@ -562,6 +562,9 @@
   <sys:String x:Key="CharacterPickerColPick">選擇</sys:String>
   <sys:String x:Key="EditPanelPickCharacter">選擇角色…</sys:String>
   <sys:String x:Key="EditPanelPickCharacterTip">開啟角色選擇對話框。選一列以填入該 CharacterKey 值到文字框；按 Apply 寫入。</sys:String>
+  <sys:String x:Key="EditPanelPickItem">選擇道具…</sys:String>
+  <sys:String x:Key="EditPanelPickItemTip">開啟道具選擇對話框：本體與 DLC 的道具，鑲嵌孔只列寶石。選一列以填入該 ItemKey 值到文字框；按 Apply 寫入。</sys:String>
+  <sys:String x:Key="ItemPickerPickFieldTip">把這個道具的鍵值填入欄位的文字框，按「套用」才寫入。</sys:String>
 
   <!-- Browse-localization dialog -->
   <sys:String x:Key="LocalizationWindowTitle">瀏覽本地化字串</sys:String>

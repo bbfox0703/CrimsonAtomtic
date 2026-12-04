@@ -80,6 +80,19 @@ public sealed partial class ItemPickerViewModel : ObservableObject
     }
 
     /// <summary>
+    /// A picker whose per-row button picks an item for an <c>ItemKey</c>
+    /// field. It lists what the item table lists, DLC items included and
+    /// marked; <paramref name="gemsOnly"/> narrows it to gems, for a socket.
+    /// </summary>
+    public static ItemPickerViewModel ForField(LocalizationProvider localization, bool gemsOnly) =>
+        new(localization, gemsOnly ? key => localization.IsGem(key) == true : null)
+        {
+            ActionButtonLabel = UiText.Get("GemPickerPick", "Pick"),
+            ActionButtonTooltip = UiText.Get("ItemPickerPickFieldTip",
+                "Fill the field's textbox with this item's key; Apply writes it."),
+        };
+
+    /// <summary>
     /// User's currently-active secondary language, captured at dialog
     /// open. Null when only English is loaded. Changing the secondary
     /// after this dialog is open won't refresh the cached rows — close

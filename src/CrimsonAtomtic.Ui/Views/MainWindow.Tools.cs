@@ -401,6 +401,26 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// "Pick item…": the item picker as a dialog whose row button closes it
+    /// with that item's key, written to the textbox for the user to Apply.
+    /// </summary>
+    private async void OnPickItemClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel { SelectedField: { } field } vm
+            || vm.Localization.ItemCount == 0)
+        {
+            return;
+        }
+        var picker = ItemPickerViewModel.ForField(vm.Localization, vm.IsSelectedFieldSocketGem);
+        var dlg = new ItemPickerWindow { DataContext = picker };
+        picker.AddItemRequested += key => dlg.Close(key);
+        if (await dlg.ShowDialog<uint?>(this) is { } key)
+        {
+            field.RawText = key.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+
     private void OnBrowseItemsClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel vm)
