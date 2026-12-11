@@ -28,6 +28,16 @@ read from the top.
 
 -----
 
+## 2026-12-11 (no release) — The release runbook checks the game version in CLAUDE.md and README
+
+- **What changes:** the pre-flight of [release-process.md](release-process.md) reads the game version from
+  root `CLAUDE.md` ("currently **X.YY**") and `README.md` (badge and intro) on `origin/main`; both must name
+  `VerMajor.VerMinor`, and a miss is fixed through `dev` → PR → `main` before tagging.
+- **Why:** the 2.07 alignment left `CLAUDE.md` at 2.06 until the user asked for it (the user's request).
+- **Code:** none. **Tests:** not run (docs only).
+
+-----
+
 ## 2026-12-11 (v2.07.01) — Game 2.07, Edit field dropdowns and Pick item… released
 
 - **What changes:** the entries below down to v2.06.05's: game 2.07, the Edit field dropdowns (marital

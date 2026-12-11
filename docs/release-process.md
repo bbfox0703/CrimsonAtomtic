@@ -25,6 +25,8 @@ git show origin/main:build_number.txt
 git show origin/main:vendor/crimson-rs.ref   # the crimson-rs commit CI will build …
 git -C vendor/crimson-rs rev-parse HEAD       # … vs what you tested
 gh run list --workflow ci.yml --branch main --limit 1   # main's last CI run must be green
+git show origin/main:CLAUDE.md | grep -o 'currently \*\*[0-9.]*\*\*'   # the game version …
+git show origin/main:README.md | grep -oE 'currently [0-9.]+|1\.05%E2%80%93[0-9.]+' | sort -u   # … in both docs
 ```
 
 - **Tag name = the build identity**: `v<VerMajor>.<VerMinor, 2 digits>.<VerPatch, 2 digits>`
@@ -38,6 +40,11 @@ gh run list --workflow ci.yml --branch main --limit 1   # main's last CI run mus
 - **crimson-rs**: CI builds the commit in `vendor/crimson-rs.ref`, never
   GitHub `main`. If the two SHAs differ, run `vendor/update_vendors.ps1`, test,
   and merge the updated ref first.
+- **Game version in the docs**: root `CLAUDE.md` ("currently **X.YY**") and
+  `README.md` (the Game Version badge and every "currently X.YY" / "X.YY" in
+  its intro) must name `<VerMajor>.<VerMinor, 2 digits>`. A game minor bump
+  changes them in the alignment PR; if one was missed, fix it through `dev` →
+  PR → `main` before tagging.
 - **SDK**: CI installs exactly the SDK in `global.json`, so a new .NET patch
   cannot break the release; bumping it is a PR that also moves the
   `runtime.win-x64.Microsoft.DotNet.ILCompiler` pin.
