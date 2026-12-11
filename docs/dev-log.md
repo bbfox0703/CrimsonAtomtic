@@ -28,6 +28,22 @@ read from the top.
 
 -----
 
+## 2026-12-11 (v2.07.02) — Game 2.07.01 support released
+
+- **What changes:** the entry below: the editor reads game 2.07.01, and 2.07.00 keeps working. One
+  player-facing bullet in each language, pointing at v2.07.01's notes for what else is new.
+- **Release:** `VerMinor` 7, `VerPatch` 2 (game 2.07.01); PR #77; tag → `1eb8ee6` (PR #77 merge); CI run
+  `48778884994`; crimson-rs `454c9bc`; exe `2.7.2.39`; zip 22,521,039 B, sha256
+  `14b406f0cbb1bcaecd5e0717f27f5bfdcf72ccc3a875a5a709686e59748d9a88`, equal to the asset's GitHub digest
+  and the run log. Body = the bilingual notes only. Published 2026-12-11T13:32:46Z, Latest.
+- **Not verified:** the zip was published without the download checks (file list, exe version, launch); the
+  run log reports four files and no `crimson_rs.dll`. A local AOT build of the same version was built.
+  Nothing was loaded in the game.
+- **Tests:** the live suite, 618 green, against the 2.07.01 install. CI: 618 green, with the live tests
+  skipping.
+
+-----
+
 ## 2026-12-11 (no release) — Game 2.07.01 checked (content only); version 2.07.02
 
 - **What changes:** nothing a player sees beyond the version: the editor reads game 2.07.01 (paver
