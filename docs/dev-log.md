@@ -34,6 +34,7 @@ read from the top.
   schema names the field `_dyeSlotNoOrGroupNo` instead of `_dyeSlotNo`. In v2.07.01 and v2.07.02, on such a
   save, every slot read as unnumbered and "+ Add" failed (the batch rolled back, so nothing was written);
   colour Apply and Remove worked. Older saves keep the old name and work as before.
+- **Version:** `VerPatch` 2 → **3**, so the release for it is v2.07.03 (the user's request).
 - **How:** `SaveSchemaNames.DyeSlotNoOrGroupNo` beside `DyeSlotNo`, and `IsDyeSlotNo` matches either; the
   four lookups in `DyeEditorViewModel` and `DyeSlotEditorViewModel` go through it.
 - **Found by:** the pool's first 2.07 saves (`crimson-rs-private`, `saves/crimsonatomtic/2.07.01/1-main` from
