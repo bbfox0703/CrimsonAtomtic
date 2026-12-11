@@ -28,6 +28,23 @@ read from the top.
 
 -----
 
+## 2026-12-11 (v2.07.01) — Game 2.07, Edit field dropdowns and Pick item… released
+
+- **What changes:** the entries below down to v2.06.05's: game 2.07, the Edit field dropdowns (marital
+  state, affinity, items, unset) and Pick item…. Five player-facing bullets in each language; the fifth, the
+  user's, says the user answers for edited data and the editing aids were tested by the author alone.
+- **Release:** `VerMinor` 7, `VerPatch` 1 (game 2.07.00); PR #74; tag → `4fa00b6` (PR #74 merge); CI run
+  `48696141332`; crimson-rs `3de13f1`; exe `2.7.1.39`; zip 22,521,064 B, sha256
+  `6d524883729ddadd7f550a6235c2e6c56b6978b7bd6f4b8265c12c6a95cbe225`, equal to the asset's GitHub digest
+  and the run log. Body = the bilingual notes only. Published 2026-12-11T02:17:14Z, Latest.
+- **Not verified:** the zip was published without the download checks (file list, exe version, launch); the
+  run log reports four files and no `crimson_rs.dll`. A local AOT build of the same version was launched.
+  Nothing was loaded in the game.
+- **Tests:** the live suite, 617 green, against the 2.07.00 install. CI: 617 green, with the live tests
+  skipping.
+
+-----
+
 ## 2026-12-11 (no release) — Game 2.07: crimson-rs vendored at 3de13f1, version 2.07.01
 
 - **What changes:** the editor reads game 2.07.00 (paver `2/7/0/0xa075a992`, `dlc_01` revision 13) and warns

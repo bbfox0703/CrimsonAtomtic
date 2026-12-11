@@ -8,13 +8,15 @@
 > **[status-archive.md](status-archive.md)**. Look there only when you need
 > the history behind a decision.
 >
-> Last updated: **2026-12-11** — the editor is aligned to game **2.07.00**
-> (paver `2/7/0/0xa075a992`, `dlc_01` revision 13) on `dev`, not released:
-> crimson-rs vendored at `3de13f1`, the csproj stamps `2.7.1`. 2.06.x
-> installs now get the version warning. The latest release is still
-> v2.06.05 (game 2.06.01), which warns on a 2.07 install. **Next task:
-> release v2.07.01** when the user asks, or check the items under "Not yet
-> checked in-game" below.
+> Last updated: **2026-12-11** — the editor is checked against game
+> **2.07.00** (paver `2/7/0/0xa075a992`, `dlc_01` revision 13), and **v2.07.01
+> is tagged, built and PUBLISHED** (2026-12-11T02:17:14Z, marked Latest): tag →
+> `4fa00b6` (PR #74 merge), CI run `48696141332`, crimson-rs `3de13f1`, exe
+> `2.7.1.39`, zip 22,521,064 B, sha256 `6d524883…e225` (equal to the asset's
+> GitHub digest and the run log). The zip was not downloaded and checked
+> before publishing, and nothing in this release was loaded in the game. It
+> ships game 2.07, the Edit field dropdowns and Pick item…. **Next task: pick
+> from the backlog**, or check the items under "Not yet checked in-game" below.
 >
 > **History moved to [dev-log.md](dev-log.md) (2026-11-28):** the
 > per-version narratives that used to follow here (2.00 to 2.06) and the
@@ -22,13 +24,13 @@
 
 ## Current state
 
-As of 2026-12-01. What shipped, release by release, is in
+As of 2026-12-11. What shipped, release by release, is in
 [dev-log.md](dev-log.md).
 
-- **Release: v2.06.05 is the current Latest** (published
-  2026-12-01T15:14:34Z; tag → `62fb78d`, exe `2.6.5.36`; full record in the
-  dev log). The csproj now stamps `2.7.1`, so the next release is
-  **v2.07.01**; a game minor bump resets `VerPatch` to 1.
+- **Release: v2.07.01 is the current Latest** (published
+  2026-12-11T02:17:14Z; tag → `4fa00b6`, exe `2.7.1.39`; full record in the
+  dev log). The csproj stamps `2.7.1`, so the next editor-only release is
+  **v2.07.02**; a game minor bump resets `VerPatch` to 1.
 - **Game: aligned to 2.07, checked on 2.07.00** (paver `2/7/0/0xa075a992`,
   `dlc_01` revision 13, Steam build 27279318). 2.06.x is incompatible
   (iteminfo pages gained an inline condition and a byte). The compatibility
