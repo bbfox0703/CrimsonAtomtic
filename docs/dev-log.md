@@ -28,6 +28,22 @@ read from the top.
 
 -----
 
+## 2026-12-11 (v2.07.03) — Dye editing on 2.07 saves released
+
+- **What changes:** the entry below: the dye editors read and add slots on a save written by game 2.07. One
+  player-facing bullet in each language.
+- **Release:** `VerMinor` 7, `VerPatch` 3 (game 2.07.01); PR #79; tag → `663fe31` (PR #79 merge); CI run
+  `48805448592`; crimson-rs `454c9bc`; exe `2.7.3.39`; zip 22,522,420 B, sha256
+  `dd203d26507cdebd948e1827418e51d156195ed55b7bc49d9e8feabc7125a4f0`, equal to the asset's GitHub digest
+  and the run log. Body = the bilingual notes only. Published 2026-12-11T14:48:51Z, Latest.
+- **Not verified:** the zip was published without the download checks (file list, exe version, launch); the
+  run log reports four files and no `crimson_rs.dll`. A local AOT build of the same version was built.
+  Nothing was loaded in the game.
+- **Tests:** the live suite, 622 green, against the 2.07.01 install and the pool's 2.07.01 saves. CI: 622
+  green, with the live tests skipping.
+
+-----
+
 ## 2026-12-11 (no release) — 2.07.01 saves in the pool; the dye editor reads the renamed slot field
 
 - **What changes:** the dye editors read and write the slot of a save written by game 2.07: that save's

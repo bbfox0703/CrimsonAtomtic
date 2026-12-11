@@ -10,16 +10,15 @@
 >
 > Last updated: **2026-12-11** — the editor is checked against game
 > **2.07.01** (paver `2/7/1/0xa35cf97b`, `dlc_01` revision 14; content only,
-> crimson-rs vendored at `454c9bc`), and **v2.07.02 is tagged, built and
-> PUBLISHED** (2026-12-11T13:32:46Z, marked Latest): tag → `1eb8ee6` (PR #77
-> merge), CI run `48778884994`, exe `2.7.2.39`, zip 22,521,039 B, sha256
-> `14b406f0…8d9a88` (equal to the asset's GitHub digest and the run log). The
-> zip was not downloaded and checked before publishing, and nothing in this
-> release was loaded in the game. On a save written by game 2.07 its dye
-> editors cannot read or add a slot (the field was renamed
-> `_dyeSlotNoOrGroupNo`). The fix is merged and the csproj stamps `2.7.3`:
-> **v2.07.03 is prepared, not tagged**. **Next task: release v2.07.03** when
-> the user asks, or check the items under "Not yet checked in-game" below.
+> crimson-rs vendored at `454c9bc`), and **v2.07.03 is tagged, built and
+> PUBLISHED** (2026-12-11T14:48:51Z, marked Latest): tag → `663fe31` (PR #79
+> merge), CI run `48805448592`, exe `2.7.3.39`, zip 22,522,420 B, sha256
+> `dd203d26…25a4f0` (equal to the asset's GitHub digest and the run log). It
+> fixes the dye editors on saves written by game 2.07 (the slot field was
+> renamed `_dyeSlotNoOrGroupNo`). The zip was not downloaded and checked
+> before publishing, and nothing in this release was loaded in the game.
+> **Next task: pick from the backlog**, or check the items under "Not yet
+> checked in-game" below.
 >
 > **History moved to [dev-log.md](dev-log.md) (2026-11-28):** the
 > per-version narratives that used to follow here (2.00 to 2.06) and the
@@ -30,10 +29,10 @@
 As of 2026-12-11. What shipped, release by release, is in
 [dev-log.md](dev-log.md).
 
-- **Release: v2.07.02 is the current Latest** (published
-  2026-12-11T13:32:46Z; tag → `1eb8ee6`, exe `2.7.2.39`; full record in the
-  dev log). The csproj stamps `2.7.3`: **v2.07.03 is prepared, not
-  tagged**; a game minor bump resets `VerPatch` to 1.
+- **Release: v2.07.03 is the current Latest** (published
+  2026-12-11T14:48:51Z; tag → `663fe31`, exe `2.7.3.39`; full record in the
+  dev log). The csproj stamps `2.7.3`, so the next editor-only release is
+  **v2.07.04** after a `VerPatch` bump; a game minor bump resets `VerPatch` to 1.
 - **Game: aligned to 2.07, checked on 2.07.01** (paver `2/7/1/0xa35cf97b`,
   `dlc_01` revision 14, Steam build 27311695). 2.07.00 stays compatible
   (patch floor 0); 2.06.x is incompatible
