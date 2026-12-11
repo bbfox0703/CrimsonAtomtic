@@ -22,11 +22,22 @@ namespace CrimsonAtomtic.Tests;
 /// </summary>
 public sealed class NativePaverReaderTests
 {
-    /// <summary>Bit-for-bit copy of the live 2.07.00 install's paver. Since
+    /// <summary>Bit-for-bit copy of the live 2.07.01 install's paver. Since
     /// 2.04 a DLC list sits ahead of <c>build</c>: <c>u32</c> count, then
     /// <c>u32</c> length + name + <c>u32</c> revision per DLC, so <c>build</c>
-    /// (0xA075A992 LE) is at the end of the file.</summary>
-    private static readonly byte[] Paver_2_07_00_Live =
+    /// (0xA35CF97B LE) is at the end of the file.</summary>
+    private static readonly byte[] Paver_2_07_01_Live =
+    [
+        0x02, 0x00, 0x07, 0x00, 0x01, 0x00,
+        0x01, 0x00, 0x00, 0x00,
+        0x06, 0x00, 0x00, 0x00, (byte)'d', (byte)'l', (byte)'c', (byte)'_', (byte)'0', (byte)'1',
+        0x0e, 0x00, 0x00, 0x00,
+        0x7b, 0xf9, 0x5c, 0xa3,
+    ];
+
+    /// <summary>The 2.07.00 install's paver. 2.07.01 changed content only,
+    /// so an install that has not updated must stay compatible.</summary>
+    private static readonly byte[] Paver_2_07_00 =
     [
         0x02, 0x00, 0x07, 0x00, 0x00, 0x00,
         0x01, 0x00, 0x00, 0x00,
@@ -58,22 +69,36 @@ public sealed class NativePaverReaderTests
         [0x01, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
 
     [Fact]
-    public void TryReadFromBytes_HappyPath_Returns_2_07_00_Live()
+    public void TryReadFromBytes_HappyPath_Returns_2_07_01_Live()
     {
         if (!File.Exists("crimson_rs.dll"))
         {
             return;
         }
-        var v = NativePaverReader.TryReadFromBytes(Paver_2_07_00_Live);
+        var v = NativePaverReader.TryReadFromBytes(Paver_2_07_01_Live);
         Assert.NotNull(v);
         Assert.Equal(2, v!.Value.Major);
         Assert.Equal(7, v.Value.Minor);
-        Assert.Equal(0, v.Value.Patch);
-        Assert.Equal(0xa075a992u, v.Value.Build);
+        Assert.Equal(1, v.Value.Patch);
+        Assert.Equal(0xa35cf97bu, v.Value.Build);
         Assert.True(v.Value.IsCompatibleWithParser,
-            "2.07.00 should be compatible with the current parser target 2.7");
-        Assert.Equal("2.07.00", v.Value.ShortVersionString);
-        Assert.Equal("2.07.00 build 0xa075a992", v.Value.DisplayString);
+            "2.07.01 should be compatible with the current parser target 2.7");
+        Assert.Equal("2.07.01", v.Value.ShortVersionString);
+        Assert.Equal("2.07.01 build 0xa35cf97b", v.Value.DisplayString);
+    }
+
+    [Fact]
+    public void TryReadFromBytes_EarlierPatchOfTheTargetMinor_StaysCompatible()
+    {
+        if (!File.Exists("crimson_rs.dll"))
+        {
+            return;
+        }
+        var v = NativePaverReader.TryReadFromBytes(Paver_2_07_00);
+        Assert.NotNull(v);
+        Assert.Equal("2.07.00 build 0xa075a992", v!.Value.DisplayString);
+        Assert.True(v.Value.IsCompatibleWithParser,
+            "2.07.00 and 2.07.01 share every layout, so both must be compatible");
     }
 
     /// <summary>

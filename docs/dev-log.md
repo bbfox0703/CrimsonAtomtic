@@ -28,6 +28,21 @@ read from the top.
 
 -----
 
+## 2026-12-11 (no release) — Game 2.07.01 checked (content only); version 2.07.02
+
+- **What changes:** nothing a player sees beyond the version: the editor reads game 2.07.01 (paver
+  `2/7/1/0xa35cf97b`, `dlc_01` revision 14) as it read 2.07.00, and 2.07.00 stays compatible (patch floor 0).
+  `VerPatch` 1 → **2**, so the release for it is v2.07.02 (the user's request).
+- **How:** crimson-rs vendored `3de13f1` → `454c9bc` (PR #138 to #140: 2.07.01 validated, CE scripts and
+  docs). No Rust source changed between the two, so the built library is the same code. The paver pins:
+  live → 2.07.01, and 2.07.00 is pinned as still compatible.
+- **Found on the way (crimson-rs's check):** all 277 base static-info files are byte-identical to 2.07; in
+  `dlc_01` one condition was rekeyed. The 65 key snapshots and the CE item IDs equal 2.07's.
+- **Not verified:** no 2.07-written save is in the pool yet; nothing was loaded in the game.
+- **Tests:** 618 C# (the earlier-patch pin is back) against the live 2.07.01 install, 53 Python, ruff clean.
+
+-----
+
 ## 2026-12-11 (no release) — The release runbook checks the game version in CLAUDE.md and README
 
 - **What changes:** the pre-flight of [release-process.md](release-process.md) reads the game version from
