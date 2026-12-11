@@ -2,7 +2,7 @@
 
 ## Current install
 
-`D:\SteamLibrary\steamapps\common\Crimson Desert` — **version 2.07.00**
+`D:\SteamLibrary\steamapps\common\Crimson Desert` — **version 2.07.01**
 
 Top-level layout:
 
@@ -31,10 +31,11 @@ Crimson Desert/
   patch. **Game 2.00 is the first major bump, and it RESETS the minor**
   (1.18 → 2.00 is `18` → `0`), so a bare minor no longer identifies a schema:
   minor `0` means 2.00 today and would have meant a hypothetical 1.00
-  yesterday. Live 2.07.00 install:
-  `02 00 07 00 00 00 01 00 00 00 06 00 00 00 "dlc_01" 0d 00 00 00 92 a9 75 a0`
-  → major 2, minor 7, patch 0, DLC `dlc_01` revision 13, build `0xa075a992`.
-  (2.06.01 was `02 00 06 00 01 00 …` with `dlc_01` revision 12, build
+  yesterday. Live 2.07.01 install:
+  `02 00 07 00 01 00 01 00 00 00 06 00 00 00 "dlc_01" 0e 00 00 00 7b f9 5c a3`
+  → major 2, minor 7, patch 1, DLC `dlc_01` revision 14, build `0xa35cf97b`.
+  (2.07.00 was `02 00 07 00 00 00 …` with `dlc_01` revision 13, build
+  `0xa075a992`; 2.06.01 was `02 00 06 00 01 00 …` with `dlc_01` revision 12, build
   `0x79e93f75`; 2.06.00 was `02 00 06 00 00 00 …` with `dlc_01` revision 11, build
   `0xe1bd9840`; 2.05.01 was `02 00 05 00 01 00 …` with `dlc_01` revision 9, build
   `0x4ef4be86`; 2.05.00 was `02 00 05 00 00 00 …` with `dlc_01` revision 8, build
@@ -274,3 +275,7 @@ Editor side: the paver pins (live → 2.06.01; 2.06.00 pinned as still compatibl
 **2.06.01 → 2.07 adds an inline condition to every iteminfo page.** Vendored from `crimson-rs` `main` at `3de13f1` (PR #137), validated against the live install (paver `2/7/0/0xa075a992`, `dlc_01` revision 13, Steam build 27279318, 2026-12-11). Each `PageData` element gained an inline condition (`00` none, `01` + bytecode) and a `u8` before its trailing byte; only 1000604 `Quest_WantedPaper_0103` carries a condition. The body-only iteminfo loader reads through `item_info::read_item`, so no C ABI signature changed. Target minor 7, `CompatibleMinors` `{7}`, `ParserMinPatch` `0`: 2.06.x is incompatible. Content: base iteminfo rows 2,183–2,365 and 2,805–2,814 reordered (same keys), `iteminfo.dlc_01` lost 16 DLC-only items, and `missioninfo.dlc_01` lost six missions (1004818–1004823). Two 2.07 saves decode with no undecoded range in crimson-rs.
 
 Editor side: the paver pins and the version (`VerMinor` 7, `VerPatch` 1). The six removed missions show as bare keys in a 2.06.01 save, which the key-coverage baseline now allows.
+
+**2.07 → 2.07.01 is content-only: no layout the editor reads moved.** Vendored from `crimson-rs` `main` at `454c9bc` (the 2.07.01 work is PR #140, no parser code), validated against the live install (paver `2/7/1/0xa35cf97b`, `dlc_01` revision 14, Steam build 27311695, 2026-12-11). `ParserMinPatch` stays `0`, so 2.07.00 reads the same. All 277 base static-info files and the English PALOC are byte-identical to 2.07; in `dlc_01` one condition was rekeyed (0xF8007 → 0xF8008) with the event handler that refers to it. Item keys and CE item IDs are unchanged.
+
+Editor side: the paver pins (live → 2.07.01; 2.07.00 pinned as still compatible) and `VerPatch` 1 → 2 for the release.
