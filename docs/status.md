@@ -15,7 +15,10 @@
 > merge), CI run `48778884994`, exe `2.7.2.39`, zip 22,521,039 B, sha256
 > `14b406f0…8d9a88` (equal to the asset's GitHub digest and the run log). The
 > zip was not downloaded and checked before publishing, and nothing in this
-> release was loaded in the game. **Next task: pick from the backlog**, or
+> release was loaded in the game. On a save written by game 2.07 its dye
+> editors cannot read or add a slot (the field was renamed
+> `_dyeSlotNoOrGroupNo`); the fix is on `dev`, not released. **Next task:
+> release it as v2.07.03** (bump `VerPatch` first) when the user asks, or
 > check the items under "Not yet checked in-game" below.
 >
 > **History moved to [dev-log.md](dev-log.md) (2026-11-28):** the
@@ -56,8 +59,9 @@ As of 2026-12-11. What shipped, release by release, is in
   `rollForward: disable`), ILCompiler pin 10.0.15. SkiaSharp 3.119.4, HarfBuzzSharp 8.3.1.5 and
   Tmds.DBus.Protocol 0.94.2 stay at the versions Avalonia 12.2 is built
   against; `Directory.Packages.props` says why.
-- **Health:** 618 C# and 53 Python tests green on 2026-12-11 (`dev`), against the live
-  2.07.01 install, about 9 min for the C# suite; AOT publish without warnings.
+- **Health:** 622 C# and 53 Python tests green on 2026-12-11 (`dev`), against the live
+  2.07.01 install and the pool's 2.07.01 saves, about 9 min for the C# suite; AOT
+  publish without warnings.
 - **Code audit 2026-11-28:** fixed except what waits on data or an in-game check;
   the open rows are in [the control table](code-audit-2026-11-28-control.md).
 - **Not yet checked in-game:** everything from v2.06.03 on; dye slot add / remove, Add Item learning the

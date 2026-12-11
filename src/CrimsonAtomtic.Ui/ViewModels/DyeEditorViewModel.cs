@@ -174,7 +174,7 @@ public sealed partial class DyeEditorViewModel : ObservableObject
         return null;
     }
 
-    /// <summary>The field index of <c>_dyeSlotNo</c> in the element at <paramref name="path"/>, or null.</summary>
+    /// <summary>The field index of the dye slot field in the element at <paramref name="path"/>, or null.</summary>
     private int? FindDyeSlotNoField(DyeEditorItemRow row, PathStep[] path)
     {
         BlockDetails? at = _loader.LoadBlockDetails(_savePath, row.BlockIndex);
@@ -185,7 +185,7 @@ public sealed partial class DyeEditorViewModel : ObservableObject
                 ? (step.ElementIndex < list.Count ? list[(int)step.ElementIndex] : null)
                 : field?.Child;
         }
-        return at is null ? null : SaveFieldValues.Field(at, SaveSchemaNames.DyeSlotNo)?.FieldIndex;
+        return at?.Fields.FirstOrDefault(f => SaveSchemaNames.IsDyeSlotNo(f.Name))?.FieldIndex;
     }
 
     partial void OnSearchTextChanged(string? value) => ApplyFilter();

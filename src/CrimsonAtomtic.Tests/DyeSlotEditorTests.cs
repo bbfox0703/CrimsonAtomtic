@@ -376,8 +376,8 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
         var after = h.ElementsOnDisk();
         Assert.Equal(before.Select(LiveEdit.Dump), after.Take(before.Count).Select(LiveEdit.Dump));
         Assert.Equal(before.Count + 1, after.Count);
-        Assert.Equal(pick.SlotIndex, LiveEdit.Scalar(after[^1], SaveSchemaNames.DyeSlotNo));
-        Assert.All(after[^1].Fields.Where(f => f.Name != SaveSchemaNames.DyeSlotNo),
+        Assert.Equal(pick.SlotIndex, LiveEdit.Scalar(LiveEdit.DyeSlotField(after[^1])));
+        Assert.All(after[^1].Fields.Where(f => !SaveSchemaNames.IsDyeSlotNo(f.Name)),
             f => Assert.False(f.Present, $"{f.Name} was copied from element 0"));
     }
 
@@ -422,7 +422,7 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
     public async Task AddSlotZero_ClonedFromANumberedSlot_HasNoSlotNumber()
     {
         using var h = await FindAsync((_, elements, row) => elements.Count > 1
-            && elements.Any(e => LiveEdit.Field(e, SaveSchemaNames.DyeSlotNo).Present)
+            && elements.Any(e => LiveEdit.DyeSlotField(e).Present)
             && game.Localization!.LookupDyeSlotNumbers(row.ItemKey)?.Contains(0) == true);
         if (h is null) return;
         for (var i = h.Vm.Slots.Count - 1; i >= 0; i--)
@@ -432,12 +432,12 @@ public sealed class DyeSlotEditorTests(GameDataFixture game)
                 await h.Vm.Slots[i].RemoveCommand.ExecuteAsync(null);
             }
         }
-        Assert.True(LiveEdit.Field(h.Elements()[0], SaveSchemaNames.DyeSlotNo).Present);
+        Assert.True(LiveEdit.DyeSlotField(h.Elements()[0]).Present);
 
         h.Vm.SelectedAddSlot = h.Vm.AddableSlots.Single(s => s.SlotIndex == 0);
         await h.Vm.AddSlotCommand.ExecuteAsync(null);
 
-        Assert.False(LiveEdit.Field(h.ElementsOnDisk()[^1], SaveSchemaNames.DyeSlotNo).Present);
+        Assert.False(LiveEdit.DyeSlotField(h.ElementsOnDisk()[^1]).Present);
     }
 
     [Fact]

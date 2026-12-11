@@ -145,6 +145,10 @@ internal static class LiveEdit
     public static DecodedFieldRow Field(BlockDetails block, string name) =>
         block.Fields.First(f => string.Equals(f.Name, name, StringComparison.Ordinal));
 
+    /// <summary>A dye element's slot field, under whichever name the save's schema gives it.</summary>
+    public static DecodedFieldRow DyeSlotField(BlockDetails block) =>
+        block.Fields.First(f => SaveSchemaNames.IsDyeSlotNo(f.Name));
+
     public static DecodedFieldRow? FieldOrNull(BlockDetails block, string name) =>
         block.Fields.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.Ordinal));
 

@@ -172,7 +172,7 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
                 var slotSet = false;
                 foreach (var f in element.Fields)
                 {
-                    if (f.Name == SaveSchemaNames.DyeSlotNo)
+                    if (SaveSchemaNames.IsDyeSlotNo(f.Name))
                     {
                         // The game stores dye slot 0 as an absent _dyeSlotNo.
                         if (pick.SlotIndex == 0)
@@ -338,7 +338,8 @@ public sealed partial class DyeSlotEditorViewModel : ObservableObject
         {
             switch (f.Name)
             {
-                case SaveSchemaNames.DyeSlotNo:            ix.SlotNo = f.FieldIndex; break;
+                case SaveSchemaNames.DyeSlotNo:
+                case SaveSchemaNames.DyeSlotNoOrGroupNo:   ix.SlotNo = f.FieldIndex; break;
                 case SaveSchemaNames.DyeColorR:            ix.R = f.FieldIndex; break;
                 case SaveSchemaNames.DyeColorG:            ix.G = f.FieldIndex; break;
                 case SaveSchemaNames.DyeColorB:            ix.B = f.FieldIndex; break;
@@ -651,6 +652,7 @@ public sealed partial class DyeSlotRow : ObservableObject
             switch (f.Name)
             {
                 case SaveSchemaNames.DyeSlotNo:
+                case SaveSchemaNames.DyeSlotNoOrGroupNo:
                     if (f.Present && TryParseI8(f.Value, out var sn)) slotNo = sn;
                     break;
                 case SaveSchemaNames.DyeColorR:

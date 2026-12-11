@@ -12,6 +12,18 @@ namespace CrimsonAtomtic.Tests;
 /// </summary>
 public sealed class DyeSlotNumberTests
 {
+    /// <summary>
+    /// The pool's newest saves carry only the 2.07 name, so the editor tests
+    /// alone would not notice the older name dropping out.
+    /// </summary>
+    [Theory]
+    [InlineData("_dyeSlotNo", true)]
+    [InlineData("_dyeSlotNoOrGroupNo", true)]
+    [InlineData("_dyeColorR", false)]
+    [InlineData(null, false)]
+    public void DyeSlotField_MatchesBothSchemaNames(string? name, bool expected) =>
+        Assert.Equal(expected, SaveSchemaNames.IsDyeSlotNo(name));
+
     private static LocalizationProvider? LiveOrSkip()
     {
         if (!File.Exists("crimson_rs.dll")
