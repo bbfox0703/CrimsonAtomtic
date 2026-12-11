@@ -28,6 +28,28 @@ read from the top.
 
 -----
 
+## 2026-12-11 (no release) — Game 2.07: crimson-rs vendored at 3de13f1, version 2.07.01
+
+- **What changes:** the editor reads game 2.07.00 (paver `2/7/0/0xa075a992`, `dlc_01` revision 13) and warns
+  on a 2.06.x install, whose iteminfo the parser no longer reads. Title and exe say **2.07.01**
+  (`VerMinor` 6 → 7, `VerPatch` 5 → 1).
+- **How:** crimson-rs PR #137 (`3de13f1`): every iteminfo `PageData` element gained an inline condition and a
+  `u8`; the body-only loader uses `item_info::read_item`, so the C ABI calls are unchanged.
+  `PARSER_TARGET_GAMEDATA_MINOR` 6 → 7, patch floor 0. The C# gate reads both from the ABI, so the only C#
+  edits are the paver pins (live → 2.07.00, previous → 2.06.01, future → 2.08) and the version.
+- **Found on the way:** 2.07 removes six DLC missions, 1004818–1004823 (`missioninfo.dlc_01` 6,949 → 6,943
+  keys; the base table is unchanged). The newest pool save (2.06.01) still holds them, so they show as bare
+  keys; the key-coverage baseline for `MissionKey` goes 5 → 11 (the five before: 1000194 and 1000444, in
+  neither table on 2.06.01 or 2.07, and three keys just under 2^32). The 1,349 CE item IDs that moved are
+  crimson-rs's table; nothing here keys on an iteminfo row index.
+- **Not verified:** no 2.07-written save is in the pool (the tests ran on the 2.06.01 saves against 2.07
+  data); nothing was loaded or saved in the game. The AOT build was launched: title `v2.07.01.39`, no
+  version warning.
+- **Tests:** 617 C# (the paver test for an earlier patch of the target minor went, as 2.07 has none) and 53
+  Python green, ruff clean; AOT publish without warnings.
+
+-----
+
 ## 2026-12-04 (no release) — Pick item… in the field editor
 
 - **What changes:** an `ItemKey` field in the field editor (`_itemKey`, `_transferredItemKey`, a socket's or a

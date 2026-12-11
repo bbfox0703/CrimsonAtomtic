@@ -2,7 +2,7 @@
 
 ## Current install
 
-`D:\SteamLibrary\steamapps\common\Crimson Desert` — **version 2.06.01**
+`D:\SteamLibrary\steamapps\common\Crimson Desert` — **version 2.07.00**
 
 Top-level layout:
 
@@ -31,10 +31,11 @@ Crimson Desert/
   patch. **Game 2.00 is the first major bump, and it RESETS the minor**
   (1.18 → 2.00 is `18` → `0`), so a bare minor no longer identifies a schema:
   minor `0` means 2.00 today and would have meant a hypothetical 1.00
-  yesterday. Live 2.06.01 install:
-  `02 00 06 00 01 00 01 00 00 00 06 00 00 00 "dlc_01" 0c 00 00 00 75 3f e9 79`
-  → major 2, minor 6, patch 1, DLC `dlc_01` revision 12, build `0x79e93f75`.
-  (2.06.00 was `02 00 06 00 00 00 …` with `dlc_01` revision 11, build
+  yesterday. Live 2.07.00 install:
+  `02 00 07 00 00 00 01 00 00 00 06 00 00 00 "dlc_01" 0d 00 00 00 92 a9 75 a0`
+  → major 2, minor 7, patch 0, DLC `dlc_01` revision 13, build `0xa075a992`.
+  (2.06.01 was `02 00 06 00 01 00 …` with `dlc_01` revision 12, build
+  `0x79e93f75`; 2.06.00 was `02 00 06 00 00 00 …` with `dlc_01` revision 11, build
   `0xe1bd9840`; 2.05.01 was `02 00 05 00 01 00 …` with `dlc_01` revision 9, build
   `0x4ef4be86`; 2.05.00 was `02 00 05 00 00 00 …` with `dlc_01` revision 8, build
   `0x6b551ea7`; 2.04.08 was `02 00 04 00 08 00 …` with `dlc_01` revision 7, build
@@ -269,3 +270,7 @@ Editor side, the first real interop change since 2.04: the body-only loaders fin
 **2.06 → 2.06.01 is content-only: no layout the editor reads moved.** Vendored from `crimson-rs` `main` at `e73e980` (the 2.06.01 work is PR #132, `98fe8c9`, no parser code; PR #133 adds the icon list), validated against the live install (paver `2/6/1/0x79e93f75`, `dlc_01` revision 12, Steam build 27031466, 2026-11-30). `ParserMinPatch` stays `0`, so 2.06.00 reads the same. The archives were hashed again here: 482 of 497 static-info files are identical. iteminfo changes one row, 1007080 `PS_Portal_Lantern` (new icons and prefabs, now `cd_t0000_lantern_0011`), and stringinfo gains its five strings; crimson-rs lists the rest.
 
 Editor side: the paver pins (live → 2.06.01; 2.06.00 pinned as still compatible) and the icon of 1007080. It lists the lit, auto and default states of `Lantern_0011`, and 2.06.01 ships a texture for the default one only (2.06's `Lantern_0006` had all three), while the bridge returned only the first entry; of 8,379 items it is the one a later entry gives an icon. Icon extraction now takes the first listed icon whose texture exists, and a refill after a game update deletes the image of an item that has none. `VerPatch` is unchanged. The 2.06.01-written slot2, slot102 and slot107 decode with 0 undecoded bytes and re-seal to the same body. slot107 carries four record types slot1 lacks, but all four are in the May 2026 backups with the same fields: a save lists only the types it uses.
+
+**2.06.01 → 2.07 adds an inline condition to every iteminfo page.** Vendored from `crimson-rs` `main` at `3de13f1` (PR #137), validated against the live install (paver `2/7/0/0xa075a992`, `dlc_01` revision 13, Steam build 27279318, 2026-12-11). Each `PageData` element gained an inline condition (`00` none, `01` + bytecode) and a `u8` before its trailing byte; only 1000604 `Quest_WantedPaper_0103` carries a condition. The body-only iteminfo loader reads through `item_info::read_item`, so no C ABI signature changed. Target minor 7, `CompatibleMinors` `{7}`, `ParserMinPatch` `0`: 2.06.x is incompatible. Content: base iteminfo rows 2,183–2,365 and 2,805–2,814 reordered (same keys), `iteminfo.dlc_01` lost 16 DLC-only items, and `missioninfo.dlc_01` lost six missions (1004818–1004823). Two 2.07 saves decode with no undecoded range in crimson-rs.
+
+Editor side: the paver pins and the version (`VerMinor` 7, `VerPatch` 1). The six removed missions show as bare keys in a 2.06.01 save, which the key-coverage baseline now allows.
