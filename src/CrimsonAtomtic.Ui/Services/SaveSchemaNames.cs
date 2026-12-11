@@ -38,7 +38,11 @@ public static class SaveSchemaNames
     public const string ItemKeyType = "ItemKey";
 
     // ── Dye ─────────────────────────────────────────────────────────────
+    // The dye slot field has two names: a save written by game 2.07 or later
+    // calls it _dyeSlotNoOrGroupNo, an older one _dyeSlotNo. Each save carries
+    // its own schema, so a lookup matches either through IsDyeSlotNo.
     public const string DyeSlotNo = "_dyeSlotNo";
+    public const string DyeSlotNoOrGroupNo = "_dyeSlotNoOrGroupNo";
     public const string DyeColorR = "_dyeColorR";
     public const string DyeColorG = "_dyeColorG";
     public const string DyeColorB = "_dyeColorB";
@@ -102,6 +106,9 @@ public static class SaveSchemaNames
     public const string StoreSaveData = "StoreSaveData";
     public const string TargetFactionKey = "_targetFactionKey";
     public const string TimeWhenPushItem = "_timeWhenPushItem";
+
+    /// <summary>True for either name of the dye slot field.</summary>
+    public static bool IsDyeSlotNo(string? name) => name is DyeSlotNo or DyeSlotNoOrGroupNo;
 }
 
 /// <summary>

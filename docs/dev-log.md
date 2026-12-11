@@ -28,6 +28,26 @@ read from the top.
 
 -----
 
+## 2026-12-11 (no release) — 2.07.01 saves in the pool; the dye editor reads the renamed slot field
+
+- **What changes:** the dye editors read and write the slot of a save written by game 2.07: that save's
+  schema names the field `_dyeSlotNoOrGroupNo` instead of `_dyeSlotNo`. In v2.07.01 and v2.07.02, on such a
+  save, every slot read as unnumbered and "+ Add" failed (the batch rolled back, so nothing was written);
+  colour Apply and Remove worked. Older saves keep the old name and work as before.
+- **Version:** `VerPatch` 2 → **3**, so the release for it is v2.07.03 (the user's request).
+- **How:** `SaveSchemaNames.DyeSlotNoOrGroupNo` beside `DyeSlotNo`, and `IsDyeSlotNo` matches either; the
+  four lookups in `DyeEditorViewModel` and `DyeSlotEditorViewModel` go through it.
+- **Found by:** the pool's first 2.07 saves (`crimson-rs-private`, `saves/crimsonatomtic/2.07.01/1-main` from
+  slot102 and `2-second` from slot107, written by 2.07.01 on 2026-12-11), which failed 9
+  `DyeSlotEditorTests`. The schema diff is in [game-versions.md](game-versions.md#save-files): the dye
+  element also gained `_dyeingColorPalleteInfoKey`, and `MercenarySaveData` gained `_fieldNPCSaveDataKey`.
+- **Not verified:** what a group number in `_dyeSlotNoOrGroupNo` means; no element in the pool has the new
+  palette key set, so it is read as a slot number. Nothing was loaded in the game.
+- **Tests:** a theory pins both names. The live suite, 622 green, against the 2.07.01 install and the
+  pool's 2.07.01 saves; AOT publish without warnings, exe `2.7.2.39`.
+
+-----
+
 ## 2026-12-11 (v2.07.02) — Game 2.07.01 support released
 
 - **What changes:** the entry below: the editor reads game 2.07.01, and 2.07.00 keeps working. One

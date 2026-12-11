@@ -113,6 +113,17 @@ Per-user, not per-version:
 - `<UserID>` is the Pearl Abyss account ID (numeric, e.g. `102190433`).
 - Magic header on both files: ASCII `SAVE`.
 - Body is ChaCha20 + HMAC + LZ4 — see [save-format.md](save-format.md).
+- **Save schema in 2.07** (a 2.06.01-written and a 2.07.01-written save of the same
+  playthrough, compared type by type; each save carries its own schema, and 103 of
+  the 105 types are unchanged):
+  - `ItemDyeSaveData`: `_dyeSlotNo` is renamed `_dyeSlotNoOrGroupNo` (still an i8;
+    the existing values, 1 and 7, carried over), and `_dyeingColorPalleteInfoKey`
+    (`DyeingColorPalleteInfoKey`, u16) is appended. The editor matches either slot
+    name (`SaveSchemaNames.IsDyeSlotNo`). What a group number in that field means,
+    and when the palette key is set, is not known yet: no dye element in the pool
+    has the key present.
+  - `MercenarySaveData`: `_fieldNPCSaveDataKey` (`FieldNPCSaveDataKey`) is added.
+    The editor does not read it.
 
 ## Version detection
 

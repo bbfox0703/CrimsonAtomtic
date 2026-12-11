@@ -15,8 +15,11 @@
 > merge), CI run `48778884994`, exe `2.7.2.39`, zip 22,521,039 B, sha256
 > `14b406f0…8d9a88` (equal to the asset's GitHub digest and the run log). The
 > zip was not downloaded and checked before publishing, and nothing in this
-> release was loaded in the game. **Next task: pick from the backlog**, or
-> check the items under "Not yet checked in-game" below.
+> release was loaded in the game. On a save written by game 2.07 its dye
+> editors cannot read or add a slot (the field was renamed
+> `_dyeSlotNoOrGroupNo`). The fix is merged and the csproj stamps `2.7.3`:
+> **v2.07.03 is prepared, not tagged**. **Next task: release v2.07.03** when
+> the user asks, or check the items under "Not yet checked in-game" below.
 >
 > **History moved to [dev-log.md](dev-log.md) (2026-11-28):** the
 > per-version narratives that used to follow here (2.00 to 2.06) and the
@@ -29,8 +32,8 @@ As of 2026-12-11. What shipped, release by release, is in
 
 - **Release: v2.07.02 is the current Latest** (published
   2026-12-11T13:32:46Z; tag → `1eb8ee6`, exe `2.7.2.39`; full record in the
-  dev log). The csproj stamps `2.7.2`, so the next editor-only release is
-  **v2.07.03** after a `VerPatch` bump; a game minor bump resets `VerPatch` to 1.
+  dev log). The csproj stamps `2.7.3`: **v2.07.03 is prepared, not
+  tagged**; a game minor bump resets `VerPatch` to 1.
 - **Game: aligned to 2.07, checked on 2.07.01** (paver `2/7/1/0xa35cf97b`,
   `dlc_01` revision 14, Steam build 27311695). 2.07.00 stays compatible
   (patch floor 0); 2.06.x is incompatible
@@ -56,8 +59,9 @@ As of 2026-12-11. What shipped, release by release, is in
   `rollForward: disable`), ILCompiler pin 10.0.15. SkiaSharp 3.119.4, HarfBuzzSharp 8.3.1.5 and
   Tmds.DBus.Protocol 0.94.2 stay at the versions Avalonia 12.2 is built
   against; `Directory.Packages.props` says why.
-- **Health:** 618 C# and 53 Python tests green on 2026-12-11 (`dev`), against the live
-  2.07.01 install, about 9 min for the C# suite; AOT publish without warnings.
+- **Health:** 622 C# and 53 Python tests green on 2026-12-11 (`dev`), against the live
+  2.07.01 install and the pool's 2.07.01 saves, about 9 min for the C# suite; AOT
+  publish without warnings.
 - **Code audit 2026-11-28:** fixed except what waits on data or an in-game check;
   the open rows are in [the control table](code-audit-2026-11-28-control.md).
 - **Not yet checked in-game:** everything from v2.06.03 on; dye slot add / remove, Add Item learning the
