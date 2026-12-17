@@ -28,6 +28,29 @@ read from the top.
 
 -----
 
+## 2026-12-17 (no release) — Game 2.07.02 checked (content only); 2.07.02 saves in the pool; version 2.07.04
+
+- **What changes:** nothing a player sees: the editor reads game 2.07.02 (paver `2/7/2/0x019cf167`,
+  `dlc_01` revision 15, Steam build 27464221) as it read 2.07.01, and 2.07.00 and 2.07.01 stay compatible
+  (patch floor 0).
+- **Version:** `VerPatch` 3 → **4**, so the release for it is v2.07.04 (the user's request).
+- **How:** crimson-rs vendored `454c9bc` → `63563cf` (PR #141: 2.07.02 validated; its source changes are
+  test row pins only). The paver pins: live → 2.07.02, and 2.07.01 joins 2.07.00 as still compatible. The
+  `globalgameevent` RoyalSupply pin moved to rows 2.07.02 still has (0x4308, 0x430b, 0x448e, 0x448d):
+  2.07.02 removed `RoyalSupply_Dem` (0x4309) and `_Del` (0x430a) and added five `_Her_*` rows.
+- **Pool:** `crimson-rs-private` `saves/crimsonatomtic/2.07.02/1-main` (slot102, `76951e21905bebbc`) and
+  `2-second` (slot107, `1a7ce4b8cc0e6ae9`), written by 2.07.02 on 2026-12-17. The README's two 2.07.01
+  hashes had a wrong last digit and are corrected (`…dc27`, `…9af8`).
+- **Found on the way:** both 2.07.02 saves have the same save schema as the 2.07.01 saves of the same
+  playthrough, type by type. Five base iteminfo rows were added mid-table (1007082–1007086, rows
+  1,171–1,175), so the CE item IDs after row 1,170 moved; item keys themselves did not. Steam now names the
+  game "Crimson Desert Enhanced"; the install folder is unchanged.
+- **Not verified:** nothing was loaded in the game.
+- **Tests:** 622 C# against the live 2.07.02 install and the pool's 2.07.02 saves (one failed before the
+  RoyalSupply pin moved), 53 Python, ruff clean.
+
+-----
+
 ## 2026-12-11 (v2.07.03) — Dye editing on 2.07 saves released
 
 - **What changes:** the entry below: the dye editors read and add slots on a save written by game 2.07. One

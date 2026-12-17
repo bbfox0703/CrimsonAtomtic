@@ -8,17 +8,17 @@
 > **[status-archive.md](status-archive.md)**. Look there only when you need
 > the history behind a decision.
 >
-> Last updated: **2026-12-11** — the editor is checked against game
-> **2.07.01** (paver `2/7/1/0xa35cf97b`, `dlc_01` revision 14; content only,
-> crimson-rs vendored at `454c9bc`), and **v2.07.03 is tagged, built and
-> PUBLISHED** (2026-12-11T14:48:51Z, marked Latest): tag → `663fe31` (PR #79
-> merge), CI run `48805448592`, exe `2.7.3.39`, zip 22,522,420 B, sha256
+> Last updated: **2026-12-17** — the editor is checked against game
+> **2.07.02** (paver `2/7/2/0x019cf167`, `dlc_01` revision 15; content only,
+> crimson-rs vendored at `63563cf`), and the csproj stamps `2.7.4`:
+> **v2.07.04 is prepared, not tagged**. **v2.07.03 is the published release** (2026-12-11T14:48:51Z,
+> marked Latest): tag → `663fe31` (PR #79 merge), CI run `48805448592`, exe `2.7.3.39`, zip 22,522,420 B, sha256
 > `dd203d26…25a4f0` (equal to the asset's GitHub digest and the run log). It
 > fixes the dye editors on saves written by game 2.07 (the slot field was
 > renamed `_dyeSlotNoOrGroupNo`). The zip was not downloaded and checked
 > before publishing, and nothing in this release was loaded in the game.
-> **Next task: pick from the backlog**, or check the items under "Not yet
-> checked in-game" below.
+> **Next task:** the v2.07.04 release on 「啟動 release CI」, else pick from
+> the backlog or check the items under "Not yet checked in-game" below.
 >
 > **History moved to [dev-log.md](dev-log.md) (2026-11-28):** the
 > per-version narratives that used to follow here (2.00 to 2.06) and the
@@ -26,16 +26,16 @@
 
 ## Current state
 
-As of 2026-12-11. What shipped, release by release, is in
+As of 2026-12-17. What shipped, release by release, is in
 [dev-log.md](dev-log.md).
 
 - **Release: v2.07.03 is the current Latest** (published
   2026-12-11T14:48:51Z; tag → `663fe31`, exe `2.7.3.39`; full record in the
-  dev log). The csproj stamps `2.7.3`, so the next editor-only release is
-  **v2.07.04** after a `VerPatch` bump; a game minor bump resets `VerPatch` to 1.
-- **Game: aligned to 2.07, checked on 2.07.01** (paver `2/7/1/0xa35cf97b`,
-  `dlc_01` revision 14, Steam build 27311695). 2.07.00 stays compatible
-  (patch floor 0); 2.06.x is incompatible
+  dev log). The csproj stamps `2.7.4`: **v2.07.04 is prepared, not
+  tagged**; a game minor bump resets `VerPatch` to 1.
+- **Game: aligned to 2.07, checked on 2.07.02** (paver `2/7/2/0x019cf167`,
+  `dlc_01` revision 15, Steam build 27464221). 2.07.00 and 2.07.01 stay
+  compatible (patch floor 0); 2.06.x is incompatible
   (iteminfo pages gained an inline condition and a byte). The compatibility
   gate is the `(major, minor)` pair plus a patch floor (0), all read from the
   crimson-rs C ABI, not hand-coded; per-version layouts in
@@ -43,8 +43,8 @@ As of 2026-12-11. What shipped, release by release, is in
 - **Saves are version-agnostic:** each save carries its own schema, so 1.05
   to 2.07 saves load and re-save in their own format. Names and icons resolve
   against the installed game, with each DLC's tables as a fallback.
-- **crimson-rs is vendored at `454c9bc`** (crimson-rs PR #140: 2.07.01
-  validated, no parser change; #138 and #139: docs and CE scripts; #137: game 2.07,
+- **crimson-rs is vendored at `63563cf`** (crimson-rs PR #141: 2.07.02
+  validated, no parser change, row pins moved; #140: 2.07.01 validated; #138 and #139: docs and CE scripts; #137: game 2.07,
   the iteminfo page condition, target minor 7; #136: docs only, the
   marriage editing rule binds the UI, not the C ABI; #134:
   `crimson_characterinfo_lookup_marriageable`), on the
@@ -58,8 +58,8 @@ As of 2026-12-11. What shipped, release by release, is in
   `rollForward: disable`), ILCompiler pin 10.0.15. SkiaSharp 3.119.4, HarfBuzzSharp 8.3.1.5 and
   Tmds.DBus.Protocol 0.94.2 stay at the versions Avalonia 12.2 is built
   against; `Directory.Packages.props` says why.
-- **Health:** 622 C# and 53 Python tests green on 2026-12-11 (`dev`), against the live
-  2.07.01 install and the pool's 2.07.01 saves, about 9 min for the C# suite; AOT
+- **Health:** 622 C# and 53 Python tests green on 2026-12-17 (`dev`), against the live
+  2.07.02 install and the pool's 2.07.02 saves, about 9 min for the C# suite; AOT
   publish without warnings.
 - **Code audit 2026-11-28:** fixed except what waits on data or an in-game check;
   the open rows are in [the control table](code-audit-2026-11-28-control.md).
