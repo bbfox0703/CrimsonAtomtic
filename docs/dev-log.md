@@ -28,6 +28,21 @@ read from the top.
 
 -----
 
+## 2026-12-17 (v2.07.05) — Game 2.07.03 support released
+
+- **What changes:** the entry below: the editor reads game 2.07.03, and 2.07.00 to 2.07.02 keep working.
+  One player-facing bullet in each language.
+- **Release:** `VerMinor` 7, `VerPatch` 5 (game 2.07.03); PR #83; tag → `6581a6f` (PR #83 merge); CI run
+  `50058253923`; crimson-rs `a123e08`; exe `2.7.5.39`; zip 22,522,408 B, sha256
+  `348817b54746ea8f929c75d282342675e74395fc785f9962406237ec1ccb5b15`, equal to the asset's GitHub digest
+  and the run log. Body = the bilingual notes only. Published 2026-12-17T13:02:07Z, Latest.
+- **Not verified:** the zip was published without the download checks (file list, exe version, launch); the
+  run log reports four files and no `crimson_rs.dll`. Nothing was loaded in the game.
+- **Tests:** the live suite, 622 green, against the 2.07.03 install and the pool's 2.07.03 saves. CI: 622
+  green, with the live tests skipping.
+
+-----
+
 ## 2026-12-17 (no release) — Game 2.07.03 checked (exe only); 2.07.03 saves in the pool; version 2.07.05
 
 - **What changes:** nothing a player sees: the editor reads game 2.07.03 (paver `2/7/3/0xb0b8a548`,
