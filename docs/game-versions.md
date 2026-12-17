@@ -2,7 +2,7 @@
 
 ## Current install
 
-`D:\SteamLibrary\steamapps\common\Crimson Desert` — **version 2.07.02** (the Steam store page now calls the game
+`D:\SteamLibrary\steamapps\common\Crimson Desert` — **version 2.07.03** (the Steam store page now calls the game
 "Crimson Desert Enhanced"; the install folder kept its name)
 
 Top-level layout:
@@ -32,10 +32,11 @@ Crimson Desert/
   patch. **Game 2.00 is the first major bump, and it RESETS the minor**
   (1.18 → 2.00 is `18` → `0`), so a bare minor no longer identifies a schema:
   minor `0` means 2.00 today and would have meant a hypothetical 1.00
-  yesterday. Live 2.07.02 install:
-  `02 00 07 00 02 00 01 00 00 00 06 00 00 00 "dlc_01" 0f 00 00 00 67 f1 9c 01`
-  → major 2, minor 7, patch 2, DLC `dlc_01` revision 15, build `0x019cf167`.
-  (2.07.01 was `02 00 07 00 01 00 …` with `dlc_01` revision 14, build
+  yesterday. Live 2.07.03 install:
+  `02 00 07 00 03 00 01 00 00 00 06 00 00 00 "dlc_01" 10 00 00 00 48 a5 b8 b0`
+  → major 2, minor 7, patch 3, DLC `dlc_01` revision 16, build `0xb0b8a548`.
+  (2.07.02 was `02 00 07 00 02 00 …` with `dlc_01` revision 15, build
+  `0x019cf167`; 2.07.01 was `02 00 07 00 01 00 …` with `dlc_01` revision 14, build
   `0xa35cf97b`; 2.07.00 was `02 00 07 00 00 00 …` with `dlc_01` revision 13, build
   `0xa075a992`; 2.06.01 was `02 00 06 00 01 00 …` with `dlc_01` revision 12, build
   `0x79e93f75`; 2.06.00 was `02 00 06 00 00 00 …` with `dlc_01` revision 11, build
@@ -117,7 +118,7 @@ Per-user, not per-version:
 - Body is ChaCha20 + HMAC + LZ4 — see [save-format.md](save-format.md).
 - **Save schema in 2.07** (a 2.06.01-written and a 2.07.01-written save of the same
   playthrough, compared type by type; each save carries its own schema, and 103 of
-  the 105 types are unchanged; 2.07.02 writes the same schema as 2.07.01):
+  the 105 types are unchanged; 2.07.02 and 2.07.03 write the same schema as 2.07.01):
   - `ItemDyeSaveData`: `_dyeSlotNo` is renamed `_dyeSlotNoOrGroupNo` (still an i8;
     the existing values, 1 and 7, carried over), and `_dyeingColorPalleteInfoKey`
     (`DyeingColorPalleteInfoKey`, u16) is appended. The editor matches either slot
@@ -296,3 +297,7 @@ Editor side: the paver pins (live → 2.07.01; 2.07.00 pinned as still compatibl
 **2.07.01 → 2.07.02 is content-only: no layout the editor reads moved.** Vendored from `crimson-rs` `main` at `63563cf` (PR #141; its only source changes are test row pins), validated against the live install (paver `2/7/2/0x019cf167`, `dlc_01` revision 15, Steam build 27464221, 2026-12-17). `ParserMinPatch` stays `0`. Unlike 2.07.01, group `0008` was rewritten: 245 of 277 base static-info files are byte-identical, and every changed table still parses and round-trips. iteminfo gained five base rows (1007082–1007086, Christmas props, rows 1,171–1,175), so every base item key after row 1,170 sits one place later in the key array and the CE item IDs moved; `iteminfo.dlc_01` gained 1007081. `globalgameevent` 191 → 194 rows (the `RoyalSupply` group reworked: `_Dem` and `_Del` removed, five `_Her_*` rows added), `itemgroupinfo` 1,688 → 1,689, `stringinfo` 33,861 → 33,866. The 2.07.02-written saves have the same save schema as the 2.07.01 ones (every type, both pool saves).
 
 Editor side: the paver pins (live → 2.07.02; 2.07.01 and 2.07.00 pinned as still compatible).
+
+**2.07.02 → 2.07.03 changed the exe only.** Vendored from `crimson-rs` `main` at `a123e08` (PR #142, docs and key snapshots, no code), validated against the live install (paver `2/7/3/0xb0b8a548`, `dlc_01` revision 16, Steam build 27471360, 2026-12-17). The patch rewrote groups `0010`, `0013`, `0014`, `meta` and the exe, not `0008`: every static-info table, the English PALOC, the item keys and the CE item IDs equal 2.07.02's. The 2.07.03-written saves have the 2.07.02 save schema (every type, both pool saves).
+
+Editor side: the paver pins (live → 2.07.03; 2.07.02, 2.07.01 and 2.07.00 pinned as still compatible).
