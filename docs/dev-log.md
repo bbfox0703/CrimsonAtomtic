@@ -28,6 +28,24 @@ read from the top.
 
 -----
 
+## 2026-12-17 (no release) — Game 2.07.03 checked (exe only); 2.07.03 saves in the pool; version 2.07.05
+
+- **What changes:** nothing a player sees: the editor reads game 2.07.03 (paver `2/7/3/0xb0b8a548`,
+  `dlc_01` revision 16, Steam build 27471360) as it read 2.07.02, and 2.07.00 to 2.07.02 stay compatible
+  (patch floor 0).
+- **Version:** `VerPatch` 4 → **5**, so the release for it is v2.07.05 (the user's request).
+- **How:** crimson-rs vendored `63563cf` → `a123e08` (PR #142: 2.07.03 validated, docs and key snapshots
+  only, so the built library is the same code). The paver pins: live → 2.07.03, and 2.07.02 joins the
+  earlier patches as still compatible.
+- **Pool:** `crimson-rs-private` `saves/crimsonatomtic/2.07.03/1-main` (slot102, `d479c0302e2021a9`) and
+  `2-second` (slot107, `45802646edd43dab`), written by 2.07.03 on 2026-12-17.
+- **Found on the way:** the patch did not touch group `0008`, so every table equals 2.07.02's, and both
+  2.07.03 saves have the 2.07.02 save schema, type by type.
+- **Not verified:** nothing was loaded in the game.
+- **Tests:** 622 C# against the live 2.07.03 install and the pool's 2.07.03 saves, 53 Python, ruff clean.
+
+-----
+
 ## 2026-12-17 (v2.07.04) — Game 2.07.02 support released
 
 - **What changes:** the entry below: the editor reads game 2.07.02, and 2.07.00 and 2.07.01 keep working.

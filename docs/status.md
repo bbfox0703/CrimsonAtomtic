@@ -9,15 +9,17 @@
 > the history behind a decision.
 >
 > Last updated: **2026-12-17** — the editor is checked against game
-> **2.07.02** (paver `2/7/2/0x019cf167`, `dlc_01` revision 15; content only,
-> crimson-rs vendored at `63563cf`), and **v2.07.04 is tagged, built and
+> **2.07.03** (paver `2/7/3/0xb0b8a548`, `dlc_01` revision 16; exe only,
+> crimson-rs vendored at `a123e08`), and the csproj stamps `2.7.5`:
+> **v2.07.05 is prepared, not tagged**. **v2.07.04 is tagged, built and
 > PUBLISHED** (2026-12-17T11:17:15Z, marked Latest): tag → `a88b8d8` (PR #81
 > merge), CI run `50039676646`, exe `2.7.4.39`, zip 22,522,410 B, sha256
 > `701b64e8…bd45e454` (equal to the asset's GitHub digest and the run log). It
 > adds game 2.07.02 support and changes nothing else. The zip was not
 > downloaded and checked before publishing, and nothing in this release was
-> loaded in the game. **Next task: pick from the backlog**, or check the items
-> under "Not yet checked in-game" below.
+> loaded in the game. **Next task:** the v2.07.05 release on 「啟動 release
+> CI」, else pick from the backlog or check the items under "Not yet checked
+> in-game" below.
 >
 > **History moved to [dev-log.md](dev-log.md) (2026-11-28):** the
 > per-version narratives that used to follow here (2.00 to 2.06) and the
@@ -30,10 +32,10 @@ As of 2026-12-17. What shipped, release by release, is in
 
 - **Release: v2.07.04 is the current Latest** (published
   2026-12-17T11:17:15Z; tag → `a88b8d8`, exe `2.7.4.39`; full record in the
-  dev log). The csproj stamps `2.7.4`, so the next editor-only release is
-  **v2.07.05** after a `VerPatch` bump; a game minor bump resets `VerPatch` to 1.
-- **Game: aligned to 2.07, checked on 2.07.02** (paver `2/7/2/0x019cf167`,
-  `dlc_01` revision 15, Steam build 27464221). 2.07.00 and 2.07.01 stay
+  dev log). The csproj stamps `2.7.5`: **v2.07.05 is prepared, not
+  tagged**; a game minor bump resets `VerPatch` to 1.
+- **Game: aligned to 2.07, checked on 2.07.03** (paver `2/7/3/0xb0b8a548`,
+  `dlc_01` revision 16, Steam build 27471360). 2.07.00 to 2.07.02 stay
   compatible (patch floor 0); 2.06.x is incompatible
   (iteminfo pages gained an inline condition and a byte). The compatibility
   gate is the `(major, minor)` pair plus a patch floor (0), all read from the
@@ -42,8 +44,8 @@ As of 2026-12-17. What shipped, release by release, is in
 - **Saves are version-agnostic:** each save carries its own schema, so 1.05
   to 2.07 saves load and re-save in their own format. Names and icons resolve
   against the installed game, with each DLC's tables as a fallback.
-- **crimson-rs is vendored at `63563cf`** (crimson-rs PR #141: 2.07.02
-  validated, no parser change, row pins moved; #140: 2.07.01 validated; #138 and #139: docs and CE scripts; #137: game 2.07,
+- **crimson-rs is vendored at `a123e08`** (crimson-rs PR #142: 2.07.03
+  validated, exe only, no code; #141: 2.07.02 validated, row pins moved; #140: 2.07.01 validated; #138 and #139: docs and CE scripts; #137: game 2.07,
   the iteminfo page condition, target minor 7; #136: docs only, the
   marriage editing rule binds the UI, not the C ABI; #134:
   `crimson_characterinfo_lookup_marriageable`), on the
@@ -58,7 +60,7 @@ As of 2026-12-17. What shipped, release by release, is in
   Tmds.DBus.Protocol 0.94.2 stay at the versions Avalonia 12.2 is built
   against; `Directory.Packages.props` says why.
 - **Health:** 622 C# and 53 Python tests green on 2026-12-17 (`dev`), against the live
-  2.07.02 install and the pool's 2.07.02 saves, about 9 min for the C# suite; AOT
+  2.07.03 install and the pool's 2.07.03 saves, about 9 min for the C# suite; AOT
   publish without warnings.
 - **Code audit 2026-11-28:** fixed except what waits on data or an in-game check;
   the open rows are in [the control table](code-audit-2026-11-28-control.md).
