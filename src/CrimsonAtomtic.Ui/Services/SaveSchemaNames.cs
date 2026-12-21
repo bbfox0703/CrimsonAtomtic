@@ -79,6 +79,10 @@ public static class SaveSchemaNames
     // ── NPC trust and affinity (`_friendly`, `_affinityList`) ─────────────
     public const string ExperienceLevelSaveData = "ExperienceLevelSaveData";
     public const string Exp = "_exp";
+    public const string Friendly = "_friendly";
+    public const string FriendlySaveData = "FriendlySaveData";
+    public const string FriendlyDataList = "_friendlyDataList";
+    public const string LevelData = "_levelData";
 
     // ── Factions ────────────────────────────────────────────────────────
     public const string OwnerFactionKey = "_ownerFactionKey";

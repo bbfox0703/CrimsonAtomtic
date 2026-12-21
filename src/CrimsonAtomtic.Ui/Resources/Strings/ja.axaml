@@ -87,6 +87,8 @@
   <sys:String x:Key="RenameMercenaryNotAvailableBody">読み込まれたセーブに MercenaryClanSaveData block がないか、その _mercenaryDataList が空 / 読み込み不能です。ゲーム内で 1 体以上の傭兵を雇用すると、ここに傭兵リストが表示されます。</sys:String>
   <sys:String x:Key="MenuFillAllStacks">全インベントリのスタックを最大まで満たす(_A)…</sys:String>
   <sys:String x:Key="MenuUnlockAllAbyssGates">全てのアビスゲートをアンロック (マップ発見)(_U)…</sys:String>
+  <sys:String x:Key="MenuRaiseAnimalFriendliness">動物の友好度を 95 に上げる…</sys:String>
+  <sys:String x:Key="MenuRaiseNpcFriendliness">NPC の友好度を 95 に上げる…</sys:String>
   <sys:String x:Key="MenuBulkCompleteHeldSAChallenges">所持中で現在処理可能な封印アビス遺物チャレンジを全てクリア(_C)…</sys:String>
   <sys:String x:Key="MenuEditAbyssGates">アビスゲートを編集 (個別にロック/アンロック)(_E)…</sys:String>
   <sys:String x:Key="MenuUnlockMounts">騎乗をアンロック (シジル + ドラゴン)(_U)…</sys:String>
@@ -760,6 +762,17 @@
   <sys:String x:Key="JournalFactionRelations">{0} 勢力との関係と {1} 勢力の関係グループを設定</sys:String>
   <sys:String x:Key="JournalCatMarriage">結婚</sys:String>
   <sys:String x:Key="JournalDivorceReset">離婚した NPC との関係 {0} 件をリセット</sys:String>
+  <sys:String x:Key="FriendlinessGroupAnimals">動物</sys:String>
+  <sys:String x:Key="FriendlinessGroupNpcs">NPC</sys:String>
+  <sys:String x:Key="FriendlinessNoCharacterInfo">何もしません：characterinfo が読み込まれていない（ゲームのインストール先が未設定）ため、動物と NPC を区別できません。</sys:String>
+  <sys:String x:Key="FriendlinessNothingToDo">何もしません：{1}の友好度 {0} 件はすべて {2} 以上です。</sys:String>
+  <sys:String x:Key="FriendlinessConfirmTitleAnimals">動物の友好度を上げますか？</sys:String>
+  <sys:String x:Key="FriendlinessConfirmTitleNpcs">NPC の友好度を上げますか？</sys:String>
+  <sys:String x:Key="FriendlinessConfirmBody" xml:space="preserve">{2} 未満の{1}の友好度 {0} 件を {2} にしますか？&#10;&#10;すでに {2} 以上の {3} 件はそのままです。ゲームデータに名前のないキャラクター {4} 件は対象外です。&#10;&#10;次の ファイル → 保存 でファイルに書き込みます。</sys:String>
+  <sys:String x:Key="FriendlinessDone">完了：{1}の友好度 {0} 件を {2} に上げました。</sys:String>
+  <sys:String x:Key="FriendlinessFailed">友好度の変更に失敗しました：{0}</sys:String>
+  <sys:String x:Key="JournalCatFriendliness">友好度</sys:String>
+  <sys:String x:Key="JournalFriendlinessRaised">{1}の友好度 {0} 件を {2} に上げました</sys:String>
   <sys:String x:Key="JournalCatAddItem">アイテム追加</sys:String>
   <sys:String x:Key="JournalCatMountUnlock">マウント解放</sys:String>
 

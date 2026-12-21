@@ -87,6 +87,8 @@
   <sys:String x:Key="RenameMercenaryNotAvailableBody">載入的存檔沒有 MercenaryClanSaveData block，或其 _mercenaryDataList 為空 / 無法讀取。在遊戲中招募至少一名傭兵後，傭兵列表就會出現在這裡。</sys:String>
   <sys:String x:Key="MenuFillAllStacks">把所有背包的堆疊都填到最大(_A)…</sys:String>
   <sys:String x:Key="MenuUnlockAllAbyssGates">解鎖所有阿比斯之門 (地圖探索)(_U)…</sys:String>
+  <sys:String x:Key="MenuRaiseAnimalFriendliness">將動物友好度提高到 95…</sys:String>
+  <sys:String x:Key="MenuRaiseNpcFriendliness">將 NPC 友好度提高到 95…</sys:String>
   <sys:String x:Key="MenuBulkCompleteHeldSAChallenges">完成目前可處理的、所有持有的封印阿比斯神器挑戰(_C)…</sys:String>
   <sys:String x:Key="MenuEditAbyssGates">編輯阿比斯之門 (每個門個別鎖/解鎖)(_E)…</sys:String>
   <sys:String x:Key="MenuUnlockMounts">解鎖坐騎 (符咒 + 龍)(_U)…</sys:String>
@@ -759,6 +761,17 @@
   <sys:String x:Key="JournalFactionRelations">已設定與 {0} 個勢力的關係，並變更 {1} 個關係群組</sys:String>
   <sys:String x:Key="JournalCatMarriage">婚姻</sys:String>
   <sys:String x:Key="JournalDivorceReset">已重設 {0} 筆離婚的 NPC 關係</sys:String>
+  <sys:String x:Key="FriendlinessGroupAnimals">動物</sys:String>
+  <sys:String x:Key="FriendlinessGroupNpcs">NPC</sys:String>
+  <sys:String x:Key="FriendlinessNoCharacterInfo">沒有可做的：characterinfo 沒有載入（未設定遊戲安裝資料夾），無法分辨動物和 NPC。</sys:String>
+  <sys:String x:Key="FriendlinessNothingToDo">沒有可做的：{1}的 {0} 筆友好度都已經是 {2} 以上。</sys:String>
+  <sys:String x:Key="FriendlinessConfirmTitleAnimals">要提高動物友好度嗎？</sys:String>
+  <sys:String x:Key="FriendlinessConfirmTitleNpcs">要提高 NPC 友好度嗎？</sys:String>
+  <sys:String x:Key="FriendlinessConfirmBody" xml:space="preserve">要把 {0} 筆低於 {2} 的{1}友好度設為 {2} 嗎？&#10;&#10;已經是 {2} 以上的 {3} 筆維持不動。遊戲資料查不到名字的 {4} 個角色會略過。&#10;&#10;下次 檔案 → 儲存 時寫入檔案。</sys:String>
+  <sys:String x:Key="FriendlinessDone">完成：已把 {0} 筆{1}友好度提高到 {2}。</sys:String>
+  <sys:String x:Key="FriendlinessFailed">提高友好度失敗：{0}</sys:String>
+  <sys:String x:Key="JournalCatFriendliness">友好度</sys:String>
+  <sys:String x:Key="JournalFriendlinessRaised">已把 {0} 筆{1}友好度提高到 {2}</sys:String>
   <sys:String x:Key="JournalCatAddItem">新增道具</sys:String>
   <sys:String x:Key="JournalCatMountUnlock">坐騎解鎖</sys:String>
 

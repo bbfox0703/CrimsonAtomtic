@@ -80,6 +80,8 @@
   <sys:String x:Key="RenameMercenaryNotAvailableBody">The loaded save doesn't have a MercenaryClanSaveData block, or its _mercenaryDataList is empty / unreadable. Mercenaries appear here once you've recruited at least one in-game.</sys:String>
   <sys:String x:Key="MenuFillAllStacks">Fill _All Stacks Across Every Inventory…</sys:String>
   <sys:String x:Key="MenuUnlockAllAbyssGates">_Unlock All Abyss Gates (Map Discovery)…</sys:String>
+  <sys:String x:Key="MenuRaiseAnimalFriendliness">Raise Animal Friendliness to 95…</sys:String>
+  <sys:String x:Key="MenuRaiseNpcFriendliness">Raise NPC Friendliness to 95…</sys:String>
   <sys:String x:Key="MenuBulkCompleteHeldSAChallenges">_Complete Eligible Held Sealed Abyss Artifact Challenges…</sys:String>
   <sys:String x:Key="MenuEditAbyssGates">_Edit Abyss Gates (Lock/Unlock per gate)…</sys:String>
   <sys:String x:Key="MenuUnlockMounts">Unlock Mo_unts (Sigils + Dragon)…</sys:String>
@@ -757,6 +759,17 @@
   <sys:String x:Key="JournalFactionRelations">Set the relation with {0} faction(s) and the relation group of {1}</sys:String>
   <sys:String x:Key="JournalCatMarriage">Marriage</sys:String>
   <sys:String x:Key="JournalDivorceReset">Reset {0} divorced NPC relationship(s)</sys:String>
+  <sys:String x:Key="FriendlinessGroupAnimals">animal</sys:String>
+  <sys:String x:Key="FriendlinessGroupNpcs">NPC</sys:String>
+  <sys:String x:Key="FriendlinessNoCharacterInfo">Nothing to do: characterinfo is not loaded (no game install configured), so animals and NPCs cannot be told apart.</sys:String>
+  <sys:String x:Key="FriendlinessNothingToDo">Nothing to do: all {0} {1} friendliness value(s) are already {2} or more.</sys:String>
+  <sys:String x:Key="FriendlinessConfirmTitleAnimals">Raise animal friendliness?</sys:String>
+  <sys:String x:Key="FriendlinessConfirmTitleNpcs">Raise NPC friendliness?</sys:String>
+  <sys:String x:Key="FriendlinessConfirmBody" xml:space="preserve">Set {0} {1} friendliness value(s) below {2} to {2}?&#10;&#10;{3} already {2} or more are left alone. {4} character(s) the game data does not name are skipped.&#10;&#10;Written to the file on the next File → Save.</sys:String>
+  <sys:String x:Key="FriendlinessDone">Done: raised {0} {1} friendliness value(s) to {2}.</sys:String>
+  <sys:String x:Key="FriendlinessFailed">Raising friendliness failed: {0}</sys:String>
+  <sys:String x:Key="JournalCatFriendliness">Friendliness</sys:String>
+  <sys:String x:Key="JournalFriendlinessRaised">Raised {0} {1} friendliness value(s) to {2}</sys:String>
   <sys:String x:Key="JournalCatAddItem">Add item</sys:String>
   <sys:String x:Key="JournalCatMountUnlock">Mount unlock</sys:String>
 
