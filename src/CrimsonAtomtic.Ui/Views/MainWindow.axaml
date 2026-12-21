@@ -102,7 +102,7 @@
         <MenuItem Header="{DynamicResource MenuSetGameInstallFolder}"
                   Click="OnSetGameInstallFolderClick" />
         <Separator />
-        <!-- Bulk-edit sweeps. Both gate on HasSave via the VM's
+        <!-- Bulk-edit sweeps. The commands gate on HasSave via the VM's
              RelayCommand CanExecute, so the menu items disable when
              no save is loaded. Each command shows its own confirm
              dialog before mutating anything. -->
@@ -110,6 +110,10 @@
                   Command="{Binding FillAllStacksAcrossInventoriesCommand}" />
         <MenuItem Header="{DynamicResource MenuUnlockAllAbyssGates}"
                   Command="{Binding UnlockAllAbyssGatesCommand}" />
+        <MenuItem Header="{DynamicResource MenuRaiseAnimalFriendliness}"
+                  Command="{Binding RaiseAnimalFriendlinessCommand}" />
+        <MenuItem Header="{DynamicResource MenuRaiseNpcFriendliness}"
+                  Command="{Binding RaiseNpcFriendlinessCommand}" />
         <MenuItem Header="{DynamicResource MenuBulkCompleteHeldSAChallenges}"
                   Click="OnCompleteSealedArtifactChallengesClick"
                   IsEnabled="{Binding HasSave}" />

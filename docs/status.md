@@ -57,7 +57,7 @@ As of 2026-12-17. What shipped, release by release, is in
   `rollForward: disable`), ILCompiler pin 10.0.15. SkiaSharp 3.119.4, HarfBuzzSharp 8.3.1.5 and
   Tmds.DBus.Protocol 0.94.2 stay at the versions Avalonia 12.2 is built
   against; `Directory.Packages.props` says why.
-- **Health:** 622 C# and 53 Python tests green on 2026-12-17 (`dev`), against the live
+- **Health:** 626 C# tests green on 2026-12-21 and 53 Python on 2026-12-17 (`dev`), against the live
   2.07.03 install and the pool's 2.07.03 saves, about 9 min for the C# suite; AOT
   publish without warnings.
 - **Code audit 2026-11-28:** fixed except what waits on data or an in-game check;
@@ -67,7 +67,10 @@ As of 2026-12-17. What shipped, release by release, is in
   edits, marital state / affinity set in the field editor (two spouses, a witch), the field
   editor's item dropdowns and unset (enchant, sockets, endurance, flags), Pick item…,
   a divorce reset for Oongka or Damiane and a second wedding after one
-  (Kliff's reset was tried up to courting again, on an edit made by crimson-rs).
+  (Kliff's reset was tried up to courting again, on an edit made by crimson-rs),
+  whether a friendliness raise to 95 lets a stray be adopted (a raised save loads and
+  keeps its values; an NPC first met after a raise has no record yet and starts at 5), and
+  the raise that leaves absent values absent.
   No test save is installed in a slot; test saves come from `crimson-rs-private`
   ([dev-workflow.md](dev-workflow.md#test-saves)).
 
@@ -332,6 +335,16 @@ window-restore quirks, etc.) is in
   the resolver. On a new patch, count unresolved distinct keys per TypeName
   over the newest save, and attribute each group to a base table, a DLC table
   or the previous snapshot before calling it content.
+- **Friendliness lives in two places, and is signed.** Each world NPC or
+  animal the hero met has `FieldNPCSaveData._friendly._exp`; a named
+  character also has `FriendlySaveData._friendlyDataList[i]._levelData._exp`,
+  and the two copies can differ (Khron 8 and 96 in the 2.07.03 main save).
+  `_exp` is u64 in the schema, but an angered character holds -100 in two's
+  complement. An absent `_exp` (criminals, Ashton, Devan) is no 0: the game keeps
+  it absent and drops a list entry written for it. Each spawned NPC has its own
+  entry, made at the first meeting. Animals are the characterinfo rows named `Animal_*`; an adopted
+  pet (cat, crow, sparrow) is a `_mercenaryDataList` entry, whose `_levelData`
+  is a level, not friendliness.
 - **Foundation-first.** When parsing produces wrong data, fix the parser or
   schema — never add a workaround in a consumer. (CLAUDE.md rule 12.)
 - **ABSENT is a value. `_validSocketCount` proves it.** The save's presence

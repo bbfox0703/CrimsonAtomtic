@@ -28,6 +28,43 @@ read from the top.
 
 -----
 
+## 2026-12-21 (no release) — Raise animal and NPC friendliness to 95
+
+- **What changes:** Tools → **Raise Animal Friendliness to 95** and **Raise NPC Friendliness to 95**. Each
+  counts the friendliness values below 95, asks, then sets them all to 95 in one batch; values already 95
+  or more stay, and so does a character without a value. Animals are the strays, farm animals and pets; NPCs
+  are every other character, the heroes (the `_playableCharacterKey`s of the save's marital lists) left out.
+  Without the game install nothing is written, since the name is what tells an animal from a person.
+- **How:** `FriendlinessService` reads `FieldNPCSaveData._friendly._exp` and
+  `FriendlySaveData._friendlyDataList[i]._levelData._exp`, classes each character by its characterinfo
+  name (`Animal_*`), and writes the present values below 95 in place in one batch: no length change. The
+  value is read signed: one peddler holds -100.
+- **Found on the way:** the main 2.07.03 save has 29 animal values (27 below 95) and no bird among them; the
+  adopted cats and birds are mercenary entries without friendliness. Details in status.md's gotchas.
+- **Checked in game (2026-12-21, slot103 = slot102 raised by the first version, which also gave the absent
+  values 95):** the save loads and keeps every raised value. In two sessions the user greeted and petted:
+  - NPCs and animals met for the first time get a new `FieldNPCSaveData` entry: 20 NPCs at 15 (5, plus 10
+    for a greeting) and a dog at 5. Before that they had no friendliness anywhere (some sat only in
+    `NPCScheduleStageManagerSaveData._stageList[i]._characterList`, who a stage spawns), and a goblin
+    stranger was a new entry beside an already raised one of the same character row: friendliness belongs
+    to each spawned NPC, so one first met after a raise starts low until the next raise.
+  - A raised NPC and a raised dog went from 95 to 100 on a greeting and petting.
+  - Ashton and Devan, who had no value, got 95; the game copied it into two new `_friendlyDataList`
+    entries at the first save and dropped them at the next. The user says the two are characters whose
+    friendliness should stay unset, so the raise now leaves every absent value absent (the criminals too).
+  - Saves in `data\_saves\`: `slot103-before-friendliness-20261221` (the slot's original),
+    `slot103-after-greetings-20261221` and `slot103-after-play2-20261221` (what the game wrote). slot103
+    now holds the last one with Ashton's and Devan's `_exp` made absent again, nothing else changed.
+- **Not verified:** whether 95 lets a stray be adopted (no animal was near). The version that leaves absent
+  values alone was not loaded in the game. The menu items were not looked at in the running app; the tests
+  drive the same view model, and slot103 was made by it.
+- **Tests:** 626 C# (four added, `FriendlinessTests`), on a copy of the pool's `2.07.03/1-main`: each group
+  raises exactly its own present values below 95, the -100 included, with no length change; absent values,
+  the heroes and the other group keep theirs; the write reloads with a valid HMAC; Cancel writes nothing;
+  without names nothing is touched. AOT publish without warnings.
+
+-----
+
 ## 2026-12-17 (v2.07.05) — Game 2.07.03 support released
 
 - **What changes:** the entry below: the editor reads game 2.07.03, and 2.07.00 to 2.07.02 keep working.

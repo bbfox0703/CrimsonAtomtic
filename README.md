@@ -131,6 +131,11 @@ set of Tools-menu bulk operations. Highlights:
   hero is divorced from back to no relationship, so it can be courted again.
   Ordinary NPCs only. Any other marital state, a witch's included, is a raw
   edit in the field editor, unchecked against the rest of the save.
+- **Raise friendliness** — Tools → **Raise Animal Friendliness to 95** and
+  **Raise NPC Friendliness to 95** set every friendliness below 95 to 95:
+  the strays, farm animals and pets in one, every other character in the
+  other (the heroes left out). A character with no value keeps none. Needs
+  the game install, which tells an animal from a person.
 - **Mercenary rename** — with character portrait column driven by the
   PAZ NPC portrait pipeline, plus generic class glyphs (🐎 / 🛒 / 🎈 /
   🦌 / 👤) for mounts / wagons / animals / NPCs that don't ship a
