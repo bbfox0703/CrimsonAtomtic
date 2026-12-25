@@ -117,7 +117,7 @@ public sealed class SocketGemSetTests(GameDataFixture game)
     }
 
     /// <summary>The settings file may hold a null where a set is undefined; it is not offered.</summary>
-    [Fact(Skip = "Known defect: a null custom gem set keeps the socket editor from opening")]
+    [Fact]
     public void CustomSets_SkipANullEntry()
     {
         if (game.Localization is null || TestSaves.Newest() is not { } live) return;
@@ -131,6 +131,19 @@ public sealed class SocketGemSetTests(GameDataFixture game)
         var vm = Editor(save, loader, sets)!;
 
         Assert.Equal([.. BuiltIn(), "Mine"], vm.AvailableGemSets.Select(s => s.Label));
+    }
+
+    /// <summary>An empty cell leaves its socket alone, so it must not read as a gem.</summary>
+    [Fact]
+    public void ASetWithAnEmptyCell_ShowsADashForIt()
+    {
+        if (game.Localization is not { } localization) return;
+        var gem = SocketEditorOnACopy.Gems(localization).DurableA;
+
+        var option = GemSetOption.From(new GemSet("Mine", [0, gem]), localization);
+
+        Assert.StartsWith("Mine — — / ", option.DisplayName, StringComparison.Ordinal);
+        Assert.Equal([0u, gem], option.GemKeys);
     }
 
     [Fact]

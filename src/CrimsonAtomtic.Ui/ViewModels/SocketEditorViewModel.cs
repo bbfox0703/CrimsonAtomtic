@@ -428,7 +428,8 @@ public sealed partial class SocketEditorViewModel : ObservableObject
     {
         foreach (var cs in customSets ?? [])
         {
-            if (cs.GemKeys is null || cs.GemKeys.Length == 0) continue;
+            // The settings file may hold null for an undefined set.
+            if (cs?.GemKeys is not { Length: > 0 }) continue;
             var label = string.IsNullOrWhiteSpace(cs.Label)
                 ? UiText.Format("CustomSetUnnamed", "Custom Set ({0} gems)", cs.GemKeys.Length)
                 : cs.Label;

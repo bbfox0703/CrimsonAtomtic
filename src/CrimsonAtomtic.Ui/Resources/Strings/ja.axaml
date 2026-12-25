@@ -62,7 +62,7 @@
 
   <!-- Custom gem sets editor (launched from Sockets editor toolbar) -->
   <sys:String x:Key="CustomGemSetsWindowTitle">カスタムジェムセットを編集</sys:String>
-  <sys:String x:Key="CustomGemSetsHeader">ソケットエディタの Apply-Set ツールバーに、組み込みの 3 つと並んで表示される 3 つのユーザー定義ジェムセットです。各セットはラベル + 最大 5 個の ItemKey エントリ (空欄はスキップ) を持ちます。N 個のエントリを持つセットを適用すると、対象アイテムのスロット 0..N-1 が上書きされ、[N..max] は変更されません。クリックで settings.json に保存されます。</sys:String>
+  <sys:String x:Key="CustomGemSetsHeader">ソケットエディタの Apply-Set ツールバーに、組み込みの 3 つと並んで表示される 3 つのユーザー定義ジェムセットです。各セットはラベル + 最大 5 個の ItemKey エントリを持ち、1 番目のセルは対象アイテムのスロット 0、2 番目はスロット 1 というように順に入ります。空のセルのスロットと、最後のエントリより後のスロットは変更されません。「保存」で settings.json に書き込みます。</sys:String>
   <sys:String x:Key="CustomGemSetsSave">保存</sys:String>
   <sys:String x:Key="CustomGemSetsClose">閉じる</sys:String>
   <sys:String x:Key="SocketEditorClose">閉じる</sys:String>
@@ -887,10 +887,11 @@
   <sys:String x:Key="DragonKnowFailed">知識の注入に失敗：{0}。</sys:String>
   <sys:String x:Key="DragonHpAlreadyFull">HP は既に満タンです。</sys:String>
   <sys:String x:Key="DragonHpFillFailed">HP フィルに失敗：{0}。</sys:String>
+  <sys:String x:Key="DragonHpUnknown">HP を読み取れなかったため、そのままにしました。</sys:String>
   <sys:String x:Key="DragonHpFilled">HP を {0} までフィルしました。</sys:String>
   <sys:String x:Key="MountNoMercList">このセーブに MercenaryClanSaveData._mercenaryDataList がありません。</sys:String>
   <sys:String x:Key="DragonAlreadyFull">ドラゴンは既に完全解放（要素 + 全知識 + 満タン HP）。それでも召喚できない場合、問題はセーブの外側にあります。</sys:String>
-  <sys:String x:Key="DragonWasPresent">ドラゴンの要素は既に存在 — 不足していた知識を注入しました。</sys:String>
+  <sys:String x:Key="DragonWasPresent">ドラゴンは既にセーブ内に存在していました。</sys:String>
   <sys:String x:Key="DragonUnlocked">ドラゴンを解放：実要素を移植しました。</sys:String>
   <sys:String x:Key="DragonLoadInGame">ゲーム内で読み込むと召喚できます。</sys:String>
 
@@ -1089,7 +1090,7 @@
   <sys:String x:Key="DyeSnapshotStale">このエディタを開いた後に別のウィンドウでセーブが変更されたため、行が別のアイテムを指している可能性があります。編集する前に開き直してください。</sys:String>
   <sys:String x:Key="DyeSnapshotStaleRow">別のウィンドウでセーブが変更されました。このエディタを開き直してください。</sys:String>
   <sys:String x:Key="FillStale">確認中にセーブが変更されたため、何も補充していません。もう一度実行してください。</sys:String>
-  <sys:String x:Key="GemSetsHeaderPositions">最大 3 つのカスタムセット、各最大 5 個の宝石。n 番目のセルがソケット n に入ります。空のセルはそのソケットをそのままにします。</sys:String>
+  <sys:String x:Key="GemSetsHeaderPositions">最大 3 つのカスタムセット、各最大 5 個の宝石。1 番目のセルはスロット 0、2 番目はスロット 1 というように順に入ります。空のセルはそのスロットをそのままにします。</sys:String>
   <sys:String x:Key="GemSetsNotAGem">セット {0}：{1} は宝石ではありません。ソケットには宝石しか入りません。保存を中止しました。</sys:String>
   <sys:String x:Key="JournalSocketOpened">{0} のソケット {1} を開放</sys:String>
   <sys:String x:Key="SocketOpenedDone">{0} のソケット {1} を開放しました。</sys:String>

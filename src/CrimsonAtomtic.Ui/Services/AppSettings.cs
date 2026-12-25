@@ -70,8 +70,8 @@ public sealed record AppSettings
     /// "Apply Set" toolbar alongside the built-in 3. Slot order is
     /// stable; <c>null</c> entries (or fewer than 3) are treated as
     /// "this slot is undefined — don't show". Each set has 1..5
-    /// <c>GemKeys</c>; applying it overwrites slots 0..N-1 of the
-    /// target item, leaving slots [N..max] alone.
+    /// <c>GemKeys</c>, for sockets 0, 1, … of the target item; a key
+    /// of 0, like a socket past the last key, leaves the socket alone.
     /// </summary>
     [JsonPropertyName("custom_gem_sets")]
     public CustomGemSet[]? CustomGemSets { get; init; }

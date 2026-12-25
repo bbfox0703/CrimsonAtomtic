@@ -14,10 +14,10 @@ namespace CrimsonAtomtic.Ui.ViewModels;
 /// </summary>
 /// <remarks>
 /// Each row is one custom set with a label + 5 ItemKey text boxes.
-/// Empty / non-numeric ItemKey entries are dropped at Save (so a
-/// row with 2 keys + 3 blanks saves as a 2-key set). A row with all
-/// keys blank saves as an undefined slot (the Sockets editor's
-/// dropdown skips those).
+/// The boxes are for sockets 0 to 4 in order: a blank one is saved as 0, which leaves
+/// that socket as it is, and blanks at the end are not saved. Text that is
+/// not a number stops the Save. A row with all boxes blank saves as an
+/// undefined slot (the Sockets editor's dropdown skips those).
 /// </remarks>
 public sealed partial class CustomGemSetsEditorViewModel : ObservableObject
 {
@@ -52,8 +52,8 @@ public sealed partial class CustomGemSetsEditorViewModel : ObservableObject
             Rows.Add(CustomGemSetEditorRow.From(src, i));
         }
         StatusMessage = UiText.Get("GemSetsHeaderPositions",
-            "Up to 3 custom sets, each with up to 5 gems; the n-th cell goes into socket n. An empty cell "
-            + "leaves that socket as it is.");
+            "Up to 3 custom sets, each with up to 5 gems; the first cell goes into slot 0, the second into "
+            + "slot 1, and so on. An empty cell leaves that slot as it is.");
     }
 
     // Tells a gem from any other item; null when iteminfo is not loaded.
@@ -62,7 +62,6 @@ public sealed partial class CustomGemSetsEditorViewModel : ObservableObject
     [RelayCommand]
     private async Task SaveAsync()
     {
-        // Build the persisted shape: drop empty / non-numeric cells.
         var built = new List<CustomGemSet>(SlotCount);
         foreach (var row in Rows)
         {

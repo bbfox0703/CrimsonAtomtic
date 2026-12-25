@@ -10,9 +10,9 @@ namespace CrimsonAtomtic.Ui.ViewModels;
 /// e.g. <c>itemList[14]</c>). Adds three computed columns on top of the
 /// underlying <see cref="BlockDetails"/>:
 /// <list type="bullet">
-///   <item><see cref="KeyText"/> — the raw u32 value of any named-key
-///   scalar field on this element (ItemKey, FactionKey, or
-///   CharacterKey). Empty when the element doesn't carry one.</item>
+///   <item><see cref="KeyText"/> — the raw value of the key field that
+///   names this element (see <see cref="FindRowKey"/>). Empty when the
+///   element doesn't carry one.</item>
 ///   <item><see cref="ResolvedName"/> — the localized name resolved
 ///   through <see cref="LocalizationProvider.ResolveByFieldTypeName"/>.</item>
 ///   <item><see cref="NestedMatchHaystack"/> — a flattened lower-case
@@ -31,6 +31,15 @@ public sealed class ElementRowViewModel
 {
     public BlockDetails Block { get; }
     public string KeyText { get; }
+
+    /// <summary>
+    /// <see cref="KeyText"/> when it says what the row is, else empty. A
+    /// table key shown there can be a value the user edits, so a changed one
+    /// does not mean another row.
+    /// </summary>
+    public string IdentityText => _isPrimaryKey ? KeyText : string.Empty;
+
+    private readonly bool _isPrimaryKey;
 
     /// <summary>
     /// Numeric form of the row's ItemKey, used to drive the icon
@@ -71,8 +80,9 @@ public sealed class ElementRowViewModel
         // Key/Name columns even though every slot wraps a real item one
         // level deeper. Anything that doesn't yield a known key at
         // either depth falls through to empty cells.
-        var keyField = FindKeyField(block)
-                       ?? FindKeyFieldInChildren(block);
+        var primaryKey = FindPrimaryKey(block);
+        var keyField = primaryKey ?? FindTableKey(block);
+        _isPrimaryKey = primaryKey is not null;
 
         if (keyField is not null
             && ScalarFieldEditing.TryParse(keyField.Value, out var raw, out var tag)
@@ -119,7 +129,9 @@ public sealed class ElementRowViewModel
         IsContainerFillCandidate =
             !IsSingleFillCandidate
             && HasStackableInventoryList(block)
-            && IsContainerRowByKeyType(keyField);
+            // A table key names a place that holds items (a shop), not a
+            // person who owns them, so it does not take the button away.
+            && IsContainerRowByKeyType(primaryKey);
     }
 
     /// <summary>
@@ -272,15 +284,32 @@ public sealed class ElementRowViewModel
         : UiText.Get("FillStacksButton", "Fill stacks");
 
     /// <summary>
-    /// Find the first scalar field on <paramref name="block"/> whose
-    /// schema TypeName indicates a known name namespace. Returns
-    /// <c>null</c> when no such field exists on this block.
+    /// The field that names a row, or null. A key of <see cref="IsPrimaryKey"/>
+    /// wins at either depth: a row that holds an item and also refers to a
+    /// shop or a region is looked for by its item.
     /// </summary>
-    private static DecodedFieldRow? FindKeyField(BlockDetails block)
+    private static DecodedFieldRow? FindRowKey(BlockDetails block) =>
+        FindPrimaryKey(block) ?? FindTableKey(block);
+
+    private static DecodedFieldRow? FindPrimaryKey(BlockDetails block) =>
+        FindKeyField(block, IsPrimaryKey) ?? FindKeyFieldInChildren(block, IsPrimaryKey);
+
+    // 0 refers to nothing in most tables, so it names a row only when no
+    // other key does.
+    private static DecodedFieldRow? FindTableKey(BlockDetails block) =>
+        FindKeyField(block, IsNonZeroTableKey) ?? FindKeyFieldInChildren(block, IsNonZeroTableKey)
+        ?? FindKeyField(block, IsTableKey) ?? FindKeyFieldInChildren(block, IsTableKey);
+
+    private static bool IsTableKey(DecodedFieldRow field) => LocalizationProvider.CanResolveTypeName(field.TypeName);
+
+    private static bool IsNonZeroTableKey(DecodedFieldRow field) =>
+        IsTableKey(field) && !field.Value.StartsWith("0 ", StringComparison.Ordinal);
+
+    private static DecodedFieldRow? FindKeyField(BlockDetails block, Func<DecodedFieldRow, bool> isKey)
     {
         foreach (var field in block.Fields)
         {
-            if (IsNameKey(field.TypeName)
+            if (isKey(field)
                 && (field.Kind == "fixed_prefix" || field.Kind == "fixed_suffix"))
             {
                 return field;
@@ -289,13 +318,13 @@ public sealed class ElementRowViewModel
         return null;
     }
 
-    private static DecodedFieldRow? FindKeyFieldInChildren(BlockDetails block)
+    private static DecodedFieldRow? FindKeyFieldInChildren(BlockDetails block, Func<DecodedFieldRow, bool> isKey)
     {
         foreach (var field in block.Fields)
         {
             if (field.Child is { } child)
             {
-                var nested = FindKeyField(child);
+                var nested = FindKeyField(child, isKey);
                 if (nested is not null)
                 {
                     return nested;
@@ -306,23 +335,17 @@ public sealed class ElementRowViewModel
     }
 
     /// <summary>
-    /// Schema TypeNames that <see cref="LocalizationProvider.ResolveByFieldTypeName"/>
-    /// knows how to resolve. Kept in sync with that map by convention —
-    /// adding a row there means adding the same TypeName here so the
-    /// list-picker views pick it up too.
+    /// Key types that say what a row is, as opposed to what it refers to.
+    /// Every other type <see cref="LocalizationProvider.CanResolveTypeName"/>
+    /// accepts names a row that has none of these.
     /// </summary>
-    private static bool IsNameKey(string typeName) =>
-        typeName is "ItemKey"
+    private static bool IsPrimaryKey(DecodedFieldRow field) =>
+        field.TypeName is "ItemKey"
                  or "FactionKey"
                  or "CharacterKey"
                  or "GimmickInfoKey"
                  or "LevelGimmickSceneObjectInfoKey"
                  or "InventoryKey"
-                 // Table-driven key resolvers added when the new
-                 // *.pabgb bridges (mission/quest/stage/knowledge/
-                 // gauge/skill) landed. Mirrors
-                 // LocalizationProvider.TableDrivenKeyTypes — keep
-                 // both lists in sync when adding a future Key namespace.
                  or "MissionKey"
                  or "QuestKey"
                  or "StageKey"
@@ -365,7 +388,7 @@ public sealed class ElementRowViewModel
             }
             foreach (var child in elements)
             {
-                var childKeyField = FindKeyField(child) ?? FindKeyFieldInChildren(child);
+                var childKeyField = FindRowKey(child);
                 if (childKeyField is null
                     || !ScalarFieldEditing.TryParse(childKeyField.Value, out var raw, out var tag)
                     || (tag != "u32" && tag != "u16")

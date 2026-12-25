@@ -298,6 +298,11 @@ public sealed partial class MainWindowViewModel
                 Path.GetFileName(path)));
     }
 
+    // Ignores case on every platform: where case tells files apart, the cost
+    // is a question too many, not an overwrite nobody was asked about.
+    private static bool IsSamePath(string a, string b) =>
+        string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+
     // One-shot (per loaded document) acknowledgement of the structural-
     // edit warning. Reset when the document is replaced, so each one warns
     // once.
@@ -389,7 +394,10 @@ public sealed partial class MainWindowViewModel
             return;
         }
         var document = _documentNumber;
-        if (!await ConfirmStructuralEditOrAbortAsync() || !await ConfirmHmacRewrapOrAbortAsync())
+        if (!await ConfirmStructuralEditOrAbortAsync()
+            || !await ConfirmHmacRewrapOrAbortAsync()
+            || (IsSamePath(destinationPath, _loadedPath)
+                && !await ConfirmOverwriteExternalChangeAsync(destinationPath)))
         {
             return;
         }

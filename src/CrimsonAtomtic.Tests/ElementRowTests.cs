@@ -57,11 +57,8 @@ public sealed class ElementRowTests
     [InlineData("SubLevelKey")]
     public void AKeyWithAName_FillsTheKeyColumn(string typeName) => AssertNamedByItsKey(typeName);
 
-    /// <summary>
-    /// Every key type the provider can name names a list row too: the two
-    /// lists of types are kept in sync, or the row shows neither key nor name.
-    /// </summary>
-    [Theory(Skip = "Known defect: list rows ignore key types the provider resolves")]
+    /// <summary>Every key type the provider can name names a list row too.</summary>
+    [Theory]
     [InlineData("DyeColorGroupInfoKey")]
     [InlineData("StoreKey")]
     [InlineData("StringInfoKey")]
@@ -81,6 +78,40 @@ public sealed class ElementRowTests
     [InlineData("FactionNodeKey")]
     [InlineData("FactionRelationGroupKey")]
     public void AKeyFromAGameTable_FillsTheKeyColumn(string typeName) => AssertNamedByItsKey(typeName);
+
+    /// <summary>A shop's stock row names its shop first; what the user looks for is the item.</summary>
+    [Fact]
+    public void AnItemKey_NamesTheRowBeforeATableKey()
+    {
+        var beside = new ElementRowViewModel(
+            Block("x", Scalar("_storeKey", "StoreKey", 5), Scalar(SaveSchemaNames.ItemKey, "ItemKey", 77)), null);
+        var below = new ElementRowViewModel(
+            Block("x", Scalar("_storeKey", "StoreKey", 5), Nested("_item", Item(77))), null);
+
+        Assert.Equal(("77", 77u), (beside.KeyText, beside.IconItemKey));
+        Assert.Equal(("77", 77u), (below.KeyText, below.IconItemKey));
+    }
+
+    /// <summary>0 refers to nothing, so a later key that does name something is shown.</summary>
+    [Fact]
+    public void ATableKeyOfZero_GivesWayToTheNextOne()
+    {
+        var row = new ElementRowViewModel(Block("x",
+            Scalar("_specialNameKey", "StringInfoKey", 0), Scalar("_slotKey", "ReserveSlotKey", 9)), null);
+
+        Assert.Equal("9", row.KeyText);
+    }
+
+    /// <summary>A shop holds a list of items, so the key that names it does not take its fill button away.</summary>
+    [Fact]
+    public void AListOfItemsNamedByATableKey_StillFillsItsItems()
+    {
+        var row = new ElementRowViewModel(Block("StoreDataSaveData",
+            Scalar("_storeKey", "StoreKey", 5), Nested("_soldItemDataList", null, Item(77))), null);
+
+        Assert.Equal("5", row.KeyText);
+        Assert.True(row.IsContainerFillCandidate);
+    }
 
     [Fact]
     public void ARowWithoutAKey_StaysBlank()

@@ -85,6 +85,7 @@ public sealed partial class MainWindowViewModel
         // knowledge failure here is non-fatal — the element already landed —
         // so we report it as a warning.
         var kApplied = 0;
+        var knowledgeComplete = false;
         string knowledgeNote;
         var knowledge = new KnowledgeService(loader, _loadedPath, blocks);
         var ctx = knowledge.Resolve(out var kErr);
@@ -99,12 +100,14 @@ public sealed partial class MainWindowViewModel
                 .ToList();
             if (toAdd.Count == 0)
             {
+                knowledgeComplete = true;
                 knowledgeNote = " " + UiText.Get("DragonKnowPresent", "Knowledge already present.");
             }
             else
             {
                 var (applied, injectErr, _) = await Task.Run(() => knowledge.Append(ctx, toAdd));
                 kApplied = applied;
+                knowledgeComplete = injectErr is null;
                 knowledgeNote = " " + (injectErr is null
                     ? UiText.Format("DragonKnowAdded", "+ {0} knowledge key(s).", applied)
                     : UiText.Format("DragonKnowFailed", "Knowledge inject failed: {0}.", ErrorText.Of(injectErr)));
@@ -114,7 +117,7 @@ public sealed partial class MainWindowViewModel
         // Fill the inserted/existing dragon's HP to full (the element was
         // captured mid-fight at 1032/2500). Runs on both the fresh and the
         // already-present paths so a half-done earlier run gets healed too.
-        var (hpChanged, hpNote) = await FillDragonHpAsync(dragons);
+        var (hpChanged, hpFull, hpNote) = await FillDragonHpAsync(dragons);
 
         RefreshSelectedBlockSilently();
 
@@ -133,38 +136,48 @@ public sealed partial class MainWindowViewModel
             OnPropertyChanged(nameof(WindowTitle));
         }
 
-        if (dragonAlreadyPresent && kApplied == 0 && !hpChanged)
+        if (!changed && knowledgeComplete && hpFull)
         {
             return (true, UiText.Get("DragonAlreadyFull",
                 "Dragon already fully unlocked (element + all knowledge + full HP). "
                 + "If it still won't summon, the issue is outside the save."));
         }
-        return (true,
-            (dragonAlreadyPresent
-                ? UiText.Get("DragonWasPresent", "Dragon element was already present — injected the missing knowledge.")
+        var outcome = (dragonAlreadyPresent
+                ? UiText.Get("DragonWasPresent", "The dragon was already in the save.")
                 : UiText.Get("DragonUnlocked", "Dragon unlocked: real element transplanted."))
-            + knowledgeNote + hpNote + " " + UiText.Get("DragonLoadInGame", "Load in-game to summon."));
+            + knowledgeNote + hpNote;
+        // Nothing was repaired and something is still missing or unknown.
+        if (!changed)
+        {
+            return (false, outcome);
+        }
+        // Without its knowledge the dragon cannot be summoned.
+        return (true, knowledgeComplete
+            ? outcome + " " + UiText.Get("DragonLoadInGame", "Load in-game to summon.")
+            : outcome);
     }
 
-    /// <summary>Whether the dragon's HP was raised, and a fragment for the result message.</summary>
-    private static async Task<(bool Changed, string Note)> FillDragonHpAsync(DragonService dragons)
+    /// <summary>Whether the dragon's HP was raised, whether it is full now, and a fragment for the result message.</summary>
+    private static async Task<(bool Changed, bool Full, string Note)> FillDragonHpAsync(DragonService dragons)
     {
+        var unknown = (false, false,
+            " " + UiText.Get("DragonHpUnknown", "Its HP could not be read, so it was left as it is."));
         if (dragons.Load() is not { } list)
         {
-            return (false, string.Empty);
+            return unknown;
         }
         try
         {
             return await Task.Run(() => dragons.FillHp(list)) switch
             {
-                true => (true, " " + UiText.Format("DragonHpFilled", "HP filled to {0}.", MountCatalog.DragonFullHp)),
-                false => (false, " " + UiText.Get("DragonHpAlreadyFull", "HP already full.")),
-                null => (false, string.Empty),
+                true => (true, true, " " + UiText.Format("DragonHpFilled", "HP filled to {0}.", MountCatalog.DragonFullHp)),
+                false => (false, true, " " + UiText.Get("DragonHpAlreadyFull", "HP already full.")),
+                null => unknown,
             };
         }
         catch (CrimsonSaveException ex)
         {
-            return (false, " " + UiText.Format("DragonHpFillFailed", "HP fill failed: {0}.", ErrorText.Of(ex)));
+            return (false, false, " " + UiText.Format("DragonHpFillFailed", "HP fill failed: {0}.", ErrorText.Of(ex)));
         }
     }
 }

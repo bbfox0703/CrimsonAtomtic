@@ -269,8 +269,8 @@ public sealed partial class MainWindowViewModel
             return false;
         }
         return sameLength
-            ? new ElementRowViewModel(before, localization: null).KeyText
-                == new ElementRowViewModel(now, localization: null).KeyText
+            ? new ElementRowViewModel(before, localization: null).IdentityText
+                == new ElementRowViewModel(now, localization: null).IdentityText
             : before.Fields.Select(f => (f.Name, f.Present, f.Value))
                 .SequenceEqual(now.Fields.Select(f => (f.Name, f.Present, f.Value)));
     }

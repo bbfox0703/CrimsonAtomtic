@@ -62,7 +62,7 @@
 
   <!-- Custom gem sets editor (launched from Sockets editor toolbar) -->
   <sys:String x:Key="CustomGemSetsWindowTitle">編輯自訂寶石組合</sys:String>
-  <sys:String x:Key="CustomGemSetsHeader">三組使用者可自訂的寶石組合，會與內建的三組一起出現在插槽編輯器的 Apply-Set 工具列中。每組有一個標籤 + 最多 5 個 ItemKey 項目 (空白格會被略過)。套用含 N 個項目的組合會覆寫目標物品的 0..N-1 插槽，[N..max] 範圍的插槽保持不動。按下儲存後寫入 settings.json。</sys:String>
+  <sys:String x:Key="CustomGemSetsHeader">三組使用者可自訂的寶石組合，會與內建的三組一起出現在插槽編輯器的 Apply-Set 工具列中。每組有一個標籤 + 最多 5 個 ItemKey 項目，第 1 格放入目標物品的插槽 0，第 2 格放入插槽 1，依此類推。空白格的插槽，以及最後一個項目之後的插槽，都保持不變。按下儲存後寫入 settings.json。</sys:String>
   <sys:String x:Key="CustomGemSetsSave">儲存</sys:String>
   <sys:String x:Key="CustomGemSetsClose">關閉</sys:String>
   <sys:String x:Key="SocketEditorClose">關閉</sys:String>
@@ -886,10 +886,11 @@
   <sys:String x:Key="DragonKnowFailed">知識注入失敗：{0}。</sys:String>
   <sys:String x:Key="DragonHpAlreadyFull">HP 已滿。</sys:String>
   <sys:String x:Key="DragonHpFillFailed">HP 填滿失敗：{0}。</sys:String>
+  <sys:String x:Key="DragonHpUnknown">無法讀取 HP，因此保持不變。</sys:String>
   <sys:String x:Key="DragonHpFilled">HP 已填滿至 {0}。</sys:String>
   <sys:String x:Key="MountNoMercList">此存檔中沒有 MercenaryClanSaveData._mercenaryDataList。</sys:String>
   <sys:String x:Key="DragonAlreadyFull">龍已完全解鎖（元素 + 全部知識 + 滿 HP）。若仍無法召喚，問題出在存檔之外。</sys:String>
-  <sys:String x:Key="DragonWasPresent">龍的元素已存在 — 已注入缺少的知識。</sys:String>
+  <sys:String x:Key="DragonWasPresent">存檔中原本就有龍。</sys:String>
   <sys:String x:Key="DragonUnlocked">龍已解鎖：已移植真正的元素。</sys:String>
   <sys:String x:Key="DragonLoadInGame">載入遊戲即可召喚。</sys:String>
 
@@ -1088,8 +1089,8 @@
   <sys:String x:Key="DyeSnapshotStale">此編輯器開啟後，存檔已在其他視窗被修改，各列可能已指向別的物品。編輯前請關閉並重新開啟。</sys:String>
   <sys:String x:Key="DyeSnapshotStaleRow">存檔已在其他視窗變更，請重新開啟此編輯器。</sys:String>
   <sys:String x:Key="FillStale">確認視窗開著時存檔已變更，因此沒有補滿任何項目。請再執行一次。</sys:String>
-  <sys:String x:Key="GemSetsHeaderPositions">最多 3 組自訂組合，每組最多 5 顆寶石；第 n 格放入第 n 個鑲孔。空白格表示該鑲孔保持不變。</sys:String>
-  <sys:String x:Key="GemSetsNotAGem">組合 {0}：{1} 不是寶石；鑲孔只能放寶石。已取消儲存。</sys:String>
+  <sys:String x:Key="GemSetsHeaderPositions">最多 3 組自訂組合，每組最多 5 顆寶石；第 1 格放入插槽 0，第 2 格放入插槽 1，依此類推。空白格表示該插槽保持不變。</sys:String>
+  <sys:String x:Key="GemSetsNotAGem">組合 {0}：{1} 不是寶石；插槽只能放寶石。已取消儲存。</sys:String>
   <sys:String x:Key="JournalSocketOpened">開啟 {0} 的鑲孔 {1}</sys:String>
   <sys:String x:Key="SocketOpenedDone">已開啟 {0} 的鑲孔 {1}。</sys:String>
   <sys:String x:Key="LocalizationLoadFailures">{0} 個資料表載入失敗</sys:String>

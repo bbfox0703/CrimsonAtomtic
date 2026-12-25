@@ -188,6 +188,54 @@ public sealed class SaveAsGateTests(GameDataFixture game)
         }
     }
 
+    /// <summary>The game saved after the file was opened; replacing that is asked about, as Save does.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OntoTheOpenFile_WhichTheGameRewrote_AsksFirst(bool overwrite)
+    {
+        using var s = await OpenAsync();
+        if (s is null) return;
+        var (item, count) = await s.EditAsync();
+        File.SetLastWriteTimeUtc(s.Save.Path, Written.AddHours(1));
+        var onDisk = await File.ReadAllBytesAsync(s.Save.Path);
+        var asked = s.AnswerConfirmations(overwrite);
+        // A picker may hand the open file back in another spelling.
+        var picked = Path.Combine(Path.GetDirectoryName(s.Save.Path)!, ".", Path.GetFileName(s.Save.Path));
+
+        await s.Vm.SaveAsCommand.ExecuteAsync(picked);
+
+        Assert.Single(asked);
+        Assert.Equal(!overwrite, s.Vm.HasUnsavedChanges);
+        if (overwrite)
+        {
+            Assert.Equal(count, Session.StackOnDisk(s.Save.Path, item));
+        }
+        else
+        {
+            Assert.Equal(onDisk, await File.ReadAllBytesAsync(s.Save.Path));
+            Assert.Equal(Written.AddHours(1), File.GetLastWriteTimeUtc(s.Save.Path));
+        }
+    }
+
+    /// <summary>Another file is replaced on the picker's own question; the open one's state does not matter.</summary>
+    [Fact]
+    public async Task OntoAnotherFile_DoesNotAskAboutTheOpenOne()
+    {
+        using var s = await OpenAsync();
+        if (s is null) return;
+        await s.EditAsync();
+        File.SetLastWriteTimeUtc(s.Save.Path, Written.AddHours(1));
+        var target = s.OtherSlot();
+        File.Copy(s.Save.Path, target);
+        var asked = s.AnswerConfirmations(false);
+
+        await s.Vm.SaveAsCommand.ExecuteAsync(target);
+
+        Assert.Empty(asked);
+        Assert.Equal(target, s.Vm.LoadedPath);
+    }
+
     [Fact]
     public async Task OntoTheOpenFile_WritesBacksUpAndKeepsTheWriteTime()
     {

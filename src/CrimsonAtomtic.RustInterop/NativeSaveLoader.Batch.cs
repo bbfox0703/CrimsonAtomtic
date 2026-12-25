@@ -214,6 +214,7 @@ public sealed partial class NativeSaveLoader
                                            || failedIdx >= (nuint)count
                             ? null
                             : (int)failedIdx;
+                        MarkIfPartlyApplied(rc, failedOpIdx);
                         throw new CrimsonSaveException(
                             rc,
                             failedOpIdx is { } fi
@@ -307,6 +308,7 @@ public sealed partial class NativeSaveLoader
                                            || failedIdx >= (nuint)count
                             ? null
                             : (int)failedIdx;
+                        MarkIfPartlyApplied(rc, failedOpIdx);
                         throw new CrimsonSaveException(
                             rc,
                             failedOpIdx is { } fi

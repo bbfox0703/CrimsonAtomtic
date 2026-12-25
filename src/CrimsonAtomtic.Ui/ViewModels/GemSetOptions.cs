@@ -47,6 +47,11 @@ public sealed record GemSetOption(
         for (var i = 0; i < set.GemKeys.Count; i++)
         {
             var key = set.GemKeys[i];
+            if (key == 0)
+            {
+                names[i] = "—"; // leaves this socket as it is
+                continue;
+            }
             var resolved = localization.ResolveItemNameFormatted(key);
             if (string.IsNullOrEmpty(resolved))
             {

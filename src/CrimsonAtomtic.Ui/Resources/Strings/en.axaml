@@ -55,7 +55,7 @@
 
   <!-- Custom gem sets editor (launched from Sockets editor toolbar) -->
   <sys:String x:Key="CustomGemSetsWindowTitle">Edit custom gem sets</sys:String>
-  <sys:String x:Key="CustomGemSetsHeader">Three user-definable gem sets surfaced alongside the built-in three in the Sockets editor's Apply-Set toolbar. Each set has a label + up to 5 ItemKey entries (blank cells are skipped). Applying a set with N entries overwrites slots 0..N-1 of the target item and leaves slots [N..max] alone. Saves to settings.json on click.</sys:String>
+  <sys:String x:Key="CustomGemSetsHeader">Three user-definable gem sets surfaced alongside the built-in three in the Sockets editor's Apply-Set toolbar. Each set has a label + up to 5 ItemKey entries; the first cell goes into slot 0 of the target item, the second into slot 1, and so on. The slot of a blank cell stays as it is, and so do slots past the last entry. Save writes them to settings.json.</sys:String>
   <sys:String x:Key="CustomGemSetsSave">Save</sys:String>
   <sys:String x:Key="CustomGemSetsClose">Close</sys:String>
   <sys:String x:Key="SocketEditorClose">Close</sys:String>
@@ -884,10 +884,11 @@
   <sys:String x:Key="DragonKnowFailed">Knowledge inject failed: {0}.</sys:String>
   <sys:String x:Key="DragonHpAlreadyFull">HP already full.</sys:String>
   <sys:String x:Key="DragonHpFillFailed">HP fill failed: {0}.</sys:String>
+  <sys:String x:Key="DragonHpUnknown">Its HP could not be read, so it was left as it is.</sys:String>
   <sys:String x:Key="DragonHpFilled">HP filled to {0}.</sys:String>
   <sys:String x:Key="MountNoMercList">No MercenaryClanSaveData._mercenaryDataList in this save.</sys:String>
   <sys:String x:Key="DragonAlreadyFull">Dragon already fully unlocked (element + all knowledge + full HP). If it still won't summon, the issue is outside the save.</sys:String>
-  <sys:String x:Key="DragonWasPresent">Dragon element was already present — injected the missing knowledge.</sys:String>
+  <sys:String x:Key="DragonWasPresent">The dragon was already in the save.</sys:String>
   <sys:String x:Key="DragonUnlocked">Dragon unlocked: real element transplanted.</sys:String>
   <sys:String x:Key="DragonLoadInGame">Load in-game to summon.</sys:String>
 
@@ -1086,7 +1087,7 @@
   <sys:String x:Key="DyeSnapshotStale">The save was changed in another window since this editor opened, so its rows may point at a different item now. Close and reopen it before editing.</sys:String>
   <sys:String x:Key="DyeSnapshotStaleRow">The save changed in another window; reopen this editor.</sys:String>
   <sys:String x:Key="FillStale">The save changed while the confirmation was open, so nothing was filled. Run Fill again.</sys:String>
-  <sys:String x:Key="GemSetsHeaderPositions">Up to 3 custom sets, each with up to 5 gems; the n-th cell goes into socket n. An empty cell leaves that socket as it is.</sys:String>
+  <sys:String x:Key="GemSetsHeaderPositions">Up to 3 custom sets, each with up to 5 gems; the first cell goes into slot 0, the second into slot 1, and so on. An empty cell leaves that slot as it is.</sys:String>
   <sys:String x:Key="GemSetsNotAGem">Set {0}: {1} is not a gem; a socket only holds gems. Save aborted.</sys:String>
   <sys:String x:Key="JournalSocketOpened">Opened socket {1} on {0}</sys:String>
   <sys:String x:Key="SocketOpenedDone">Opened socket {1} on {0}.</sys:String>

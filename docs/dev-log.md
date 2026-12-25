@@ -28,6 +28,27 @@ read from the top.
 
 -----
 
+## 2026-12-25 (no release) — Save As asks about an outside write, and lists name every row they can
+
+- **What changes:** KD-06 to KD-12, KD-18 and KD-30 of [known-defects.md](known-defects.md) are fixed.
+  - Save As onto the open file asks first when the game has rewritten it since, as Save does.
+  - A failed multi-op structural call inside a batch counts as a structural edit when a body catches it and commits.
+    No body does today. The `RunDeferred` doc that advised catching is corrected.
+  - Lists show the key and name of rows named by any of 18 more key types: about 1,430 rows of the newest test save,
+    faction nodes and shops first. An item, character or other primary key still wins, so names, icons and fill
+    buttons stay as they were.
+  - Repairing a dragon that is already there says what failed and what was repaired. It is called fully unlocked only
+    when all of it was checked, and "Load in-game to summon" is left out while its knowledge is incomplete.
+  - The custom gem set texts say that an empty cell leaves its slot alone, and the Apply Set list shows it as a dash.
+    A null set in `settings.json` does not keep the socket editor from opening.
+- **Decision:** a table key such as a shop's or a dye's colour group is shown but does not identify its row, because the
+  user can edit it. The main window would otherwise leave the page on screen after such an edit in a tool window.
+- **Not verified:** nothing was tried in the running app or in the game.
+- **Tests:** each fix has a test that failed before it, except the text changes. 1,170 C#: 1,162 pass, 8 skipped. AOT
+  publish without warnings.
+
+-----
+
 ## 2026-12-25 (no release) — A command given while another save opens is not run on it
 
 - **What changes:** KD-40, listed in the entry below, is fixed. Opening a save takes seconds and the windows stay

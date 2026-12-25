@@ -163,16 +163,14 @@ public sealed class MountUnlockFlowTests(GameDataFixture game)
 
         Assert.True(ok, message);
         Assert.Contains(s.Loader.ErrorCodeName, message, StringComparison.Ordinal);
+        Assert.DoesNotContain("to summon", message, StringComparison.Ordinal);
         Assert.Single(Dragons(s));
         Assert.Equal(known, Knowledge(s));
         Assert.True(s.Vm.IsDirty);
         Assert.Equal(1, s.Vm.Journal.Count);
     }
 
-    private const string RepairFailureHidden =
-        "Known defect: a failed repair of a present dragon is reported as already fully unlocked";
-
-    [Fact(Skip = RepairFailureHidden)]
+    [Fact]
     public async Task Dragon_WhoseMissingKnowledgeCannotBeAdded_IsNotCalledFullyUnlocked()
     {
         using var s = await OpenUnlockedAsync();
@@ -180,15 +178,16 @@ public sealed class MountUnlockFlowTests(GameDataFixture game)
         RemoveKnowledge(s, MountCatalog.DragonKnowledgeKeys[0]);
         s.Loader.Fail = c => c.Op == nameof(ISaveLoader.ListCloneElement);
 
-        var (_, message) = await s.Vm.UnlockMountAsync(Dragon);
+        var (ok, message) = await s.Vm.UnlockMountAsync(Dragon);
 
+        Assert.False(ok);
         Assert.Equal(1, s.Loader.Injected);
         Assert.False(s.Vm.IsDirty);
         Assert.Contains(s.Loader.ErrorCodeName, message, StringComparison.Ordinal);
         Assert.DoesNotContain("already fully unlocked", message, StringComparison.Ordinal);
     }
 
-    [Fact(Skip = RepairFailureHidden)]
+    [Fact]
     public async Task Dragon_WhoseHpCannotBeFilled_IsNotCalledFullyUnlocked()
     {
         using var s = await OpenUnlockedAsync();
@@ -196,12 +195,45 @@ public sealed class MountUnlockFlowTests(GameDataFixture game)
         SetDragonHp(s, 1);
         s.Loader.Fail = c => c.Op == nameof(ISaveLoader.SetScalarField);
 
-        var (_, message) = await s.Vm.UnlockMountAsync(Dragon);
+        var (ok, message) = await s.Vm.UnlockMountAsync(Dragon);
 
+        Assert.False(ok);
         Assert.Equal(1, s.Loader.Injected);
         Assert.False(s.Vm.IsDirty);
         Assert.Contains(s.Loader.ErrorCodeName, message, StringComparison.Ordinal);
         Assert.DoesNotContain("already fully unlocked", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Dragon_WhoseKnowledgeCannotBeRead_IsNotCalledFullyUnlocked()
+    {
+        using var s = await OpenUnlockedAsync();
+        if (s is null) return;
+        // The unlock reads the mercenary list first and the knowledge list second.
+        var knowledgeRead = s.Loader.Count(nameof(ISaveLoader.LoadBlockDetails)) + 2;
+        s.Loader.Fail = c => c.Op == nameof(ISaveLoader.LoadBlockDetails) && c.Ordinal == knowledgeRead;
+
+        var (ok, message) = await s.Vm.UnlockMountAsync(Dragon);
+
+        Assert.False(ok);
+        Assert.Equal(1, s.Loader.Injected);
+        Assert.False(s.Vm.IsDirty);
+        Assert.DoesNotContain("already fully unlocked", message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Only the repair that was made is reported.</summary>
+    [Fact]
+    public async Task Dragon_ThatLacksOnlyHp_IsNotSaidToHaveGainedKnowledge()
+    {
+        using var s = await OpenUnlockedAsync();
+        if (s is null) return;
+        SetDragonHp(s, 1);
+
+        var (ok, message) = await s.Vm.UnlockMountAsync(Dragon);
+
+        Assert.True(ok, message);
+        Assert.Contains("HP filled", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("injected", message, StringComparison.Ordinal);
     }
 
     [Fact]

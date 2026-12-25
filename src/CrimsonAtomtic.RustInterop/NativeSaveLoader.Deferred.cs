@@ -40,6 +40,27 @@ public sealed partial class NativeSaveLoader
 
     public ulong GetEditVersion() => GetMutationVersion() - _rolledBackMoves;
 
+    /// <summary>
+    /// Count a failed multi-op structural call as a structural edit when ops
+    /// of it may have stayed: inside a batch nothing undoes the ones before
+    /// the failure, and a body that catches it commits them.
+    /// </summary>
+    private void MarkIfPartlyApplied(int rc, int? failedOpIndex)
+    {
+        // A panic does not say how far the call got.
+        if (failedOpIndex is not > 0 && rc != NativeMethods.PANIC)
+        {
+            return;
+        }
+        bool open;
+        try { open = IsDeferredRedecodeOpen(); }
+        catch (CrimsonSaveException) { open = true; }
+        if (open)
+        {
+            MarkStructuralEdit();
+        }
+    }
+
     // The batch's edits are gone from the tree.
     private void ForgetBatch()
     {
@@ -103,12 +124,11 @@ public sealed partial class NativeSaveLoader
     /// </para>
     ///
     /// <para>
-    /// For partial-success workflows (e.g. the bulk SA challenge
-    /// sweep, which stops on first per-op failure but wants to KEEP
-    /// the already-applied work), callers should swallow per-op
-    /// exceptions inside <paramref name="body"/> and let it return
-    /// normally so the commit lands. Letting the exception escape
-    /// here would abort the whole batch.
+    /// A failure <paramref name="body"/> cannot make good has to escape
+    /// it: a failed call leaves the ops before it applied, and a body that
+    /// catches the failure and returns commits that partly-applied tree.
+    /// To keep the finished part of a sweep, give each unit of work its
+    /// own batch.
     /// </para>
     /// </summary>
     public void RunDeferred(Action body)

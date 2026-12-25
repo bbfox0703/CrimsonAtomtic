@@ -94,7 +94,7 @@ public sealed class StructuralFlagInBatchTests
         Assert.True(opened.PresentInTheWrittenSave());
     }
 
-    [Fact(Skip = "Known defect: a partly applied batch leaves HasStructuralEdit unset")]
+    [Fact]
     public void SwallowedPresenceFailure_IsAStructuralEdit()
     {
         using var opened = Open();
@@ -104,7 +104,7 @@ public sealed class StructuralFlagInBatchTests
         Assert.True(opened.Loader.HasStructuralEdit, "a field became present, but HasStructuralEdit is false");
     }
 
-    [Fact(Skip = "Known defect: a partly applied batch leaves HasStructuralEdit unset")]
+    [Fact]
     public void SwallowedRemoveFailure_IsAStructuralEdit()
     {
         using var opened = Open();
@@ -122,6 +122,17 @@ public sealed class StructuralFlagInBatchTests
 
         Assert.Equal(count - 1, opened.Details(block).Fields[list.FieldIndex].Elements!.Count);
         Assert.True(opened.Loader.HasStructuralEdit, "an element was removed, but HasStructuralEdit is false");
+    }
+
+    /// <summary>Outside a batch the failed call is undone whole, so there is nothing to warn about.</summary>
+    [Fact]
+    public void FailureOutsideABatch_IsNoStructuralEdit()
+    {
+        using var opened = Open();
+        if (opened is null) return;
+        Swallow(opened.PresentThenFail);
+        Assert.False(opened.Details(opened.Block).Fields[opened.Absent.FieldIndex].Present);
+        Assert.False(opened.Loader.HasStructuralEdit);
     }
 
     [Fact]

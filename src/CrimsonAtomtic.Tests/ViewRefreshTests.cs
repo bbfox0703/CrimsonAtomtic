@@ -144,6 +144,31 @@ public sealed class ViewRefreshTests(GameDataFixture game)
         Assert.StartsWith("77 ", s.Row(SaveSchemaNames.StackCount).DisplayValue, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A shop's key names its row but can be edited, so another value in the
+    /// same place is an edit of the page on screen, not another page.
+    /// </summary>
+    [Fact]
+    public async Task ATableKeyChangedElsewhere_KeepsThePageOfItsRow()
+    {
+        using var s = await MainWindowSession.OpenAsync(game);
+        if (s is null) return;
+        var (block, list) = s.Vm.Summary!.Blocks
+            .Select(b => (Block: b, List: LiveEdit.FieldOrNull(s.Loader.LoadBlockDetails(s.Save.Path, b.Index), "_storeDataList")))
+            .First(x => x.List?.Elements is { Count: > 0 });
+        await LiveEdit.SelectBlockAsync(s.Vm, block);
+        s.Vm.DrillIntoFieldCommand.Execute(s.Vm.CurrentBlock!.Fields[list!.FieldIndex]);
+        s.Vm.DrillIntoElementCommand.Execute(s.Vm.VisibleElements[0].Block);
+        var key = LiveEdit.Field(s.Vm.CurrentBlock!, "_storeKey");
+
+        s.Loader.SetScalarField(block.Index, [new PathStep((uint)list.FieldIndex, 0)], key.FieldIndex,
+            LiveEdit.EncodeLike(key, LiveEdit.Scalar(key) + 1));
+        s.Vm.RefreshViewIfChangedElsewhere();
+
+        Assert.False(s.Vm.IsShowingElements);
+        Assert.StartsWith($"{LiveEdit.Scalar(key) + 1} ", s.Row("_storeKey").DisplayValue, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task WithNothingChanged_KeepsTheRowsAndTheTextBeingTyped()
     {
