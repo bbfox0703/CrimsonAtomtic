@@ -65,7 +65,8 @@ public sealed class NativeItemInfoCatalog : IItemInfoCatalog
     /// key in the header; without it the rows parse but their names are
     /// empty. crimson-rs rejects a pre-2.06 header with <c>BODY_PARSE</c>,
     /// and those installs keep their names in the body, so that case falls
-    /// back to the body-only loader.
+    /// back to the body-only loader. Rows that all come back nameless are
+    /// refused with <c>BODY_PARSE</c>, whichever way they were loaded.
     /// </summary>
     public static NativeItemInfoCatalog LoadFromBytes(ReadOnlySpan<byte> body, ReadOnlySpan<byte> header)
     {
@@ -96,7 +97,15 @@ public sealed class NativeItemInfoCatalog : IItemInfoCatalog
                     throw new CrimsonSaveException(rc,
                         $"crimson_iteminfo_load_from_bytes_with_header(bytes={body.Length}, header={header.Length}) failed: {ErrorName(rc)}");
                 }
-                return Build(OwnedHandle.Own<CrimsonItemInfoHandle>(raw));
+                var catalog = Build(OwnedHandle.Own<CrimsonItemInfoHandle>(raw));
+                // crimson-rs accepts an empty header and leaves every name empty.
+                if (catalog.EntryCount > 0 && !catalog.NamesAnyOfFirst(64))
+                {
+                    catalog.Dispose();
+                    throw new CrimsonSaveException(NativeMethods.BODY_PARSE,
+                        $"The iteminfo header ({header.Length} bytes) names no item.");
+                }
+                return catalog;
             }
         }
     }

@@ -981,6 +981,8 @@
   <sys:String x:Key="GemSetsInvalidKey">セット {0}：「{1}」は有効な ItemKey（10進 u32）ではありません。保存を中止しました。</sys:String>
   <sys:String x:Key="GemSetsSaveFailed">保存に失敗（settings.json を書き込めません）。カスタムセットは保存されていません。</sys:String>
   <sys:String x:Key="GemSetsSaved">{0} 個のカスタムセット定義を保存しました。「セット適用」の一覧に追加されています。</sys:String>
+  <sys:String x:Key="GemSetsUnreadTitle">カスタムセットを読み込めませんでした</sys:String>
+  <sys:String x:Key="GemSetsUnreadBody">別のプログラムが settings.json を使用中のため、保存済みのセットを表示できません。しばらくしてからもう一度お試しください。</sys:String>
 
   <!-- 傭兵の名前変更ダイアログ -->
   <sys:String x:Key="JournalCatRenameMercenary">傭兵の名前変更</sys:String>
@@ -1119,6 +1121,7 @@
   <sys:String x:Key="AnotherSaveOpened">その間に別のセーブが開かれ、元のセーブと入れ替わりました。何も書き込んでいません。</sys:String>
   <sys:String x:Key="RowMoved">セーブが変更され、この項目は元の位置にありません。何も書き込んでいません。ウィンドウを開き直してください。</sys:String>
   <sys:String x:Key="ScanSkippedBlocks">（{0} 個のブロックを読み込めず、除外しました）</sys:String>
+  <sys:String x:Key="ScanNothingReadable">何も見つかりませんでしたが、{0} 個のブロックを読み込めませんでした。</sys:String>
   <sys:String x:Key="SocketApplySetRolledBack">セット適用：{0} — 何も書き込んでいません：{1}（コード {2}）</sys:String>
   <sys:String x:Key="SocketNotAGem">{0} は宝石ではありません。</sys:String>
   <sys:String x:Key="UnhandledErrorTitle">問題が発生しました</sys:String>

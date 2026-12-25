@@ -48,7 +48,8 @@ public sealed class ChangeJournal
     }
 
     /// <summary>
-    /// Fired after each <see cref="Log"/> or <see cref="Clear"/>.
+    /// Fired after each <see cref="Log"/>, and after a <see cref="Clear"/>
+    /// that dropped at least one entry.
     /// Subscribers refresh derived state (e.g. status footers,
     /// "review changes" command's CanExecute).
     /// </summary>

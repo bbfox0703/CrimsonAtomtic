@@ -27,10 +27,20 @@ Row shape:
       "key": 1002173,
       "internal_name": "Mission_MiniGame_Duel_Unarmed_0",
       "title": "Win once in an unarmed duel",
+      "title_raw": null,                // the stored title, when "title" was unwrapped from it
       "category_path": ["MiniGame", "Duel", "Unarmed"],
       "tier": null,
-      "save_state": 5,                  // null if --save omitted or key absent from save
-      "save_has_completed_time": true,  // null if key absent
+
+      // With --save only. Null when the save does not hold the key.
+      "save_state": 5,
+      "save_has_completed_time": true,
+      "save_completed_time": 123456,    // null when the save leaves it absent
+
+      // With --ign-text only, on the rows whose title is on the IGN page.
+      "ign_category": "...",
+      "ign_subcategory": "...",
+      "ign_goal": "...",
+      "ign_reward": "..."
     }
 
 NOTE: `internal_name` may NOT start with `Challenge_` exactly — IGN

@@ -176,11 +176,13 @@ def split_paloc_string_key(string_key: str) -> tuple[int | None, int | None, int
 
     Returns `(None, None, None)` when `string_key` isn't a pure decimal u64.
     """
-    try:
-        n = int(string_key)
-    except ValueError:
+    # int() also takes signs, spaces, underscores and the digits of other scripts.
+    # The length check keeps it off numbers too long for it to convert.
+    if not (string_key.isascii() and string_key.isdecimal()
+            and len(string_key) <= len(str(U64_MAX))):
         return None, None, None
-    if not 0 <= n <= U64_MAX:
+    n = int(string_key)
+    if n > U64_MAX:
         return None, None, None
     key = (n >> 32) & 0xFFFF_FFFF
     mid = (n >> 8) & 0xFF_FFFF

@@ -107,17 +107,24 @@ def test_parse_ign_challenges_text(challenges: ModuleType, tmp_path: Path) -> No
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
-        (b"\x01\x02", (None, None, "0102")),
-        (True, (1, None, None)),
-        (False, (0, None, None)),
-        (7, (7, None, None)),
-        (1.5, (None, 1.5, None)),
-        (None, (None, None, None)),
-        ("odd", (None, None, "odd")),
+        (b"\x01\x02", (None, None, "0102", None)),
+        (True, (1, None, None, None)),
+        (False, (0, None, None, None)),
+        (7, (7, None, None, None)),
+        (1.5, (None, 1.5, None, None)),
+        (float("-inf"), (None, None, None, None)),
+        ([1.0, float("nan")], (None, None, None, [1.0, None])),
+        ([1, 2**32 - 1], (None, None, None, [1, 2**32 - 1])),
+        (None, (None, None, None, None)),
     ],
 )
 def test_split_typed_value(save_fields: ModuleType, raw: object, expected: tuple) -> None:
-    assert save_fields._split_typed_value("u32", raw) == expected
+    assert save_fields._split_typed_value(raw) == expected
+
+
+def test_split_typed_value_refuses_a_kind_without_a_column(save_fields: ModuleType) -> None:
+    with pytest.raises(TypeError, match="str"):
+        save_fields._split_typed_value("odd")
 
 
 def test_dump_challenges_joins_titles_by_paloc_key(

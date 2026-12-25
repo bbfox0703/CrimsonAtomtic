@@ -90,8 +90,10 @@ public interface ISaveLoader
 
     /// <summary>
     /// Discard every in-batch mutation; restore the handle to its
-    /// pre-begin state. Mutation version reverts to its pre-begin
-    /// value.
+    /// pre-begin state. The edit version (<see cref="GetEditVersion"/>)
+    /// reverts to its pre-begin value. The mutation version moves forward
+    /// when the batch changed anything, because reads made inside it may
+    /// carry a mid-batch number.
     /// </summary>
     void AbortDeferredRedecode();
 

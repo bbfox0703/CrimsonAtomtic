@@ -194,11 +194,13 @@ def test_worklist_joins_both_catalog_files(
     assert _worklist(keycases, monkeypatch, tmp_path) == [3]
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason="Known defect: a missing catalog file reads as a catalog that resolves nothing",
-)
-def test_worklist_does_not_call_keys_unresolved_without_catalogs(
-    keycases: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+@pytest.mark.parametrize("missing", ["iteminfo.jsonl", "paloc_eng.jsonl"])
+def test_worklist_is_refused_without_one_of_the_catalogs(
+    keycases: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+    capsys: pytest.CaptureFixture[str], missing: str,
 ) -> None:
+    for name in {"iteminfo.jsonl", "paloc_eng.jsonl"} - {missing}:
+        (tmp_path / name).write_text("", encoding="utf-8")
     assert _worklist(keycases, monkeypatch, tmp_path) == []
+    assert missing in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()

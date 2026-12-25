@@ -234,8 +234,8 @@ public sealed partial class FindItemsViewModel : ObservableObject
         foreach (var row in _allRows)
         {
             if (unfiltered
-                // Numeric search hits ItemKey + ItemNo + StackCount —
-                // covers "show me everything with 42 of it" style queries.
+                // A number is looked up in the item key and the item number.
+                // Stack counts are left out: a short number would match most rows.
                 || row.ItemKeyText.Contains(needle!, StringComparison.Ordinal)
                 || row.ItemNoText.Contains(needle!, StringComparison.Ordinal)
                 || row.InventoryLabel.Contains(needle!, StringComparison.OrdinalIgnoreCase)

@@ -93,7 +93,7 @@ public sealed partial class WorldMapViewModelTests : IDisposable
         Assert.Contains("42", map.FilteredObjects.Single(o => o.Kind == PositionKind.Mercenary).DisplayLabel, StringComparison.Ordinal);
     }
 
-    [Fact(Skip = "Known defect: an unresolved active character is labelled without its key")]
+    [Fact]
     public void ActiveCharacter_WithoutGameData_IsLabelledByKey()
     {
         using var map = Open();

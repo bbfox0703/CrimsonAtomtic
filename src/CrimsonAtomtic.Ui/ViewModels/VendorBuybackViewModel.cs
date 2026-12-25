@@ -125,7 +125,9 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
     /// <summary>
     /// Build a fresh VM against the loaded save. Returns <c>null</c>
     /// when no store carries a non-empty buyback list — caller
-    /// surfaces an alert rather than opening an empty window.
+    /// surfaces an alert rather than opening an empty window. A store block
+    /// that could not be read is not that: the list then opens, empty if
+    /// need be, and its status names the unread blocks.
     /// </summary>
     public static VendorBuybackViewModel? TryCreate(
         ISaveLoader loader,
@@ -162,7 +164,12 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
         }
         if (vm._allItems.Count == 0)
         {
-            return null;
+            if (unreadable == 0)
+            {
+                return null;
+            }
+            vm.StatusMessage = UnreadableBlocks.NothingFound(unreadable);
+            return vm;
         }
         // Sort by store name then by item name for predictable order.
         vm._allItems.Sort((a, b) =>
@@ -177,7 +184,7 @@ public sealed partial class VendorBuybackViewModel : ObservableObject
         foreach (var r in vm._allItems) distinctStores.Add(r.StoreKey);
         vm.StatusMessage = UiText.Format("BuybackHeaderStatus",
             "{0} sold item(s) across {1} store(s).", vm._allItems.Count, distinctStores.Count)
-            + (unreadable > 0 ? UiText.Format("ScanSkippedBlocks", " ({0} block(s) could not be read and were left out.)", unreadable) : string.Empty);
+            + UnreadableBlocks.Note(unreadable);
         return vm;
     }
 

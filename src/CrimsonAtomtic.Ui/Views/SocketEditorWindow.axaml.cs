@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using CrimsonAtomtic.Ui.Services;
 using CrimsonAtomtic.Ui.ViewModels;
 
 namespace CrimsonAtomtic.Ui.Views;
@@ -27,6 +28,15 @@ public sealed partial class SocketEditorWindow : Window
         if (Owner is not MainWindow mainWindow
             || mainWindow.DataContext is not MainWindowViewModel mainVm)
         {
+            return;
+        }
+        // The editor stores all its rows at once, so it must start from the user's own sets.
+        if (!AppSettingsStore.IsRead(mainVm.GetPlatformPaths().LocalAppDataDirectory))
+        {
+            await ConfirmDialog.ShowAlertAsync(this,
+                UiText.Get("GemSetsUnreadTitle", "Could not read the custom sets"),
+                UiText.Get("GemSetsUnreadBody",
+                    "Another program is holding settings.json, so your saved sets cannot be shown. Try again in a moment."));
             return;
         }
         var existing = mainVm.LoadCustomGemSets();

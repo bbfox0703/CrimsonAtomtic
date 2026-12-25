@@ -460,9 +460,10 @@ public sealed partial class MainWindowViewModel(
     /// Provided by <c>MainWindow</c>'s code-behind via
     /// <c>ConfirmDialog.ShowAsync</c> so the VM doesn't depend
     /// on Avalonia Window types. Null when no view is attached
-    /// (headless test scenarios), in which case any flow that
-    /// requires confirmation aborts safely. Property (not field) so
-    /// CA1051 stays happy.
+    /// (headless test scenarios). A flow that cannot do without the
+    /// answer then aborts; one that only warns (the structural-edit
+    /// notice before a save, a present zero, making a field absent)
+    /// goes ahead. Property (not field) so CA1051 stays happy.
     /// </summary>
     public Func<string, string, Task<bool>>? ConfirmRequested { get; set; }
 

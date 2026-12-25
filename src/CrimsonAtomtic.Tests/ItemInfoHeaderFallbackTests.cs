@@ -34,6 +34,13 @@ public sealed class ItemInfoHeaderFallbackTests
     }
 
     [Fact]
+    public void EmptyHeader_IsRefused()
+    {
+        if (Tables() is not { } t) return;
+        AssertRefused(t.Body, []);
+    }
+
+    [Fact]
     public void HeaderOfAnotherTable_IsRefused()
     {
         if (Tables() is not { } t) return;

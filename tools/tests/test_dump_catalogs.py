@@ -206,10 +206,6 @@ def test_split_paloc_string_key_covers_the_whole_u64_range(catalogs: ModuleType)
     assert catalogs.split_paloc_string_key(str(2**64 - 1)) == (0xFFFF_FFFF, 0xFF, 0xFF_FFFF)
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason="Known defect: text int() accepts but that is not pure decimal gets a key",
-)
 @pytest.mark.parametrize("text", ["1_000", "+5", " 7 ", "\uff11\uff12"])
 def test_split_paloc_string_key_refuses_loose_integers(
     catalogs: ModuleType, text: str

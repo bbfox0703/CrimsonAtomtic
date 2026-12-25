@@ -14,10 +14,9 @@ namespace CrimsonAtomtic.Ui.Services;
 /// <c>{platform}/{userId}/{slotName}/{timestamp}/</c>. A backup is
 /// therefore created ONLY when the user Saves from the editor. Restore
 /// reverses the pairing — it picks a backup folder and copies it back
-/// to the original slot folder. Restore does NOT snapshot the current
-/// state first: the user explicitly chose to roll back, so an extra
-/// backup of the about-to-be-discarded state would only clutter the
-/// history (and could evict an older wanted snapshot via the cap).
+/// to the original slot folder. It first moves the slot's current save
+/// files to <see cref="PreRestoreSubdirectory"/>, apart from the backups,
+/// so they do not count against the cap and evict an older snapshot.
 /// </para>
 ///
 /// <para>
@@ -67,10 +66,10 @@ namespace CrimsonAtomtic.Ui.Services;
 public sealed class SaveBackupService
 {
     /// <summary>
-    /// Hard cap on per-slot backup versions kept on disk. Restore no
-    /// longer takes its own pre-restore snapshot, so the cap is consumed
-    /// purely by editor Saves — 6 distinct Saves keep the six most-recent
-    /// states. 6 gives the user breathing room for a restore-then-keep-
+    /// Hard cap on per-slot backup versions kept on disk. The files a
+    /// Restore replaces are kept elsewhere, so the cap is consumed purely by
+    /// editor Saves — 6 distinct Saves keep the six most-recent states. 6
+    /// gives the user breathing room for a restore-then-keep-
     /// editing flow without losing the original.
     /// </summary>
     public const int MaxVersionsPerSlot = 6;

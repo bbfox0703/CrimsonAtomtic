@@ -156,7 +156,10 @@ public sealed partial class AppSettingsJsonContext : JsonSerializerContext;
 /// and written in the background on every change. A missing or
 /// unreadable file loads as the default settings; a file that is not
 /// valid settings JSON is renamed aside (<c>settings.corrupt-*.json</c>)
-/// first, so the user's choices are not overwritten by the next save.
+/// first, so the user's choices are not overwritten by the next save. The
+/// defaults an unreadable file (one another process holds, say) gives are
+/// never written over it: it is read again on every use until that works,
+/// and the changes made meanwhile are applied to what it holds.
 /// </summary>
 public static class AppSettingsStore
 {
@@ -164,47 +167,156 @@ public static class AppSettingsStore
 
     private static readonly Lock Sync = new();
     private static readonly Dictionary<string, AppSettings> InMemory = new(StringComparer.OrdinalIgnoreCase);
+    // The folders whose file exists but could not be read yet, each with the
+    // changes to apply once it is.
+    private static readonly Dictionary<string, List<Func<AppSettings, AppSettings>>> Unread =
+        new(StringComparer.OrdinalIgnoreCase);
     private static Task _writes = Task.CompletedTask;
 
-    /// <summary>The settings as they are now; only the first call reads the file.</summary>
+    // How long the first use waits for a file that is held, on the calling
+    // (at startup the UI) thread, and a background write after it.
+    private const int FirstReadAttempts = 10;
+    private const int WriteReadAttempts = 40;
+    private static readonly TimeSpan ReadRetryDelay = TimeSpan.FromMilliseconds(25);
+
+    /// <summary>The settings as they are now; the file is read until that succeeds once.</summary>
     public static AppSettings Current(string localAppDataDirectory)
     {
         lock (Sync)
         {
-            if (!InMemory.TryGetValue(localAppDataDirectory, out var settings))
-            {
-                InMemory[localAppDataDirectory] = settings = Load(localAppDataDirectory);
-            }
+            TryCurrent(localAppDataDirectory, out var settings);
             return settings;
         }
     }
 
     /// <summary>
+    /// Whether <see cref="Current"/> gives the user's own settings. False
+    /// while the file cannot be read: a value taken from the defaults then
+    /// must not be edited and stored as a whole.
+    /// </summary>
+    public static bool IsRead(string localAppDataDirectory)
+    {
+        lock (Sync)
+        {
+            return TryCurrent(localAppDataDirectory, out _);
+        }
+    }
+
+    /// <summary>
+    /// The settings with every change so far; false when the file could not be
+    /// read, so <paramref name="settings"/> are the defaults with those
+    /// changes. A read that succeeds with changes waiting queues their write,
+    /// since the one they were made with may have given up. The caller holds
+    /// <see cref="Sync"/>.
+    /// </summary>
+    private static bool TryCurrent(string localAppDataDirectory, out AppSettings settings)
+    {
+        if (InMemory.TryGetValue(localAppDataDirectory, out var known))
+        {
+            settings = known;
+            return true;
+        }
+        var failedBefore = Unread.TryGetValue(localAppDataDirectory, out var changes);
+        var read = TryRead(localAppDataDirectory, out settings);
+        for (var attempt = 1; !read && !failedBefore && attempt < FirstReadAttempts; attempt++)
+        {
+            Thread.Sleep(ReadRetryDelay);
+            read = TryRead(localAppDataDirectory, out settings);
+        }
+        foreach (var change in changes ?? [])
+        {
+            settings = change(settings);
+        }
+        if (read)
+        {
+            Unread.Remove(localAppDataDirectory);
+            InMemory[localAppDataDirectory] = settings;
+            if (changes is { Count: > 0 })
+            {
+                var merged = settings;
+                Queue(() => TrySave(localAppDataDirectory, merged));
+            }
+        }
+        else
+        {
+            Unread.TryAdd(localAppDataDirectory, []);
+        }
+        return read;
+    }
+
+    /// <summary>
     /// Change the settings. <see cref="Current"/> has the change at once; the
     /// task is the file's write, in order after the earlier ones, and says
-    /// whether it succeeded.
+    /// whether it succeeded. <paramref name="change"/> can run more than once
+    /// and on another thread, when the file cannot be read yet.
     /// </summary>
     public static Task<bool> UpdateAsync(string localAppDataDirectory, Func<AppSettings, AppSettings> change)
     {
         ArgumentNullException.ThrowIfNull(change);
         lock (Sync)
         {
-            var updated = change(Current(localAppDataDirectory));
-            InMemory[localAppDataDirectory] = updated;
-            var write = _writes.ContinueWith(
-                _ => TrySave(localAppDataDirectory, updated),
-                CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
-            _writes = write;
-            return write;
+            Func<bool> save;
+            if (TryCurrent(localAppDataDirectory, out var settings))
+            {
+                var updated = change(settings);
+                InMemory[localAppDataDirectory] = updated;
+                save = () => TrySave(localAppDataDirectory, updated);
+            }
+            else
+            {
+                Unread[localAppDataDirectory].Add(change);
+                save = () => SaveOnceRead(localAppDataDirectory);
+            }
+            return Queue(save);
         }
     }
 
-    /// <summary>Wait for the writes still under way, for the end of the run.</summary>
+    /// <summary>Run a write after the ones before it. The caller holds <see cref="Sync"/>.</summary>
+    private static Task<bool> Queue(Func<bool> save)
+    {
+        var write = _writes.ContinueWith(
+            _ => save(),
+            CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        _writes = write;
+        return write;
+    }
+
+    /// <summary>Write the current settings as soon as the file they belong on has been read.</summary>
+    private static bool SaveOnceRead(string localAppDataDirectory)
+    {
+        for (var attempt = 0; attempt < WriteReadAttempts; attempt++)
+        {
+            if (attempt > 0)
+            {
+                Thread.Sleep(ReadRetryDelay);
+            }
+            bool read;
+            AppSettings settings;
+            lock (Sync)
+            {
+                read = TryCurrent(localAppDataDirectory, out settings);
+            }
+            if (read)
+            {
+                return TrySave(localAppDataDirectory, settings);
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Wait for the writes still under way, for the end of the run. Changes
+    /// whose file could not be read so far get their last try here.
+    /// </summary>
     public static bool Flush(TimeSpan timeout)
     {
         Task writes;
         lock (Sync)
         {
+            foreach (var folder in Unread.Where(u => u.Value.Count > 0).Select(u => u.Key).ToArray())
+            {
+                TryCurrent(folder, out _);
+            }
             writes = _writes;
         }
         return writes.Wait(timeout);
@@ -213,32 +325,43 @@ public static class AppSettingsStore
     /// <summary>Load settings from <paramref name="localAppDataDirectory"/>. Never throws.</summary>
     public static AppSettings Load(string localAppDataDirectory)
     {
+        TryRead(localAppDataDirectory, out var settings);
+        return settings;
+    }
+
+    /// <summary>
+    /// Read the file once. False when it is there and must stay: it cannot be
+    /// read, or it is not settings JSON and could not be renamed aside. A
+    /// missing file and a renamed one give the defaults and true.
+    /// </summary>
+    private static bool TryRead(string localAppDataDirectory, out AppSettings settings)
+    {
+        settings = new AppSettings();
         var path = Path.Combine(localAppDataDirectory, FileName);
         try
         {
             if (!File.Exists(path))
             {
-                return new AppSettings();
+                return true;
             }
             using (var stream = File.OpenRead(path))
             {
-                var settings = JsonSerializer.Deserialize(stream, AppSettingsJsonContext.Default.AppSettings);
-                if (settings is not null)
+                if (JsonSerializer.Deserialize(stream, AppSettingsJsonContext.Default.AppSettings) is { } stored)
                 {
-                    return settings;
+                    settings = stored;
+                    return true;
                 }
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new AppSettings();
+            return false;
         }
         catch (JsonException)
         {
             // Fall through: the file exists but is not settings JSON.
         }
-        KeepCorruptFile(path);
-        return new AppSettings();
+        return KeepCorruptFile(path);
     }
 
     /// <summary>
@@ -269,14 +392,18 @@ public static class AppSettingsStore
         }
     }
 
-    private static void KeepCorruptFile(string path)
+    private static bool KeepCorruptFile(string path)
     {
         try
         {
             var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
             var aside = Path.Combine(Path.GetDirectoryName(path)!, $"settings.corrupt-{stamp}.json");
             File.Move(path, aside, overwrite: true);
+            return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 }

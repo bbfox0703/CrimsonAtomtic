@@ -68,8 +68,11 @@ public readonly struct ItemRecord
     public readonly uint PathStep1Element;
 
     /// <summary>
-    /// <c>_inventoryKey</c> for <see cref="ContainerKind.Inventory"/>
-    /// entries (u16 widened); 0 for other kinds.
+    /// The inventory the item belongs to (u16 widened): <c>_inventoryKey</c>
+    /// for <see cref="ContainerKind.Inventory"/> and
+    /// <see cref="ContainerKind.MercenaryInventory"/>, the slot's
+    /// <c>_inventoryType</c> for <see cref="ContainerKind.ActiveUseReserve"/>.
+    /// 0 for equipped gear, and when the save leaves the field absent.
     /// </summary>
     public readonly uint InventoryKey;
 

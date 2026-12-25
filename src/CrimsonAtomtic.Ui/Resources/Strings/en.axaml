@@ -978,6 +978,8 @@
   <sys:String x:Key="GemSetsInvalidKey">Set {0}: "{1}" isn't a valid ItemKey (decimal u32). Save aborted.</sys:String>
   <sys:String x:Key="GemSetsSaveFailed">Save failed (couldn't write settings.json). Custom sets not persisted.</sys:String>
   <sys:String x:Key="GemSetsSaved">Saved {0} custom set definition(s). They are in the Apply Set list now.</sys:String>
+  <sys:String x:Key="GemSetsUnreadTitle">Could not read the custom sets</sys:String>
+  <sys:String x:Key="GemSetsUnreadBody">Another program is holding settings.json, so your saved sets cannot be shown. Try again in a moment.</sys:String>
 
   <!-- Rename-mercenary dialog. -->
   <sys:String x:Key="JournalCatRenameMercenary">Rename Mercenary</sys:String>
@@ -1116,6 +1118,7 @@
   <sys:String x:Key="AnotherSaveOpened">The save was replaced by another one that was opened meanwhile. Nothing was written.</sys:String>
   <sys:String x:Key="RowMoved">The save changed and this entry is no longer where it was. Nothing was written; reopen this window.</sys:String>
   <sys:String x:Key="ScanSkippedBlocks"> ({0} block(s) could not be read and were left out.)</sys:String>
+  <sys:String x:Key="ScanNothingReadable">Nothing found, but {0} block(s) could not be read.</sys:String>
   <sys:String x:Key="SocketApplySetRolledBack">Apply Set: {0} — nothing written: {1} (code {2}).</sys:String>
   <sys:String x:Key="SocketNotAGem">{0} is not a gem.</sys:String>
   <sys:String x:Key="UnhandledErrorTitle">Something went wrong</sys:String>

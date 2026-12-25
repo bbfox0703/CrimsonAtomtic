@@ -5,7 +5,9 @@ full per-object decoder (every TOC entry), and prints either:
 
 - a one-line summary per matched block (default), or
 - the decoded fields inline (`--pretty`), or
-- the full structure as JSON (`--json <path>`).
+- the full structure as JSON (`--json <path>`). NaN and the infinities,
+  which JSON cannot hold as numbers, are the strings "nan", "inf" and
+  "-inf" there.
 
 Use `--class NAME` (substring match on class_name) or `--toc-index N` to
 narrow down to a specific section. `--class` matches all blocks of a
@@ -19,6 +21,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -133,6 +136,7 @@ def main() -> int:
                 f,
                 indent=2,
                 ensure_ascii=False,
+                allow_nan=False,
             )
         print(f"\nwrote {args.json_out}")
 
@@ -152,7 +156,7 @@ def filter_blocks(blocks: list[dict], args: argparse.Namespace) -> list[dict]:
 
 def print_block_pretty(b: dict) -> None:
     pad = b.get("trailing_pad")
-    pad_str = f"  trailing_pad=0x{pad:02x}" if pad is not None else ""
+    pad_str = f"  trailing_pad={pad.hex()}" if pad is not None else ""
     print(
         f"=== [{b['class_index']:3}] {b['class_name']}  "
         f"offset={b['data_offset']:,}  size={b['data_size']:,}  "
@@ -190,29 +194,39 @@ def format_field_value(f: dict) -> str:
 
 
 def encode_block_for_json(b: dict, bytes_as: str) -> dict:
-    """Recursively transform a block dict so bytes fields become strings."""
-    return {
+    """Recursively transform a block dict into what JSON can hold."""
+    out = {
         **b,
         "mask_bytes": _encode_bytes(b["mask_bytes"], bytes_as),
         "fields": [_encode_field_for_json(f, bytes_as) for f in b["fields"]],
     }
+    if "trailing_pad" in out:
+        out["trailing_pad"] = _encode_bytes(out["trailing_pad"], bytes_as)
+    return out
 
 
 def _encode_field_for_json(f: dict, bytes_as: str) -> dict:
     out = dict(f)
     if "bytes" in out:
         out["bytes"] = _encode_bytes(out["bytes"], bytes_as)
-    # A scalar field's "value" slot can itself hold raw bytes (the
-    # decoder emits PyBytes for ScalarValue::Bytes), which json.dump
-    # can't serialize. _encode_bytes is a no-op for non-bytes values,
-    # so this is safe to apply unconditionally.
+    # A scalar's value can be raw bytes or a non-finite float, alone or in
+    # a vector. json.dump takes neither.
     if "value" in out:
-        out["value"] = _encode_bytes(out["value"], bytes_as)
+        out["value"] = _encode_floats(_encode_bytes(out["value"], bytes_as))
     if "child" in out and isinstance(out["child"], dict):
         out["child"] = encode_block_for_json(out["child"], bytes_as)
     if "elements" in out and isinstance(out["elements"], list):
         out["elements"] = [encode_block_for_json(e, bytes_as) for e in out["elements"]]
     return out
+
+
+def _encode_floats(value: Any) -> Any:
+    """`value` with every NaN and infinity in it as a string."""
+    if isinstance(value, list):
+        return [_encode_floats(v) for v in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    return value
 
 
 def _encode_bytes(b: Any, mode: str) -> Any:

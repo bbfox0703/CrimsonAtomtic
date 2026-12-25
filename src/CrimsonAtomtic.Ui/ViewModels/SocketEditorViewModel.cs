@@ -350,7 +350,8 @@ public sealed partial class SocketEditorViewModel : ObservableObject
     /// <summary>
     /// Build the view-model against a loaded save. Returns null when the
     /// save has no socket rows at all, filled or empty — the caller
-    /// surfaces an alert rather than opening an empty window.
+    /// surfaces an alert rather than opening an empty window. When blocks
+    /// could not be read the editor opens anyway, and its status says so.
     /// </summary>
     public static SocketEditorViewModel? TryCreate(
         ISaveLoader loader,
@@ -366,7 +367,7 @@ public sealed partial class SocketEditorViewModel : ObservableObject
 
         var vm = new SocketEditorViewModel(loader, localization, journal, savePath);
         vm.CollectViaAllItems();
-        if (vm.Sockets.Count == 0)
+        if (vm.Sockets.Count == 0 && vm._unreadableBlocks == 0)
         {
             return null;
         }
@@ -376,10 +377,12 @@ public sealed partial class SocketEditorViewModel : ObservableObject
         vm.ApplyFilter();
         var filledCount = 0;
         foreach (var r in vm.Sockets) if (r.IsFilled) filledCount++;
-        vm.StatusMessage = UiText.Format("SocketHeaderStatus",
-            "{0} slot(s) across {1} item(s) ({2} filled).",
-            vm.Sockets.Count, CountDistinctItems(vm.Sockets), filledCount)
-            + (vm._unreadableBlocks > 0 ? UiText.Format("ScanSkippedBlocks", " ({0} block(s) could not be read and were left out.)", vm._unreadableBlocks) : string.Empty);
+        vm.StatusMessage = vm._allSockets.Count == 0
+            ? UnreadableBlocks.NothingFound(vm._unreadableBlocks)
+            : UiText.Format("SocketHeaderStatus",
+                "{0} slot(s) across {1} item(s) ({2} filled).",
+                vm.Sockets.Count, CountDistinctItems(vm.Sockets), filledCount)
+              + UnreadableBlocks.Note(vm._unreadableBlocks);
         // Publish the initial filter-count text now that _allSockets
         // is populated. ApplyFilter normally raises this when
         // SearchText changes, but we never went through that path

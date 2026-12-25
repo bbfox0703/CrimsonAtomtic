@@ -9,7 +9,7 @@ namespace CrimsonAtomtic.Tests;
 /// </summary>
 public sealed class WindowStateCorruptSizeTests
 {
-    [Theory(Skip = "Known defect: a non-finite window size loads as a valid placement")]
+    [Theory]
     [InlineData("NaN", "600")]
     [InlineData("800", "NaN")]
     [InlineData("Infinity", "600")]

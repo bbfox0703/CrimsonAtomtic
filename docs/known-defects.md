@@ -13,44 +13,19 @@
 - **可達性**：「一般操作」= 使用者照常使用就會遇到；「少見」= 需要特定時機或狀況；
   「潛伏」= 目前沒有已知的操作會觸發。
 
-A 節（可能改錯存檔）與 B 節（顯示錯誤的資訊）已全部修正；其餘各節沿用原本的編號。
+A 節（可能改錯存檔）、B 節（顯示錯誤的資訊）與 D 節（Python 工具）已全部修正；其餘各節沿用原本的編號。
 
 ## C. 輕微或潛伏
 
 | ID | 缺陷 | 位置 | 可達性 | 重現測試 | 建議修法 |
 |---|---|---|---|---|---|
 | KD-13 | Unlock All Abyss Gates 從不加入 1001031（`Knowledge_LevelGimmickIcon_AbyssRuins`）：前綴 `Knowledge_LevelGimmickIcon_HyperSpace` 對不到任何知識。**遊戲內影響不明**：有存檔靠遊玩學到 23 個傳送門，卻沒有這兩個 icon header，所以註解說的「必要」可能也不對。 | `MainWindowViewModel.Knowledge.cs`：`AbyssGateKnowledgePrefixes` | **一般操作** | `AbyssGateUnlockTests.Unlock_AddsTheIconHeadersOfTheGatesAndTheRuins` | 先在遊戲內確認是否需要。需要就改成正確名稱（同檔的另一個測試要跟著改），不需要就刪前綴、改註解並移除這個測試。 |
-| KD-14 | World Map 沒有遊戲資料時，目前角色只顯示「Active character: 」，後面沒有鍵值。 | `WorldMapViewModel.BuildEntityList` | 少見 | `WorldMapViewModelTests.ActiveCharacter_WithoutGameData_IsLabelledByKey` | 名稱解析不到時改顯示鍵值。 |
-| KD-15 | 頭像清單讀取失敗一次，之後就不再重試，直到重開程式或重設遊戲資料夾。 | `PortraitProvider.EnsurePortraitList` | 少見 | `PortraitProviderTests.AFailedPortraitList_IsReadAgainOnTheNextCall` | 讀取成功後才記為已嘗試。 |
-| KD-16 | 啟動時 `settings.json` 若正被其他程式鎖住，會載入預設值；之後任何一次設定變更會用預設值蓋掉原本的檔案。 | `AppSettings.cs`：`AppSettingsStore` | 少見 | 無（曾以臨時測試重現） | 短暫重試，或 I/O 錯誤時不快取預設值。 |
-| KD-17 | `window-state.txt` 的寬高若是 `NaN` 或 `Infinity`，會被當成有效值。`Infinity` 推測會讓程式每次啟動都失敗，直到刪掉該檔（未實際啟動驗證）。 | `WindowStateStore.Parse` | 潛伏 | `WindowStateCorruptSizeTests.Parse_ANonFiniteSize_ReturnsNull` | `Parse` 遇到非有限值回傳 null。 |
-| KD-19 | 區塊讀取失敗時被說成「沒有東西」：Fill ALL 說全部已滿、Vendor Buyback 說沒有項目、染色清單說沒有可染物品、插槽編輯器說沒有已填插槽。存檔載入成功後，讀取幾乎不會再失敗。 | `MainWindowViewModel.StackFill.cs`、`VendorBuybackViewModel`、`DyeEditorViewModel`、`SocketEditorViewModel` | 潛伏 | `UnreadableBlockScanTests` 中 4 個略過的測試 | 顯示無法讀取的區塊數。Buyback 若改為往外拋，`OnVendorBuybackClick` 需要加 catch。 |
-| KD-20 | iteminfo 的 header 是空的（0 bytes）時，所有物品都沒有名稱，也不報錯。 | `NativeItemInfoCatalog.LoadFromBytes(body, header)` | 潛伏 | 無（曾以臨時測試重現） | 成功的結果也檢查是否有名稱。 |
-
-## D. Python 工具（只影響開發者）
-
-| ID | 缺陷 | 位置 | 可達性 | 重現測試（`tools/tests/`） | 建議修法 |
-|---|---|---|---|---|---|
-| KD-21 | 向量值（`f32x3`、`u32x4` 等）以 Python list 的文字寫進 `value_hex`；最新的 `1-main` 存檔有 8,424 個。 | `dump_save_fields.py`：`_split_typed_value` | **一般操作** | `test_dump_save_fields.py::test_value_hex_never_holds_text_that_is_not_hex` | 加一個有文件的向量欄位；寫 null 會遺失座標與 uuid。 |
-| KD-22 | 非有限浮點數寫成裸的 `Infinity`，不是合法 JSON。真實存檔有（`_totalCombatPower`）。兩支工具都會。 | `dump_save_fields.py`、`inspect_save_section.py --json` | **一般操作** | `test_dump_save_fields.py::test_non_finite_floats_still_give_valid_json_lines`、`test_inspect_save_section.py::test_json_of_a_non_finite_float_is_valid_json` | 寫成 null 或有文件的字串，並加 `allow_nan=False`。 |
-| KD-23 | catalog 檔不存在（例如 `--paloc-lang` 打錯）時照樣 exit 0，把所有鍵列為無法解析。 | `extract_keycases.py`：`main` | 少見 | `test_extract_keycases.py::test_worklist_does_not_call_keys_unresolved_without_catalogs` | 缺檔時停下並指出檔名。 |
-| KD-24 | 區塊有 `trailing_pad` 時，`--json` 與 `--pretty` 都會崩潰。現有存檔都沒有；格式變動時才會出現，而那正是最需要這支工具的時候。 | `inspect_save_section.py` | 潛伏 | `test_inspect_save_section.py::test_encode_block_converts_the_trailing_pad`、`::test_pretty_print_shows_the_trailing_pad` | 先轉成 hex。 |
-| KD-25 | PALOC 鍵拆解接受 `1_000`、`+5`、全形數字等非純十進位文字。目前 eng 與 zho-tw 沒有這種鍵。 | `dump_catalogs.py`：`split_paloc_string_key` | 潛伏 | `test_dump_catalogs.py::test_split_paloc_string_key_refuses_loose_integers` | 先檢查 `isascii()` 與 `isdecimal()`。 |
 
 ## E. 文件與程式不一致（程式行為正確，改文字即可）
 
 | ID | 位置 | 問題 |
 |---|---|---|
-| KD-26 | `SaveBackupService` 類別摘要、`MaxVersionsPerSlot` 註解 | 說 Restore 不會先備份目前狀態；實際上會。 |
-| KD-27 | `MainWindowViewModel.ConfirmRequested` | 說沒有 callback 時一律中止；有三個流程會繼續。正式程式一定有 callback。 |
-| KD-28 | `ChangeJournal.Changed` | 說明與 `Clear` 的行為不符。 |
-| KD-29 | `ISaveLoader.AbortDeferredRedecode` | 說 mutation version 會回復；實際上批次有改動時會往前進，回復的是 edit version。 |
-| KD-31 | `ItemRecord.InventoryKey`（crimson-rs 的 `all_items.rs` 也是） | 說非 inventory 一律為 0；保留格會帶值。 |
-| KD-32 | `GameDataLayout.Resolve` | 說讀不到 manifest 時回報 Modern；損毀時其實會拋例外。 |
-| KD-33 | `FindItemsViewModel.ApplyFilter` 註解 | 說搜尋包含堆疊數量；實際沒有。 |
-| KD-34 | `BulkFillItemListMaxStackAsync` 摘要 | 說單一物品也一定要確認；實際不會。 |
-| KD-35 | `dump_save_fields.py` 的 `--save-id` 說明 | 說多個 `--save` 時會忽略；實際上會拒絕並回傳 1。 |
-| KD-36 | `dump_challenges.py` docstring | 說未給 `--save` 時 `save_state` 為 null；實際上沒有該欄位。列出的欄位也不完整。 |
+| KD-31 | crimson-rs `src/c_abi/all_items.rs`：欄位表的 `inventory_key` | 說非 inventory 一律為 0；保留格帶 `_inventoryType`，傭兵背包帶 `_inventoryKey`。這裡的 C# 註解已改正；crimson-rs 要在它自己的 repo 改。 |
 
 ## F. 需要決定的設計選擇
 

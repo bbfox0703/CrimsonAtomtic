@@ -82,7 +82,7 @@ public sealed class PortraitProvider : IDisposable
     private readonly Dictionary<uint, Bitmap?> _cache = new();
     private readonly object _gate = new();
     private byte[]? _portraitListBuffer;
-    private bool _portraitListLoadAttempted;
+    private bool _portraitListRead;
 
     /// <summary>True iff the provider's prerequisites are satisfied.</summary>
     public bool IsAvailable { get; }
@@ -296,11 +296,10 @@ public sealed class PortraitProvider : IDisposable
     {
         lock (_listGate)
         {
-            if (_portraitListLoadAttempted)
+            if (_portraitListRead)
             {
                 return _portraitListBuffer;
             }
-            _portraitListLoadAttempted = true;
             if (_pamtPath is null)
             {
                 return null;
@@ -308,16 +307,18 @@ public sealed class PortraitProvider : IDisposable
             try
             {
                 (_portraitListBuffer, _) = _paz.ListNpcPortraits(_pamtPath);
+                _portraitListRead = true;
             }
             catch (Exception ex) when (ex is CrimsonSaveException or IOException)
             {
-                _portraitListBuffer = null;
+                // The archive may be readable again on the next call.
+                return null;
             }
             return _portraitListBuffer;
         }
     }
 
-    // Serialises the one portrait-list read; separate from _gate so cache
+    // Serialises the portrait-list read; separate from _gate so cache
     // lookups are not held up behind it.
     private readonly object _listGate = new();
 

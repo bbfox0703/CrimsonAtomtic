@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import io
 import json
-import re
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -63,6 +62,7 @@ def test_list_element_scalar_has_the_documented_row_shape(save_fields: ModuleTyp
         "value": 7,
         "value_f": None,
         "value_hex": None,
+        "value_vec": None,
     }]
 
 
@@ -131,24 +131,17 @@ def test_array_without_a_uniform_integer_width_emits_nothing(
 # ── Value columns ────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason="Known defect: a vector scalar is written to value_hex as its Python repr",
-)
 @pytest.mark.parametrize(
     ("prim", "raw"), [("f32x3", [1.0, 2.0, 3.0]), ("u32x4", [1, 2, 3, 4])]
 )
-def test_value_hex_never_holds_text_that_is_not_hex(
+def test_a_vector_has_a_column_of_its_own(
     save_fields: ModuleType, prim: str, raw: list
 ) -> None:
-    value_hex = save_fields._split_typed_value(prim, raw)[2]
-    assert value_hex is None or re.fullmatch(r"([0-9a-f]{2})*", value_hex)
+    row, = _rows(save_fields, block("Top", scalar("_x", "Vector", raw, prim)))
+    assert (row["value"], row["value_f"], row["value_hex"], row["value_vec"]) == (
+        None, None, None, raw)
 
 
-@pytest.mark.xfail(
-    strict=True, raises=ValueError,
-    reason="Known defect: a non-finite float is written as a bare NaN / Infinity token",
-)
 @pytest.mark.parametrize("raw", [float("nan"), float("inf")])
 def test_non_finite_floats_still_give_valid_json_lines(
     save_fields: ModuleType, raw: float

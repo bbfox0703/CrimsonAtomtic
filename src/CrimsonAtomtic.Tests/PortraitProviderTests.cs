@@ -167,7 +167,7 @@ public sealed class PortraitProviderTests(GameDataFixture game)
         h.AssertPortraitCached();
     }
 
-    [Fact(Skip = "Known defect: one failed read of the portrait list disables portraits until the provider is replaced")]
+    [Fact]
     public void AFailedPortraitList_IsReadAgainOnTheNextCall()
     {
         using var h = Open();

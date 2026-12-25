@@ -71,6 +71,9 @@ public sealed partial class DyeEditorViewModel : ObservableObject
 
     public int TotalRows => _allRows.Count;
 
+    // Blocks the last scan could not read; their items are not listed.
+    private int _unreadableBlocks;
+
     public string ResultsCountText
     {
         get
@@ -80,9 +83,16 @@ public sealed partial class DyeEditorViewModel : ObservableObject
             {
                 return UiText.Get("DyeNoGameData", "Dye game data not loaded: set the game install folder first.");
             }
-            if (TotalRows == 0) return UiText.Get("DyeNone", "No dyeable items found in this save.");
-            if (string.IsNullOrEmpty(SearchText)) return UiText.Format("DyeCount", "{0:N0} item(s).", Items.Count);
-            return UiText.Format("ListMatches", "{0:N0} matches of {1:N0}.", Items.Count, TotalRows);
+            if (TotalRows == 0)
+            {
+                return _unreadableBlocks > 0
+                    ? UnreadableBlocks.NothingFound(_unreadableBlocks)
+                    : UiText.Get("DyeNone", "No dyeable items found in this save.");
+            }
+            var count = string.IsNullOrEmpty(SearchText)
+                ? UiText.Format("DyeCount", "{0:N0} item(s).", Items.Count)
+                : UiText.Format("ListMatches", "{0:N0} matches of {1:N0}.", Items.Count, TotalRows);
+            return count + UnreadableBlocks.Note(_unreadableBlocks);
         }
     }
 
@@ -196,9 +206,11 @@ public sealed partial class DyeEditorViewModel : ObservableObject
         try
         {
             ulong version = 0;
+            var unreadable = 0;
             var rows = await Task.Run(() =>
-                Scan(_loader, _localization, _savePath, out version));
+                Scan(_loader, _localization, _savePath, out version, out unreadable));
             _guard.Capture(version);
+            _unreadableBlocks = unreadable;
             _allRows = rows;
             ApplyFilter();
         }
@@ -233,7 +245,8 @@ public sealed partial class DyeEditorViewModel : ObservableObject
         ISaveLoader loader,
         LocalizationProvider localization,
         string savePath,
-        out ulong version)
+        out ulong version,
+        out int unreadableBlocks)
     {
         var results = new List<DyeEditorItemRow>();
         var detailsCache = new Dictionary<uint, BlockDetails>();
@@ -268,6 +281,7 @@ public sealed partial class DyeEditorViewModel : ObservableObject
                 bagLabel: localization.FormatItemSourceLabel(rec),
                 item: item);
         }
+        unreadableBlocks = unreadable.Count;
         // Sort: dyed rows first (most actionable), then "+ Add" rows;
         // within each group by source label then item name.
         results.Sort((a, b) =>

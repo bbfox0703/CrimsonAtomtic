@@ -131,9 +131,10 @@ public sealed class GameDataLayout
     /// <param name="pamtPath">Absolute path to <c>0008/0.pamt</c>.</param>
     /// <returns>
     /// The layout the install ships. Reports <see cref="Modern"/> when the
-    /// manifest is missing or unreadable — callers bail out on the absent
-    /// install before the answer matters.
+    /// manifest is missing or cannot be opened — callers bail out on the
+    /// absent install before the answer matters.
     /// </returns>
+    /// <exception cref="CrimsonSaveException">The manifest is damaged.</exception>
     public static GameDataLayout Resolve(IPazExtractor paz, string pamtPath)
     {
         ArgumentNullException.ThrowIfNull(paz);

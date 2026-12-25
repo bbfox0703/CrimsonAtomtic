@@ -18,11 +18,16 @@ Row shape — every key present unless noted:
   prim        low-level primitive tag from the decoder ("u32", "f32", "bool", "bytes")
   kind        "fixed_prefix" | "fixed_suffix" | "dynamic_array_elem"
   value       integer value (any unsigned/signed int, or bool packed as 0/1).
-              `null` when `prim` is `f32` / `f64` / `bytes`. Single typed
+              `null` when `prim` is a float, a vector or `bytes`. Single typed
               column so `WHERE value = N` and `CAST(value AS BIGINT)` are
               clean in duckdb without a polymorphic type clash.
   value_f     float64 value when `prim` is `f32` / `f64`, else `null`.
+              NaN and the infinities have no JSON form and are `null` too,
+              so a float row whose value columns are all `null` held one.
   value_hex   lowercase hex string when `prim` is `bytes`, else `null`.
+  value_vec   list of numbers when `prim` is a vector (`f32x3`, `f32x4`,
+              `u32x4`: coordinates, rotations, uuids), else `null`. A
+              non-finite element is `null`.
   array_index optional; only present on `dynamic_array_elem` rows.
 
 Skipped: `absent`, `object_locator` and `object_list` shells (recursed into,
@@ -51,6 +56,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -98,7 +104,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=str,
         default=None,
         help="override the auto-derived save id for the single --save case. "
-        "Ignored when more than one --save is given.",
+        "Refused (exit code 1) when more than one --save is given.",
     )
     return p
 
@@ -202,7 +208,7 @@ def _scalar_row(
     field_dict: dict,
 ) -> dict:
     prim = field_dict.get("value_type")
-    value_int, value_f, value_hex = _split_typed_value(prim, field_dict.get("value"))
+    value_int, value_f, value_hex, value_vec = _split_typed_value(field_dict.get("value"))
     return {
         "save": save_id,
         "top_block": top_block,
@@ -216,43 +222,49 @@ def _scalar_row(
         "value": value_int,
         "value_f": value_f,
         "value_hex": value_hex,
+        "value_vec": value_vec,
     }
 
 
+def _finite(number: float) -> float | None:
+    """`number`, or None for NaN and the infinities, which JSON cannot hold."""
+    return number if math.isfinite(number) else None
+
+
 def _split_typed_value(
-    prim: Any, raw: Any
-) -> tuple[int | None, float | None, str | None]:
-    """Route a decoder-emitted scalar into (int, float, hex) columns.
+    raw: Any,
+) -> tuple[int | None, float | None, str | None, list[float | None] | None]:
+    """Route a decoder-emitted scalar into (int, float, hex, vector) columns.
 
     Rationale: duckdb's `read_json_auto` infers one type per column. If we
     leave `value` polymorphic (int vs hex string vs float vs bool), the
     inferred type is VARCHAR and every numeric query needs an explicit cast
     that fails on the string rows. Splitting at emit-time keeps each column
     homogeneous: `value` is always BIGINT-or-null, `value_f` is DOUBLE-or-
-    null, `value_hex` is VARCHAR-or-null.
+    null, `value_hex` is VARCHAR-or-null, `value_vec` is a list-or-null.
 
     bool is folded into `value` as 0/1 so the column stays BIGINT and so
     Key-style state enums (`_state: QuestStateType` u8 vs `_isWaitBranch:
     bool`) compare on the same axis.
     """
     if isinstance(raw, (bytes, bytearray)):
-        return None, None, bytes(raw).hex()
+        return None, None, bytes(raw).hex(), None
     # PyO3 surfaces bools as Python `bool`, which is a subclass of `int`.
     # Check `bool` first so True/False don't fall into the int branch with
     # `prim == 'bool'` and `value: True` (legal JSON, but mixes types with
     # the predominantly-int rows once duckdb sees the column).
     if isinstance(raw, bool):
-        return (1 if raw else 0), None, None
+        return (1 if raw else 0), None, None, None
     if isinstance(raw, int):
-        return raw, None, None
+        return raw, None, None, None
     if isinstance(raw, float):
-        return None, float(raw), None
+        return None, _finite(raw), None, None
+    if isinstance(raw, list):
+        return None, None, None, [_finite(x) for x in raw]
     if raw is None:
-        return None, None, None
-    # Defensive fallback: an unexpected type slipped through (e.g. a
-    # future patch's new prim tag). Preserve the value as a string so we
-    # don't silently drop it.
-    return None, None, str(raw)
+        return None, None, None, None
+    # No column fits, and text in one of them would pass for a value of its kind.
+    raise TypeError(f"no column for a {type(raw).__name__} value")
 
 
 def _dynamic_array_rows(
@@ -289,6 +301,7 @@ def _dynamic_array_rows(
             "value": value,
             "value_f": None,
             "value_hex": None,
+            "value_vec": None,
             "array_index": k,
         }
 
@@ -306,7 +319,8 @@ def process_save(
     blocks: list[dict] = decoded["blocks"]
     rows = 0
     for row in emit_rows(blocks, save_id, include_array):
-        sink.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")))
+        sink.write(json.dumps(
+            row, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
         sink.write("\n")
         rows += 1
     return len(blocks), rows

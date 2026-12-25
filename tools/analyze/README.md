@@ -22,10 +22,12 @@ across the whole save (e.g. "what numeric ranges does `MissionKey`
 actually use? does any `MissionKey` value collide with an `ItemKey` at
 position X?"). The shape of each row is documented in the script's
 docstring; the headline columns are `save / top_class / class / path /
-field / type / prim / kind / value / value_f / value_hex`. `value` is
-the integer slot (every uint, sint, and bool packed as 0/1); `value_f`
-holds floats; `value_hex` holds raw `bytes` fixed_prefix payloads. Exactly
-one of the three is non-null per row — keeps each column homogeneous so
+field / type / prim / kind / value / value_f / value_hex / value_vec`.
+`value` is the integer slot (every uint, sint, and bool packed as 0/1);
+`value_f` holds floats; `value_hex` holds raw `bytes` fixed_prefix
+payloads; `value_vec` holds vectors (coordinates, rotations, uuids) as a
+list. At most one of the four is non-null per row (none for a NaN or
+infinite float) — keeps each column homogeneous so
 duckdb's `read_json_auto` infers clean types and `WHERE value = N`
 queries don't need any cast. Object lists and locators are recursed into;
 `dynamic_array` is opt-in via `--include-array-elements`.

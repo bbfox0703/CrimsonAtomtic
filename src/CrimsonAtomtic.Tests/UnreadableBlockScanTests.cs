@@ -16,6 +16,8 @@ public sealed class UnreadableBlockScanTests(GameDataFixture game)
 {
     private const string Skipped = "1 block(s) could not be read";
 
+    private const string NothingRead = "Nothing found, but 1 block(s) could not be read";
+
     private sealed class Harness(ScratchSave save, NativeSaveLoader native) : IDisposable
     {
         public ScratchSave Save { get; } = save;
@@ -88,7 +90,7 @@ public sealed class UnreadableBlockScanTests(GameDataFixture game)
     /// Null means "no store has sold items", which the caller tells the user. A
     /// store block that cannot be read is not that.
     /// </summary>
-    [Fact(Skip = "Known defect: an unreadable store block opens as \"No buyback entries\"")]
+    [Fact]
     public void Buyback_DoesNotReportAnUnreadableStoreBlockAsNothingSold()
     {
         using var h = NewHarness();
@@ -97,21 +99,15 @@ public sealed class UnreadableBlockScanTests(GameDataFixture game)
         Assert.NotNull(Buyback(h, store));
         h.FailEveryRead();
 
-        VendorBuybackViewModel? vm;
-        try
-        {
-            vm = Buyback(h, store);
-        }
-        catch (CrimsonSaveException)
-        {
-            return; // Passing the error on tells the caller as well.
-        }
+        var vm = Buyback(h, store);
 
         Assert.NotNull(vm);
+        Assert.Empty(vm.Items);
+        Assert.Contains(NothingRead, vm.StatusMessage, StringComparison.Ordinal);
     }
 
     /// <summary>Null means "no filled sockets", which the caller tells the user.</summary>
-    [Fact(Skip = "Known defect: when no block can be read, the socket editor opens as \"No filled sockets\"")]
+    [Fact]
     public void Sockets_DoNotReportUnreadableBlocksAsNothingFilled()
     {
         using var h = NewHarness();
@@ -120,23 +116,17 @@ public sealed class UnreadableBlockScanTests(GameDataFixture game)
         Assert.NotNull(Sockets(h));
         h.FailEveryRead();
 
-        SocketEditorViewModel? vm;
-        try
-        {
-            vm = Sockets(h);
-        }
-        catch (CrimsonSaveException)
-        {
-            return; // Passing the error on tells the caller as well.
-        }
+        var vm = Sockets(h);
 
         Assert.NotNull(vm);
+        Assert.Empty(vm.Sockets);
+        Assert.Contains("Nothing found, but", vm.StatusMessage, StringComparison.Ordinal);
     }
 
     private VendorBuybackViewModel? Buyback(Harness h, params BlockSummary[] blocks) =>
         VendorBuybackViewModel.TryCreate(h.Loader, game.Localization!, new ChangeJournal(), h.Save.Path, blocks);
 
-    [Fact(Skip = "Known defect: Fill ALL calls every stack full when it could not read the inventory")]
+    [Fact]
     public async Task FillAll_DoesNotCallEveryStackFullWhenItCouldNotReadThem()
     {
         using var h = NewHarness();
@@ -151,7 +141,7 @@ public sealed class UnreadableBlockScanTests(GameDataFixture game)
         Assert.Contains("could not be read", vm.BulkOpStatus, StringComparison.Ordinal);
     }
 
-    [Fact(Skip = "Known defect: the dye list never tells that blocks could not be read")]
+    [Fact]
     public async Task DyeList_DoesNotSayThereIsNothingToDyeWhenItCouldNotReadTheItems()
     {
         using var h = NewHarness();
@@ -165,6 +155,50 @@ public sealed class UnreadableBlockScanTests(GameDataFixture game)
         await vm.RefreshAsync();
 
         Assert.True(h.Loader.Injected > 0);
-        Assert.NotEqual("No dyeable items found in this save.", vm.ResultsCountText);
+        Assert.Contains("Nothing found, but", vm.ResultsCountText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DyeList_NamesTheUnreadBlockNextToTheItemsItListed()
+    {
+        using var h = NewHarness();
+        if (h is null) return;
+        h.Loader.Load(h.Save.Path);
+        var vm = new DyeEditorViewModel(h.Loader, game.Localization!, new ChangeJournal(), h.Save.Path);
+        await vm.RefreshAsync();
+        var blocks = vm.Items.Select(r => r.BlockIndex).Distinct().Count();
+        Assert.True(blocks > 1, "the save keeps its dyeable items in one block");
+        Assert.DoesNotContain("could not be read", vm.ResultsCountText, StringComparison.Ordinal);
+        h.FailNextRead();
+
+        await vm.RefreshAsync();
+
+        Assert.Equal(blocks - 1, vm.Items.Select(r => r.BlockIndex).Distinct().Count());
+        Assert.Contains(Skipped, vm.ResultsCountText, StringComparison.Ordinal);
+        vm.SearchText = "no item has this name";
+        Assert.Contains(Skipped, vm.ResultsCountText, StringComparison.Ordinal);
+    }
+
+    /// <summary>The user agrees to filling every inventory, so what is missing is told before the answer.</summary>
+    [Fact]
+    public async Task FillAll_NamesTheUnreadBlockBeforeAsking()
+    {
+        using var h = NewHarness();
+        if (h is null) return;
+        var vm = await LiveEdit.OpenMainAsync(h.Loader, game.Localization!, h.Save);
+        var inventory = Assert.Single(vm.Summary!.Blocks!, b => b.ClassName == SaveSchemaNames.InventorySaveData);
+        vm.Summary = vm.Summary with { Blocks = [inventory, inventory] };
+        string? asked = null;
+        vm.ConfirmRequested = (_, body) =>
+        {
+            asked = body;
+            return Task.FromResult(false);
+        };
+        h.FailNextRead();
+
+        await vm.FillAllStacksAcrossInventoriesCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, h.Loader.Injected);
+        Assert.Contains(Skipped, asked, StringComparison.Ordinal);
     }
 }

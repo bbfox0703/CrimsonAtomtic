@@ -55,26 +55,19 @@ def test_encode_block_leaves_the_input_alone(section: ModuleType) -> None:
     assert original == before
 
 
-@pytest.mark.xfail(
-    strict=True, raises=TypeError,
-    reason="Known defect: trailing_pad stays bytes, so --json cannot serialise the block",
-)
 def test_encode_block_converts_the_trailing_pad(section: ModuleType) -> None:
     encoded = section.encode_block_for_json(block("Top", trailing_pad=b"\x01\x00"), "hex")
     assert json.loads(json.dumps(encoded))["trailing_pad"] == "0100"
 
 
-@pytest.mark.xfail(
-    strict=True, raises=ValueError,
-    reason="Known defect: --json writes a non-finite float as a bare Infinity token",
-)
 def test_json_of_a_non_finite_float_is_valid_json(
     section: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     def refuse(token: str) -> None:
         raise ValueError(f"{token} is not JSON")
 
-    top = block("Top", scalar("_power", "float", float("inf"), "f32"))
+    top = block("Top", scalar("_power", "float", float("inf"), "f32"),
+                scalar("_pos", "Vector", [1.0, float("nan")], "f32x3"))
     top |= {"class_index": 0, "data_offset": 0, "data_size": 4, "undecoded_ranges": []}
     stats = {"block_count": 1, "decoded_fields": 1, "present_fields": 1,
              "undecoded_bytes": 0, "total_block_bytes": 4}
@@ -87,7 +80,8 @@ def test_json_of_a_non_finite_float_is_valid_json(
     assert run_main(monkeypatch, section, decoder, "--body", body, "--toc-index", 0,
                     "--json", out) == 0
 
-    json.loads(out.read_text(encoding="utf-8"), parse_constant=refuse)
+    written = json.loads(out.read_text(encoding="utf-8"), parse_constant=refuse)
+    assert [f["value"] for f in written["blocks"][0]["fields"]] == ["inf", [1.0, "nan"]]
 
 
 def test_pretty_print_shows_the_mask_and_the_present_fields(
@@ -101,10 +95,6 @@ def test_pretty_print_shows_the_mask_and_the_present_fields(
     assert "trailing_pad" not in out
 
 
-@pytest.mark.xfail(
-    strict=True, raises=TypeError,
-    reason="Known defect: --pretty formats the bytes trailing_pad as an integer",
-)
 def test_pretty_print_shows_the_trailing_pad(
     section: ModuleType, capsys: pytest.CaptureFixture[str]
 ) -> None:

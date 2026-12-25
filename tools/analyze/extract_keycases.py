@@ -145,8 +145,6 @@ def load_iteminfo(path: Path) -> dict[int, str]:
     An empty string_key is a row whose name was never read (a catalog
     dumped without the table header), so it does not resolve the key.
     """
-    if not path.is_file():
-        return {}
     out: dict[int, str] = {}
     with path.open(encoding="utf-8") as f:
         for line in f:
@@ -160,8 +158,6 @@ def load_iteminfo(path: Path) -> dict[int, str]:
 
 def load_paloc(path: Path) -> dict[tuple[int, int], str]:
     """(type_byte, key) -> localized value."""
-    if not path.is_file():
-        return {}
     out: dict[tuple[int, int], str] = {}
     with path.open(encoding="utf-8") as f:
         for line in f:
@@ -415,6 +411,12 @@ def main() -> int:
 
     iteminfo_path = args.catalogs / "iteminfo.jsonl"
     paloc_path = args.catalogs / f"paloc_{args.paloc_lang}.jsonl"
+
+    # Without a catalog every key would read as unresolved.
+    for path in (iteminfo_path, paloc_path):
+        if not path.is_file():
+            print(f"no such catalog: {path}", file=sys.stderr)
+            return 1
 
     print(f"loading iteminfo: {iteminfo_path}", file=sys.stderr)
     items_by_key = load_iteminfo(iteminfo_path)

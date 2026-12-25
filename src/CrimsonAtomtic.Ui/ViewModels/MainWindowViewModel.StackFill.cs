@@ -14,9 +14,8 @@ public sealed partial class MainWindowViewModel
     /// <summary>
     /// Fill <c>_stackCount</c> to <c>max_stack_count</c> for either a
     /// single ItemSaveData row or every item inside a container row.
-    /// Confirmation is mandatory: even single-item fills mutate the
-    /// save and the user explicitly asked for a Yes/No gate. Items
-    /// already at max are skipped (no-op write).
+    /// A container asks for confirmation first; a single item is filled
+    /// at once. Items already at max are skipped (no-op write).
     /// </summary>
     [RelayCommand]
     private async Task BulkFillItemListMaxStackAsync(ElementRowViewModel? row)
@@ -520,8 +519,10 @@ public sealed partial class MainWindowViewModel
 
         if (allOps.Count == 0)
         {
-            BulkOpStatus = UiText.Format("FillAllNothing",
-                "Nothing to fill — every stack across {0} container(s) is already at target.", containerCount);
+            BulkOpStatus = unreadable > 0
+                ? UnreadableBlocks.NothingFound(unreadable)
+                : UiText.Format("FillAllNothing",
+                    "Nothing to fill — every stack across {0} container(s) is already at target.", containerCount);
             return;
         }
 
@@ -533,7 +534,8 @@ public sealed partial class MainWindowViewModel
             + "(e.g. count 120, max 50 → 150). Items already at a stack-boundary are skipped.\n\n"
             + "Tip: the single-item \"Fill stack\" button fills to the true max, uncapped.\n\n"
             + "Reversible by reloading the save without writing.",
-            allOps.Count, containerCount);
+            allOps.Count, containerCount)
+            + UnreadableBlocks.Note(unreadable);
         var ok = await ask(UiText.Get("FillAllConfirmTitle", "Fill ALL stacks across every inventory?"), msg);
         if (!ok)
         {
@@ -576,9 +578,7 @@ public sealed partial class MainWindowViewModel
         }
         BulkOpStatus = firstError is null
             ? UiText.Format("FillAllDone", "Filled {0} stack(s) across {1} container(s).", applied, containerCount)
-              + (unreadable > 0
-                  ? UiText.Format("ScanSkippedBlocks", " ({0} block(s) could not be read and were left out.)", unreadable)
-                  : string.Empty)
+              + UnreadableBlocks.Note(unreadable)
             : UiText.Format("FillFailed", "Failed after {0}/{1}: {2}", applied, allOps.Count, ErrorText.Of(firstError));
     }
 }

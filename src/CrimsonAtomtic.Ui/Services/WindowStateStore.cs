@@ -79,7 +79,7 @@ public sealed class WindowStateStore
 
     /// <summary>
     /// Parse the line set back into a record. Returns null when any required
-    /// field (x/y/w/h) is missing or the size is non-positive — callers treat
+    /// field (x/y/w/h) is missing or the size is not a positive finite number — callers treat
     /// null as "no usable saved state, use defaults".
     /// </summary>
     public static WindowStateRecord? Parse(IReadOnlyList<string> lines)
@@ -108,7 +108,7 @@ public sealed class WindowStateStore
         }
 
         if (x is null || y is null || w is null || h is null) return null;
-        if (w.Value < 1 || h.Value < 1) return null;
+        if (!double.IsFinite(w.Value) || !double.IsFinite(h.Value) || w.Value < 1 || h.Value < 1) return null;
         return new WindowStateRecord(x.Value, y.Value, w.Value, h.Value, max);
     }
 }

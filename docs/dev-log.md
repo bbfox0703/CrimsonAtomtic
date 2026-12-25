@@ -28,6 +28,32 @@ read from the top.
 
 -----
 
+## 2026-12-25 (no release) — Settings survive a held file, and incomplete lists say so
+
+- **What changes:** KD-14 to KD-17, KD-19 to KD-29 and KD-32 to KD-36 of [known-defects.md](known-defects.md) are
+  fixed, and KD-31 on this side.
+  - A `settings.json` that another program holds at startup is waited for (up to about a quarter of a second) and
+    then read again on every use. Changes made meanwhile are applied to what the file holds; the defaults are never
+    written over it, and closing the app tries once more. The custom gem set editor does not open until the file can
+    be read, because it stores all its sets at once.
+  - A corrupt `settings.json` that cannot be renamed aside is left as it is.
+  - Fill ALL, Vendor Buyback, the dye list and the socket editor say how many blocks could not be read instead of
+    "nothing to fill / sold / dye". Fill ALL says it before it asks. Buyback and the socket editor open empty then.
+  - The World Map shows the active character's key when its name is unknown, a failed read of the portrait list is
+    tried again, and a window size of NaN or Infinity counts as a corrupt placement.
+  - An iteminfo table whose header names no item is refused, so it is reported as a load failure.
+- **Tools:** `dump_save_fields.py` has a new column, `value_vec`, for vectors (8,510 in the save tried); they were text in
+  `value_hex`. A non-finite float is null there and a string in `inspect_save_section.py --json`, so both write valid
+  JSON. A value kind with no column stops the dump. `extract_keycases.py` stops when a catalog file is missing.
+  `inspect_save_section.py` prints a `trailing_pad`, and `split_paloc_string_key` takes plain decimal digits only.
+- **Doc text:** ten comments and help texts that did not match the code now do. The `inventory_key` row in
+  crimson-rs `all_items.rs` is still wrong and stays listed.
+- **Not verified:** nothing was tried in the running app. The gem set editor's refusal is in the window's code and has no test.
+- **Tests:** each code fix has a test that failed before it, except the corrupt file that cannot be renamed: its test was
+  written with the fix. 1,180 C#: 1,179 pass, 1 skipped (KD-13). 135 Python pass, no expected failures left. AOT publish without warnings.
+
+-----
+
 ## 2026-12-25 (no release) — Save As asks about an outside write, and lists name every row they can
 
 - **What changes:** KD-06 to KD-12, KD-18 and KD-30 of [known-defects.md](known-defects.md) are fixed.

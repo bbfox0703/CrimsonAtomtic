@@ -980,6 +980,8 @@
   <sys:String x:Key="GemSetsInvalidKey">第 {0} 組：「{1}」不是有效的 ItemKey（十進位 u32）。已中止儲存。</sys:String>
   <sys:String x:Key="GemSetsSaveFailed">儲存失敗（無法寫入 settings.json）。自訂組合未保存。</sys:String>
   <sys:String x:Key="GemSetsSaved">已儲存 {0} 個自訂組合定義，已加入「套用組合」清單。</sys:String>
+  <sys:String x:Key="GemSetsUnreadTitle">無法讀取自訂組合</sys:String>
+  <sys:String x:Key="GemSetsUnreadBody">其他程式正在使用 settings.json，因此無法顯示已儲存的組合。請稍後再試。</sys:String>
 
   <!-- 重新命名傭兵對話框 -->
   <sys:String x:Key="JournalCatRenameMercenary">重新命名傭兵</sys:String>
@@ -1118,6 +1120,7 @@
   <sys:String x:Key="AnotherSaveOpened">在此期間已開啟另一份存檔，取代了原本的存檔。未寫入任何內容。</sys:String>
   <sys:String x:Key="RowMoved">存檔已變更，這筆資料已不在原位。未寫入任何內容，請重新開啟此視窗。</sys:String>
   <sys:String x:Key="ScanSkippedBlocks">（有 {0} 個區塊無法讀取，已略過）</sys:String>
+  <sys:String x:Key="ScanNothingReadable">沒有找到任何項目，但有 {0} 個區塊無法讀取。</sys:String>
   <sys:String x:Key="SocketApplySetRolledBack">套用組合：{0} — 未寫入任何內容：{1}（代碼 {2}）</sys:String>
   <sys:String x:Key="SocketNotAGem">{0} 不是寶石。</sys:String>
   <sys:String x:Key="UnhandledErrorTitle">發生錯誤</sys:String>

@@ -228,7 +228,7 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
                     (englishName, secondaryName) = ResolveNamePair(
                         localization, "CharacterKey", rawKey);
                     nameDisplay = FormatNamePair(englishName, secondaryName)
-                                  ?? string.Empty;
+                                  ?? string.Format(CultureInfo.InvariantCulture, "#{0}", rawKey);
                     nameDisplay = UiText.Format("MapActiveChar", "Active character: {0}", nameDisplay);
                     break;
                 case PositionKind.Mercenary:
