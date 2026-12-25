@@ -28,6 +28,20 @@ read from the top.
 
 -----
 
+## 2026-12-25 (no release) — "1,5" is not 15, and an unreadable game version is warned about
+
+- **What changes:** the three open design choices of [known-defects.md](known-defects.md), KD-37 to KD-39, are decided and done.
+  - Edit Contributions takes a comma before every three digits (`1,234`) and refuses any other. `1,5` was read as 15.
+  - The version warning at startup also appears when the install has a `meta/0.paver` that cannot be read or has an
+    unknown layout, which is how a future game version can look. It then says that the version is unknown. Without an
+    install, or without that file, there is still no warning.
+  - `dump_catalogs.py` refuses to write an iteminfo catalog without rows, as `dump_challenges.py` does.
+- **Not verified:** nothing was tried in the running app. The tests cover when the warning is shown, not the dialog itself.
+- **Tests:** each fix has a test that failed before it. 1,193 C#: 1,192 pass, 1 skipped (KD-13).
+  136 Python pass. AOT publish without warnings.
+
+-----
+
 ## 2026-12-25 (no release) — Settings survive a held file, and incomplete lists say so
 
 - **What changes:** KD-14 to KD-17, KD-19 to KD-29 and KD-32 to KD-36 of [known-defects.md](known-defects.md) are

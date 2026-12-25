@@ -13,7 +13,7 @@
 - **可達性**：「一般操作」= 使用者照常使用就會遇到；「少見」= 需要特定時機或狀況；
   「潛伏」= 目前沒有已知的操作會觸發。
 
-A 節（可能改錯存檔）、B 節（顯示錯誤的資訊）與 D 節（Python 工具）已全部修正；其餘各節沿用原本的編號。
+A 節（可能改錯存檔）、B 節（顯示錯誤的資訊）、D 節（Python 工具）與 F 節（設計選擇）已全部處理；其餘各節沿用原本的編號。
 
 ## C. 輕微或潛伏
 
@@ -26,13 +26,3 @@ A 節（可能改錯存檔）、B 節（顯示錯誤的資訊）與 D 節（Pyth
 | ID | 位置 | 問題 |
 |---|---|---|
 | KD-31 | crimson-rs `src/c_abi/all_items.rs`：欄位表的 `inventory_key` | 說非 inventory 一律為 0；保留格帶 `_inventoryType`，傭兵背包帶 `_inventoryKey`。這裡的 C# 註解已改正；crimson-rs 要在它自己的 repo 改。 |
-
-## F. 需要決定的設計選擇
-
-不是確定的錯誤，沒有寫測試；決定後再補。
-
-| ID | 問題 | 位置 |
-|---|---|---|
-| KD-37 | Edit Contributions 把 `1,5` 讀成 15（移除所有逗號）。逗號作為千分位是刻意的；是否只接受三位一組？ | `ContributionEditorViewModel.TryParseAmount` |
-| KD-38 | 版本戳記的格式未知時（未來改版可能發生），不顯示版本不符的警告。是否要區分「讀不懂」與「沒有安裝」並對前者警告？ | `GameVersionMismatchDialog`、`NativePaverReader` |
-| KD-39 | iteminfo 解析出 0 列時，仍寫出空的 catalog 並 exit 0；`dump_challenges` 遇到同樣情況會拒絕。 | `dump_catalogs.py`：`dump_iteminfo` |

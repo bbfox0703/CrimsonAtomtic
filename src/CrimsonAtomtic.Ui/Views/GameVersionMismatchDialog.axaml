@@ -15,13 +15,14 @@
         WindowStartupLocation="CenterOwner">
 
   <!-- Warning shown when the install's meta/0.paver (major, minor) doesn't
-       match what this build's parser targets. The user can continue
+       match what this build's parser targets, or cannot be read. The user can continue
        at their own risk (iteminfo / save-body loads may parse-crash
        or silently mis-decode) or quit the app. -->
   <Grid Margin="16" RowDefinitions="Auto,Auto,Auto,*,Auto">
 
     <!-- Headline -->
-    <TextBlock Grid.Row="0"
+    <TextBlock x:Name="HeadlineText"
+               Grid.Row="0"
                Text="{DynamicResource GameVersionMismatchHeadline}"
                FontWeight="SemiBold"
                FontSize="14"

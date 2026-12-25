@@ -583,6 +583,8 @@
        の minor が parser のターゲットと異なる場合に表示。 -->
   <sys:String x:Key="GameVersionMismatchTitle">ゲームバージョン不一致</sys:String>
   <sys:String x:Key="GameVersionMismatchHeadline">CrimsonAtomtic のパーサーが対象とするゲームバージョンと、インストール済みバージョンが一致していません。</sys:String>
+  <sys:String x:Key="GameVersionUnreadableHeadline">インストール済みのゲームのバージョンを読み取れないため、CrimsonAtomtic が対応しているか判断できません。</sys:String>
+  <sys:String x:Key="GameVersionUnknown">不明</sys:String>
   <sys:String x:Key="GameVersionMismatchDetectedLabel">検出されたインストール:</sys:String>
   <sys:String x:Key="GameVersionMismatchTargetLabel">パーサーの対象:</sys:String>
   <sys:String x:Key="GameVersionMismatchExplanation">Pearl Abyss のパッチ間でアイテム / セーブデータのレイアウトが変わる場合があります。このビルドの CrimsonAtomtic を別パッチのデータに対して実行すると、iteminfo の読み込み時にクラッシュしたり、値が黙って誤デコードされたり、書き込み時にセーブを破損させたりする可能性があります。リスクは自己責任で。終了してインストールをダウン/アップグレードしてから再起動することもできます。</sys:String>

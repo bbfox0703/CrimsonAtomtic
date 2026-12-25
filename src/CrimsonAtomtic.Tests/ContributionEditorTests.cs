@@ -59,6 +59,23 @@ public sealed class ContributionEditorTests(GameDataFixture game)
         Assert.Equal(1234.ToString("N0", System.Globalization.CultureInfo.CurrentCulture), row.CurrentText);
     }
 
+    [Theory]
+    [InlineData("12", 12)]
+    [InlineData(" 1234 ", 1234)]
+    [InlineData("1,234", 1234)]
+    [InlineData("12,345,678", 12345678)]
+    public async Task SetAll_ReadsWholeNumbersWithOrWithoutGrouping(string text, int expected)
+    {
+        if (await OpenAsync() is not var (s, window)) return;
+        using var _ = s;
+        window.SetAllText = text;
+
+        window.SetAllCommand.Execute(null);
+
+        Assert.All(window.Rows, r => Assert.Equal(
+            expected.ToString(System.Globalization.CultureInfo.InvariantCulture), r.NewAmountText));
+    }
+
     /// <summary>
     /// A row addresses its stack by position. With an item before it gone, the
     /// same position holds its neighbour, which must keep its count.
@@ -87,6 +104,12 @@ public sealed class ContributionEditorTests(GameDataFixture game)
     [InlineData("1.5")]
     [InlineData("abc")]
     [InlineData("")]
+    [InlineData("1,5")] // a decimal comma, not 15
+    [InlineData("1,23")]
+    [InlineData("1234,567")]
+    [InlineData(",123")]
+    [InlineData("1,,234")]
+    [InlineData("1,234,")]
     public async Task Apply_WithARowThatIsNoWholeNumber_WritesNothingAndNamesIt(string text)
     {
         if (await OpenAsync() is not var (s, window)) return;

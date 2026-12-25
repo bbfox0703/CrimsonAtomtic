@@ -487,12 +487,16 @@ public sealed partial class LocalizationProvider : IDisposable
     /// <summary>
     /// Parsed <c>meta/0.paver</c> for the bootstrapped install — the
     /// authoritative game-data version. <c>null</c> when no install
-    /// root was detected OR the paver file couldn't be read (very
-    /// rare; would indicate an unusual install layout). Use
-    /// <see cref="GameDataVersion.IsCompatibleWithParser"/> to decide
-    /// whether to warn the user before save / iteminfo operations.
+    /// root was detected OR the paver file couldn't be read, which
+    /// <see cref="IsGameVersionUnreadable"/> tells apart.
     /// </summary>
     public GameDataVersion? GameDataVersion { get; private set; }
+
+    /// <summary>
+    /// True when <see cref="GameDataVersion"/> is null although the install
+    /// has a version stamp: it could not be read, or its layout is unknown.
+    /// </summary>
+    public bool IsGameVersionUnreadable { get; private set; }
 
     /// <summary>The <see cref="CacheStamp"/> of the installed game, or null when unknown.</summary>
     public string? AssetCacheStamp => CacheStamp.For(GameDataVersion?.DisplayString);

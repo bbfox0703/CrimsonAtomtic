@@ -199,8 +199,18 @@ public static class NativePaverReader
     /// startup path needs to degrade gracefully if the install layout
     /// is unexpected (e.g. user pointed us at a non-Crimson directory).
     /// </returns>
-    public static GameDataVersion? TryReadFromInstall(string? installRoot)
+    public static GameDataVersion? TryReadFromInstall(string? installRoot) =>
+        TryReadFromInstall(installRoot, out _);
+
+    /// <summary>
+    /// As <see cref="TryReadFromInstall(string?)"/>, and says why there is no
+    /// version: <paramref name="stampUnreadable"/> is true when the install
+    /// has a stamp that could not be read or whose layout is unknown, which is
+    /// how a newer game version can look, and false when there is no stamp.
+    /// </summary>
+    public static GameDataVersion? TryReadFromInstall(string? installRoot, out bool stampUnreadable)
     {
+        stampUnreadable = false;
         if (string.IsNullOrEmpty(installRoot))
         {
             return null;
@@ -215,6 +225,7 @@ public static class NativePaverReader
                 installRoot, out major, out minor, out patch, out build);
             if (rc != NativeMethods.OK)
             {
+                stampUnreadable = rc is NativeMethods.BODY_PARSE or NativeMethods.IO;
                 return null;
             }
         }

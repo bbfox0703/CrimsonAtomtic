@@ -582,6 +582,8 @@
        parser 目標不符就會顯示。 -->
   <sys:String x:Key="GameVersionMismatchTitle">遊戲版本不一致</sys:String>
   <sys:String x:Key="GameVersionMismatchHeadline">CrimsonAtomtic 的解析器鎖定的遊戲版本、與目前安裝的版本不同。</sys:String>
+  <sys:String x:Key="GameVersionUnreadableHeadline">無法讀取已安裝遊戲的版本，因此 CrimsonAtomtic 無法判斷是否支援。</sys:String>
+  <sys:String x:Key="GameVersionUnknown">未知</sys:String>
   <sys:String x:Key="GameVersionMismatchDetectedLabel">偵測到的安裝：</sys:String>
   <sys:String x:Key="GameVersionMismatchTargetLabel">Parser 目標：</sys:String>
   <sys:String x:Key="GameVersionMismatchExplanation">Pearl Abyss 在不同 patch 之間可能更動道具/存檔資料的佈局結構。將此版本的 CrimsonAtomtic 用在不同的遊戲版本上，可能會在物品資料載入時直接不正常結束、無預警地把值解錯，或寫入時毀掉存檔。請自行斟酌風險。你也可以先離開、把遊戲安裝降版或升版後再重啟。</sys:String>

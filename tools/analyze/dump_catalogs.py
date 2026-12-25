@@ -209,7 +209,13 @@ def dump_iteminfo(crimson_rs: Any, game_dir: Path, out_path: Path, force: bool) 
         str(game_dir), GAMEDATA_GROUP, layout.dir, layout.header(ITEMINFO_TABLE)
     )
     items = crimson_rs.parse_iteminfo_from_bytes(raw, header)
-    if items and not any(item.get("string_key") for item in items):
+    if not items:
+        print(
+            "iteminfo parsed with no rows; refusing to write an empty catalog.",
+            file=sys.stderr,
+        )
+        return -1
+    if not any(item.get("string_key") for item in items):
         print(
             f"iteminfo parsed {len(items):,} rows but none has a string_key; "
             "refusing to write a catalog that resolves no names.",

@@ -115,6 +115,20 @@ def test_iteminfo_without_any_name_is_refused(
     assert good.read_text(encoding="utf-8") == "good"
 
 
+def test_iteminfo_without_rows_is_refused(
+    catalogs: ModuleType, monkeypatch: pytest.MonkeyPatch, game: Path, tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    archive = _install(monkeypatch, FakeArchive([]))
+    good = tmp_path / "good.jsonl"
+    good.write_text("good", encoding="utf-8")
+    assert catalogs.dump_iteminfo(archive, game, tmp_path / "fresh.jsonl", False) == -1
+    assert not (tmp_path / "fresh.jsonl").exists()
+    assert "no rows" in capsys.readouterr().err
+    assert catalogs.dump_iteminfo(archive, game, good, True) == -1
+    assert good.read_text(encoding="utf-8") == "good"
+
+
 @pytest.mark.parametrize("catalog", ["iteminfo", "paloc"])
 def test_existing_output_is_replaced_only_with_force(
     catalogs: ModuleType, monkeypatch: pytest.MonkeyPatch, game: Path, tmp_path: Path,

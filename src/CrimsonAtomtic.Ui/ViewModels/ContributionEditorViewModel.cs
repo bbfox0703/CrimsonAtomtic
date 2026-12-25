@@ -177,9 +177,17 @@ public sealed partial class ContributionEditorViewModel : ObservableObject
         }
     }
 
-    private static bool TryParseAmount(string? text, out ulong value) =>
-        ulong.TryParse((text ?? string.Empty).Replace(",", string.Empty, StringComparison.Ordinal).Trim(),
-            NumberStyles.None, CultureInfo.InvariantCulture, out value);
+    /// <summary>
+    /// A whole number, plain or with a comma before every three digits. Any
+    /// other comma is refused: "1,5" is one and a half to many users, not 15.
+    /// </summary>
+    private static bool TryParseAmount(string? text, out ulong value)
+    {
+        value = 0;
+        var groups = (text ?? string.Empty).Trim().Split(',');
+        return (groups.Length == 1 || (groups[0].Length is > 0 and <= 3 && groups.Skip(1).All(g => g.Length == 3)))
+            && ulong.TryParse(string.Concat(groups), NumberStyles.None, CultureInfo.InvariantCulture, out value);
+    }
 }
 
 /// <summary>One contribution stack (or absent catalog item) with its editable new amount.</summary>

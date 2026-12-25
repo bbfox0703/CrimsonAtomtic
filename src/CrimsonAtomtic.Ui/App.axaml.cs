@@ -164,7 +164,7 @@ public sealed class App : Application
                         CrimsonAtomtic.Ui.Services.PortraitProvider.ResolveRoot(paths.LocalAppDataDirectory));
                 });
                 var versionOk = await GameVersionMismatchDialog.ShowIfMismatchedAsync(
-                    mainWindow, localization.GameDataVersion);
+                    mainWindow, localization.GameDataVersion, localization.IsGameVersionUnreadable);
                 if (!versionOk)
                 {
                     desktop.Shutdown();

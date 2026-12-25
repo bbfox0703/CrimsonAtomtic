@@ -1,4 +1,5 @@
 using CrimsonAtomtic.RustInterop;
+using CrimsonAtomtic.Ui.Views;
 using Xunit;
 
 namespace CrimsonAtomtic.Tests;
@@ -64,6 +65,55 @@ public sealed class PaverInstallReadTests : IDisposable
         if (!DllPresent) return;
         Assert.Null(NativePaverReader.TryReadFromInstall(_root));
         Assert.Null(NativePaverReader.TryReadFromInstall(Path.Combine(_root, "no-such-folder")));
+    }
+
+    /// <summary>
+    /// Without a version the app cannot tell whether it fits the game. It warns
+    /// when the stamp is what it does not understand, not when no game is there.
+    /// </summary>
+    [Fact]
+    public void OnlyAStampThatCannotBeRead_AsksForTheWarning()
+    {
+        if (!DllPresent) return;
+        Assert.False(Warns());
+
+        WriteStamp(TruncatedStamp);
+        Assert.True(Warns());
+
+        WriteStamp(UnknownStamp);
+        Assert.True(Warns());
+
+        WriteStamp(KnownStamp);
+        Assert.False(Warns());
+    }
+
+    [Fact]
+    public void AStampOfAnotherGameVersion_AsksForTheWarning()
+    {
+        if (!DllPresent) return;
+        var other = (byte[])KnownStamp.Clone();
+        other[0]++;
+        WriteStamp(other);
+
+        Assert.True(Warns());
+    }
+
+    [Fact]
+    public void AStampHeldByAnotherProgram_AsksForTheWarning()
+    {
+        // Only Windows enforces the share mode that makes the read fail.
+        if (!DllPresent || !OperatingSystem.IsWindows()) return;
+        WriteStamp(KnownStamp);
+        using var held = new FileStream(Path.Combine(_root, "meta", "0.paver"),
+            FileMode.Open, FileAccess.Read, FileShare.None);
+
+        Assert.True(Warns());
+    }
+
+    private bool Warns()
+    {
+        var version = NativePaverReader.TryReadFromInstall(_root, out var unreadable);
+        return GameVersionMismatchDialog.IsWarningNeeded(version, unreadable);
     }
 
     [Fact]

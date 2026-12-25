@@ -39,7 +39,8 @@ public sealed partial class LocalizationProvider
         // bootstrap regardless — the iteminfo / save-body steps are
         // wrapped in CrimsonSaveException catches so a mismatched parse
         // degrades gracefully rather than crashing the whole app.
-        GameDataVersion = NativePaverReader.TryReadFromInstall(gameRoot);
+        GameDataVersion = NativePaverReader.TryReadFromInstall(gameRoot, out var stampUnreadable);
+        IsGameVersionUnreadable = stampUnreadable;
 
         // ── Resolve which archive naming this install ships BEFORE any
         // extraction. 2.01 renamed the gamedata directory and every file
