@@ -28,6 +28,22 @@ read from the top.
 
 -----
 
+## 2026-12-25 (no release) — Unlock All Abyss Gates needs no icon entry for the ruins
+
+- **What changes:** nothing in what the command adds. KD-13 is settled: the prefix `Knowledge_LevelGimmickIcon_HyperSpace`,
+  which matched no knowledge, is gone, and so are the comment that called the icon entries mandatory and its skipped test.
+  The confirmation counts 3 name prefixes instead of 4.
+- **Why:** the entry it was meant to find is 1001031, `Knowledge_LevelGimmickIcon_AbyssRuins` ("Abyss Nexus" / 阿比斯痕跡).
+  Checked in-game on 2.07.03: the map shows the Abyss Nexus icons on a playthrough (slot102, saved the same day) that
+  has learned 113 `Knowledge_AbyssRuins_*` entries and not 1001031.
+- **Found on the way:** no save of the pool and none of the 12 game slots looked at has 1001030 or 1001031, with up to
+  23 gates learned by playing. So the game does not teach the icon entries with the places.
+- **Not established:** what 1001030 and 1001031 do. The unlock still adds 1001030, as the upstream pack does; whether the
+  gates' icons need it was not checked. The unlocked places themselves were not looked at in-game either.
+- **Tests:** 1,192 C# pass, none skipped. AOT publish without warnings.
+
+-----
+
 ## 2026-12-25 (no release) — "1,5" is not 15, and an unreadable game version is warned about
 
 - **What changes:** the three open design choices of [known-defects.md](known-defects.md), KD-37 to KD-39, are decided and done.

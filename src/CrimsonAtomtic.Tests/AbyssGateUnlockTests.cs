@@ -12,20 +12,13 @@ namespace CrimsonAtomtic.Tests;
 [Collection(LiveEditGroup.Name)]
 public sealed class AbyssGateUnlockTests(GameDataFixture game)
 {
-    /// <summary>
-    /// The name families the unlock documents. The icon entries are the header
-    /// rows without which the map shows no gate at all.
-    /// </summary>
+    /// <summary>The name families the unlock documents.</summary>
     private static readonly string[] Prefixes =
     [
         "AbyssGate_",
         "Knowledge_AbyssRuins_HyperSpace",
         "Knowledge_LevelGimmickIcon_AbyssGate",
-        "Knowledge_LevelGimmickIcon_HyperSpace",
     ];
-
-    /// <summary>The families the game data has entries of; it holds no hyperspace icon.</summary>
-    private static readonly string[] Present = Prefixes[..3];
 
     private List<uint> CatalogKeys(string prefix) =>
         game.Localization!.EnumerateKnowledgeByNamePrefix(prefix).Select(e => e.KnowledgeKey).Distinct().Order().ToList();
@@ -35,7 +28,7 @@ public sealed class AbyssGateUnlockTests(GameDataFixture game)
     {
         if (await KnowledgeListSession.OpenAsync(game) is not { } session) return null;
         var forgotten = new List<uint>();
-        foreach (var prefix in Present)
+        foreach (var prefix in Prefixes)
         {
             var keys = CatalogKeys(prefix);
             Assert.True(keys.Count > 0, $"the game data has no {prefix}* entry");
@@ -60,7 +53,7 @@ public sealed class AbyssGateUnlockTests(GameDataFixture game)
     {
         if (await OpenAsync(perFamily: 3) is not { } opened) return;
         using var s = opened.Session;
-        Assert.All(Present, p => Assert.Contains(CatalogKeys(p), opened.Missing.Contains));
+        Assert.All(Prefixes, p => Assert.Contains(CatalogKeys(p), opened.Missing.Contains));
         var before = s.Keys();
         var gates = await GateStatesAsync(s);
         Assert.NotEmpty(gates);
@@ -79,25 +72,6 @@ public sealed class AbyssGateUnlockTests(GameDataFixture game)
         await s.Vm.UnlockAllAbyssGatesCommand.ExecuteAsync(null);
         Assert.Equal(version, s.Loader.GetEditVersion());
         Assert.Equal(1, s.Vm.Journal.Count);
-    }
-
-    /// <summary>
-    /// The upstream unlock pack starts with two header entries, one for the
-    /// gate icon and one for the hyperspace ruins' icon
-    /// (crimson-rs, docs/abyss-gate-map.md, "Map gates to their KnowledgeKeys").
-    /// </summary>
-    [Fact(Skip = "Known defect: the hyperspace icon prefix matches no knowledge entry, so its header is not added")]
-    public async Task Unlock_AddsTheIconHeadersOfTheGatesAndTheRuins()
-    {
-        if (await OpenAsync(perFamily: 1) is not { } opened) return;
-        using var s = opened.Session;
-        const uint GateIcon = 1001030, RuinsIcon = 1001031;
-        s.Forget([GateIcon, RuinsIcon]);
-        s.Vm.ConfirmRequested = (_, _) => Task.FromResult(true);
-
-        await s.Vm.UnlockAllAbyssGatesCommand.ExecuteAsync(null);
-
-        Assert.Equal([GateIcon, RuinsIcon], s.Keys().Where(k => k is GateIcon or RuinsIcon).Order());
     }
 
     /// <summary>The other windows stay usable while it asks, so a key can be learned there meanwhile.</summary>

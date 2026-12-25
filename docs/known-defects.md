@@ -13,13 +13,7 @@
 - **可達性**：「一般操作」= 使用者照常使用就會遇到；「少見」= 需要特定時機或狀況；
   「潛伏」= 目前沒有已知的操作會觸發。
 
-A 節（可能改錯存檔）、B 節（顯示錯誤的資訊）、D 節（Python 工具）與 F 節（設計選擇）已全部處理；其餘各節沿用原本的編號。
-
-## C. 輕微或潛伏
-
-| ID | 缺陷 | 位置 | 可達性 | 重現測試 | 建議修法 |
-|---|---|---|---|---|---|
-| KD-13 | Unlock All Abyss Gates 從不加入 1001031（`Knowledge_LevelGimmickIcon_AbyssRuins`）：前綴 `Knowledge_LevelGimmickIcon_HyperSpace` 對不到任何知識。**遊戲內影響不明**：有存檔靠遊玩學到 23 個傳送門，卻沒有這兩個 icon header，所以註解說的「必要」可能也不對。 | `MainWindowViewModel.Knowledge.cs`：`AbyssGateKnowledgePrefixes` | **一般操作** | `AbyssGateUnlockTests.Unlock_AddsTheIconHeadersOfTheGatesAndTheRuins` | 先在遊戲內確認是否需要。需要就改成正確名稱（同檔的另一個測試要跟著改），不需要就刪前綴、改註解並移除這個測試。 |
+只剩 E 節（文件與程式不一致）；A 到 D 節與 F 節已全部處理，E 節沿用原本的編號。
 
 ## E. 文件與程式不一致（程式行為正確，改文字即可）
 

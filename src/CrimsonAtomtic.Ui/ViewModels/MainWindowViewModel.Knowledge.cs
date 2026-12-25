@@ -16,19 +16,19 @@ public sealed partial class MainWindowViewModel
     ///   <item><c>AbyssGate_*</c> — per-gate discovery flags.</item>
     ///   <item><c>Knowledge_AbyssRuins_HyperSpace_*</c> — hyperspace ruin
     ///     discovery flags.</item>
-    ///   <item><c>Knowledge_LevelGimmickIcon_AbyssGate</c> /
-    ///     <c>Knowledge_LevelGimmickIcon_HyperSpace</c> — map-icon header
-    ///     entries that CRIMSON-DESERT-SAVE-EDITOR's 398-key pack treats as
-    ///     mandatory prelude rows. Without them the map icons stay
-    ///     hidden even after the per-gate keys are present.</item>
+    ///   <item><c>Knowledge_LevelGimmickIcon_AbyssGate</c> — the entry named
+    ///     after the gates' map icon, which CRIMSON-DESERT-SAVE-EDITOR's
+    ///     398-key pack adds too.</item>
     /// </list>
+    /// That pack also adds the ruins' <c>Knowledge_LevelGimmickIcon_AbyssRuins</c>.
+    /// It is left out: the map shows the ruins without it, and the game does
+    /// not teach it along with them.
     /// </summary>
     private static readonly string[] AbyssGateKnowledgePrefixes =
     [
         "AbyssGate_",
         "Knowledge_AbyssRuins_HyperSpace",
         "Knowledge_LevelGimmickIcon_AbyssGate",
-        "Knowledge_LevelGimmickIcon_HyperSpace",
     ];
 
     /// <summary>
