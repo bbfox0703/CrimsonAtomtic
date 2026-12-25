@@ -1115,6 +1115,7 @@
   <sys:String x:Key="RenameMercenaryWindowTitle">傭兵の名前を変更</sys:String>
   <sys:String x:Key="CharacterRefsWindowTitle">キャラクター参照を参照</sys:String>
   <sys:String x:Key="SaveChangedMeanwhile">その間に別のウィンドウでセーブが変更されました。何も書き込んでいません。もう一度実行してください。</sys:String>
+  <sys:String x:Key="AnotherSaveOpened">その間に別のセーブが開かれ、元のセーブと入れ替わりました。何も書き込んでいません。</sys:String>
   <sys:String x:Key="RowMoved">セーブが変更され、この項目は元の位置にありません。何も書き込んでいません。ウィンドウを開き直してください。</sys:String>
   <sys:String x:Key="ScanSkippedBlocks">（{0} 個のブロックを読み込めず、除外しました）</sys:String>
   <sys:String x:Key="SocketApplySetRolledBack">セット適用：{0} — 何も書き込んでいません：{1}（コード {2}）</sys:String>

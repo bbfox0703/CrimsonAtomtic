@@ -49,8 +49,13 @@ public sealed partial class MainWindowViewModel
         {
             return (false, UiText.Get("DialogNoSaveLoaded", "No save loaded."));
         }
+        var document = _documentNumber;
         // Held from the first read: what the lists hold decides what is added.
         using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
+        if (document != _documentNumber)
+        {
+            return (false, RefuseForAnotherSave());
+        }
         var dragons = new DragonService(loader, _loadedPath, blocks);
         if (dragons.Load() is not { } list)
         {

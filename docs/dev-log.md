@@ -28,6 +28,25 @@ read from the top.
 
 -----
 
+## 2026-12-25 (no release) — A command given while another save opens is not run on it
+
+- **What changes:** KD-40, listed in the entry below, is fixed. Opening a save takes seconds and the windows stay
+  usable. Raise Friendliness, Unlock All Abyss Gates, Learn in the Knowledge and Known Dyes windows, the dragon unlock
+  and an item grant (the sigil mounts) waited for the load and then wrote into the new save, some of them with the old
+  save's indices. They now write nothing, and the main window's status line says so.
+- **Also fixed, found in the review:** Save pressed while another save was opening wrote the new save's content over the
+  old save's file and put the new save's timestamp on it; Save As did the same to the file picked, and Edit Faction Relations
+  changed the new save. All three now refuse. When Save was chosen in the unsaved-changes question, a refusal also
+  stops the close, Open or Restore that asked.
+- **Unchanged:** Fill All Stacks pressed while a save opens scans that save and asks before it writes.
+- **How:** each command notes the document number when it is given and compares it once it holds the write gate. Only
+  the document is compared, not the version: these commands scan again after other edits by design.
+- **Not verified:** nothing was tried in the running app or in the game.
+- **Tests:** every case of `DocumentSwapTests` failed on the code before its fix. The checks after the Save As file picker
+  and the unsaved-changes question are in the window's code and have no test. 1,142 C#: 1,128 pass, 14 skipped. AOT publish without warnings.
+
+-----
+
 ## 2026-12-25 (no release) — Edits reach the element on screen, and every save warns once
 
 - **What changes:** KD-01 to KD-05 of [known-defects.md](known-defects.md) are fixed.

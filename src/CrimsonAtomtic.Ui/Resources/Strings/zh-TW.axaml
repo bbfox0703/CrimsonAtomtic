@@ -1114,6 +1114,7 @@
   <sys:String x:Key="RenameMercenaryWindowTitle">傭兵改名</sys:String>
   <sys:String x:Key="CharacterRefsWindowTitle">瀏覽角色參照</sys:String>
   <sys:String x:Key="SaveChangedMeanwhile">存檔在此期間已於其他視窗變更。未寫入任何內容，請再試一次。</sys:String>
+  <sys:String x:Key="AnotherSaveOpened">在此期間已開啟另一份存檔，取代了原本的存檔。未寫入任何內容。</sys:String>
   <sys:String x:Key="RowMoved">存檔已變更，這筆資料已不在原位。未寫入任何內容，請重新開啟此視窗。</sys:String>
   <sys:String x:Key="ScanSkippedBlocks">（有 {0} 個區塊無法讀取，已略過）</sys:String>
   <sys:String x:Key="SocketApplySetRolledBack">套用組合：{0} — 未寫入任何內容：{1}（代碼 {2}）</sys:String>

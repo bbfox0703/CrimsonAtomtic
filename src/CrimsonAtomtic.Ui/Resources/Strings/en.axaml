@@ -1112,6 +1112,7 @@
   <sys:String x:Key="RenameMercenaryWindowTitle">Rename Mercenary</sys:String>
   <sys:String x:Key="CharacterRefsWindowTitle">Browse Character References</sys:String>
   <sys:String x:Key="SaveChangedMeanwhile">The save was changed in another window meanwhile. Nothing was written; try again.</sys:String>
+  <sys:String x:Key="AnotherSaveOpened">The save was replaced by another one that was opened meanwhile. Nothing was written.</sys:String>
   <sys:String x:Key="RowMoved">The save changed and this entry is no longer where it was. Nothing was written; reopen this window.</sys:String>
   <sys:String x:Key="ScanSkippedBlocks"> ({0} block(s) could not be read and were left out.)</sys:String>
   <sys:String x:Key="SocketApplySetRolledBack">Apply Set: {0} — nothing written: {1} (code {2}).</sys:String>

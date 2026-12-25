@@ -71,6 +71,7 @@ public sealed partial class MainWindowViewModel
     private async Task UnlockAllAbyssGatesAsync()
     {
         BulkOpStatus = null;
+        var document = _documentNumber;
         if (_loadedPath is null
             || Summary is not { Blocks: { } blocks }
             || ConfirmRequested is not { } ask)
@@ -149,6 +150,11 @@ public sealed partial class MainWindowViewModel
         // The question left the other windows usable, so the list is read
         // again: a key learned meanwhile must not be added twice.
         using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
+        if (document != _documentNumber)
+        {
+            RefuseForAnotherSave();
+            return;
+        }
         ctx = service.Resolve(out resolveError);
         if (ctx is null)
         {
@@ -236,8 +242,13 @@ public sealed partial class MainWindowViewModel
         {
             return (false, 0, UiText.Get("DialogNoSaveLoaded", "No save loaded."));
         }
+        var document = _documentNumber;
         // Read inside the gate: a key another edit adds must not be added twice.
         using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
+        if (document != _documentNumber)
+        {
+            return (false, 0, RefuseForAnotherSave());
+        }
         var service = new KnowledgeService(loader, _loadedPath, blocks);
         var ctx = service.Resolve(out var error);
         if (ctx is null)

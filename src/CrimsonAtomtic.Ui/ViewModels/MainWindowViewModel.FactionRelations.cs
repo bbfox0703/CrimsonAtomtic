@@ -26,7 +26,12 @@ public sealed partial class MainWindowViewModel
     internal async Task<FactionRelationApplyResult> ApplyFactionRelationsAsync(
         IReadOnlyList<FactionRelationChange> changes, IReadOnlyList<FactionGroupChange> groupChanges)
     {
+        var document = _documentNumber;
         using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
+        if (document != _documentNumber)
+        {
+            return new FactionRelationApplyResult(0, RefuseForAnotherSave());
+        }
         if (_loadedPath is null || Summary is not { Blocks: { } blocks } || changes.Count + groupChanges.Count == 0)
         {
             return new FactionRelationApplyResult(0, null);

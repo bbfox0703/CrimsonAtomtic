@@ -181,7 +181,8 @@ public sealed partial class MainWindowViewModel(
     /// </summary>
     public event Action? DocumentReplaced;
 
-    // Counts the documents opened, for CurrentMutationVersion.
+    // Counts the documents opened: a command that waited for the write gate
+    // tells by it whether the save it was given for is still the open one.
     private ulong _documentNumber;
 
     /// <summary>
@@ -244,6 +245,14 @@ public sealed partial class MainWindowViewModel(
         BulkOpStatus = SaveChangedMeanwhileText();
         RefreshSelectedBlockSilently();
     }
+
+    /// <summary>
+    /// For a command that found another save open once it held the write gate.
+    /// Such a command notes <see cref="_documentNumber"/> when it is given.
+    /// Shown here too, because opening a save closes the tool windows.
+    /// </summary>
+    internal string RefuseForAnotherSave() => BulkOpStatus = UiText.Get("AnotherSaveOpened",
+        "The save was replaced by another one that was opened meanwhile. Nothing was written.");
 
     private static string SaveChangedMeanwhileText() => UiText.Get("SaveChangedMeanwhile",
         "The save was changed in another window meanwhile. Nothing was written; try again.");

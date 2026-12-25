@@ -29,6 +29,7 @@ public sealed partial class MainWindowViewModel
     internal async Task RaiseFriendlinessAsync(FriendlinessGroup group)
     {
         BulkOpStatus = null;
+        var document = _documentNumber;
         if (ConfirmRequested is not { } ask || Friendliness() is not { } service)
         {
             return;
@@ -76,6 +77,11 @@ public sealed partial class MainWindowViewModel
         // The question left the other windows usable, so the service scans
         // again under the gate and writes what it finds then.
         using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
+        if (document != _documentNumber)
+        {
+            RefuseForAnotherSave();
+            return;
+        }
         int raised;
         try
         {

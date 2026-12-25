@@ -86,6 +86,7 @@ public sealed partial class MainWindow : Window
         {
             return true;
         }
+        var document = _documentNo;
         var result = await ChangeSummaryDialog.ShowAsync(this, vm.Journal, closingContext);
         switch (result)
         {
@@ -98,8 +99,9 @@ public sealed partial class MainWindow : Window
                     await vm.SaveCommand.ExecuteAsync(null);
                 }
                 // Declining a confirm inside Save writes nothing; go ahead
-                // only when the edits are on disk.
-                return !vm.HasUnsavedChanges;
+                // only when the edits are on disk. A save that finished opening
+                // meanwhile is clean, which says nothing about those edits.
+                return document == _documentNo && !vm.HasUnsavedChanges;
             case ChangeSummaryDialogResult.Discard:
                 return true;
             default:
@@ -418,6 +420,7 @@ public sealed partial class MainWindow : Window
         // ".edited.save" filename so the user doesn't accidentally
         // overwrite the original by clicking through the picker.
         IStorageFolder? startLocation = null;
+        var document = _documentNo;
         var loaded = vm.LoadedPath;
         if (!string.IsNullOrEmpty(loaded))
         {
@@ -445,6 +448,12 @@ public sealed partial class MainWindow : Window
         });
         if (file is null)
         {
+            return;
+        }
+        if (document != _documentNo)
+        {
+            // The name was picked for the save that was open then.
+            vm.RefuseForAnotherSave();
             return;
         }
 

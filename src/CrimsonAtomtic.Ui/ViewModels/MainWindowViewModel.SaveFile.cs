@@ -215,6 +215,7 @@ public sealed partial class MainWindowViewModel
         {
             return;
         }
+        var document = _documentNumber;
         if (!await ConfirmStructuralEditOrAbortAsync()
             || !await ConfirmHmacRewrapOrAbortAsync()
             || !await ConfirmOverwriteExternalChangeAsync(path))
@@ -224,6 +225,11 @@ public sealed partial class MainWindowViewModel
         // Held until the document is marked clean, so no edit falls between
         // the file and the count of unsaved ones.
         using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
+        if (document != _documentNumber)
+        {
+            RefuseForAnotherSave();
+            return;
+        }
         if (!await BackupBeforeWriteAsync(path) || !await TryWriteAsync(path))
         {
             return;
@@ -382,11 +388,17 @@ public sealed partial class MainWindowViewModel
         {
             return;
         }
+        var document = _documentNumber;
         if (!await ConfirmStructuralEditOrAbortAsync() || !await ConfirmHmacRewrapOrAbortAsync())
         {
             return;
         }
         using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
+        if (document != _documentNumber)
+        {
+            RefuseForAnotherSave();
+            return;
+        }
         // Save As to a brand-new path has nothing to back up (SkippedNoSource).
         if (!await BackupBeforeWriteAsync(destinationPath) || !await TryWriteAsync(destinationPath))
         {

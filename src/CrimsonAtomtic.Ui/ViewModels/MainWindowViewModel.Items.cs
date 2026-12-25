@@ -268,7 +268,12 @@ public sealed partial class MainWindowViewModel
     internal async Task<(bool Ok, string Message)> GrantItemToContainerAsync(
         uint inventoryKey, uint itemKey)
     {
+        var document = _documentNumber;
         using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
+        if (document != _documentNumber)
+        {
+            return (false, RefuseForAnotherSave());
+        }
         if (_loadedPath is null || Summary is not { Blocks: { } blocks })
         {
             return (false, UiText.Get("DialogNoSaveLoaded", "No save loaded."));

@@ -19,7 +19,6 @@
 |---|---|---|---|---|---|
 | KD-06 | 「另存新檔」選回目前開啟的檔案時，若遊戲已改寫它，不會像「儲存」那樣提醒，還會把舊的修改時間寫回去。被取代的檔案有備份。 | `MainWindowViewModel.SaveFile.cs`：`SaveAsAsync` | 少見 | 無（讀程式碼確認） | 目的地就是目前檔案時，呼叫 `ConfirmOverwriteExternalChangeAsync`。 |
 | KD-07 | deferred batch 內的多筆結構性呼叫中途失敗、而 body 吞掉錯誤並照樣 commit 時，`HasStructuralEdit` 仍是 false，存檔前的警告會被跳過。現有的 body 都會把錯誤往外拋，所以碰不到。 | `NativeSaveLoader.Batch.cs`：`SetScalarFieldsPresentBatch`、`ListRemoveElementsBatch` | 潛伏 | `StructuralFlagInBatchTests.SwallowedPresenceFailure_IsAStructuralEdit`、`.SwallowedRemoveFailure_IsAStructuralEdit` | 失敗且已有步驟執行過就標記。只看失敗索引 > 0 不夠：中途 panic 時索引停在初始值。 |
-| KD-40 | 開啟另一份存檔需要幾秒，這段時間主視窗仍可操作。此時確認「提高好感度」或「解鎖全部深淵之門」，指令會排到載入完成後才執行，用**舊存檔**的區塊與索引寫進**新存檔**；Knowledge 視窗的 Learn 與龍的解鎖也會寫進不是當初要改的那一份。寫入的值可能落在別的角色上。 | `MainWindowViewModel.Friendliness.cs`：`RaiseFriendlinessAsync`；`.Knowledge.cs`：`UnlockAllAbyssGatesAsync`、`LearnKnowledgeAsync`；`.Mounts.cs`：`UnlockDragonAsync` | 少見 | 無（讀程式碼確認） | 指令開始時記下文件編號，取得 `WriteGate` 後用 `IsFromAnotherDocument` 比對，不同就拒絕。不能比整個版本：這些指令本來就會在其他修改後重新掃描。 |
 
 ## B. 顯示錯誤的資訊
 
