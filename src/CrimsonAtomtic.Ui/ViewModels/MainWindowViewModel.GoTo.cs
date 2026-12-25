@@ -61,14 +61,19 @@ public sealed partial class MainWindowViewModel
         }
 
         BlockDetails topDetails;
+        ulong builtFrom;
         try
         {
-            topDetails = await Task.Run(() =>
-                loader.LoadBlockDetails(_loadedPath, (int)rec.BlockIndex)).ConfigureAwait(true);
+            (topDetails, builtFrom) = await Task.Run(() =>
+                ReadTopBlock(_loadedPath, (int)rec.BlockIndex)).ConfigureAwait(true);
         }
         catch (CrimsonSaveException ex)
         {
             DetailsError = ErrorText.Of(ex);
+            return;
+        }
+        if (IsFromAnotherDocument(builtFrom))
+        {
             return;
         }
 
@@ -82,7 +87,7 @@ public sealed partial class MainWindowViewModel
         // Build the stack from scratch: BlockFrame(top) → ElementsFrame(_inventorylist)
         // → BlockFrame(container) → ElementsFrame(_itemList) → BlockFrame(item).
         ClearNavigation();
-        PushFrame(new BlockFrame(topDetails.ClassName, topDetails, Array.Empty<PathStep>()));
+        PushRootFrame(topDetails, builtFrom);
 
         var invListField = FindFieldByName(topDetails, SaveSchemaNames.InventoryList);
         if (invListField?.Elements is not { Count: > 0 } containers
@@ -210,14 +215,19 @@ public sealed partial class MainWindowViewModel
         }
 
         BlockDetails topDetails;
+        ulong builtFrom;
         try
         {
-            topDetails = await Task.Run(() =>
-                loader.LoadBlockDetails(_loadedPath, blockIndex)).ConfigureAwait(true);
+            (topDetails, builtFrom) = await Task.Run(() =>
+                ReadTopBlock(_loadedPath, blockIndex)).ConfigureAwait(true);
         }
         catch (CrimsonSaveException ex)
         {
             DetailsError = ErrorText.Of(ex);
+            return;
+        }
+        if (IsFromAnotherDocument(builtFrom))
+        {
             return;
         }
 
@@ -226,7 +236,7 @@ public sealed partial class MainWindowViewModel
         finally { _suppressBlockSelectionLoad = false; }
 
         ClearNavigation();
-        PushFrame(new BlockFrame(topDetails.ClassName, topDetails, Array.Empty<PathStep>()));
+        PushRootFrame(topDetails, builtFrom);
 
         // _storeDataList: object_list of StoreDataSaveData under StoreSaveData.
         var storeListField = FindFieldByName(topDetails, SaveSchemaNames.StoreDataList);
@@ -306,14 +316,19 @@ public sealed partial class MainWindowViewModel
         }
 
         BlockDetails topDetails;
+        ulong builtFrom;
         try
         {
-            topDetails = await Task.Run(() =>
-                loader.LoadBlockDetails(_loadedPath, blockIndex)).ConfigureAwait(true);
+            (topDetails, builtFrom) = await Task.Run(() =>
+                ReadTopBlock(_loadedPath, blockIndex)).ConfigureAwait(true);
         }
         catch (CrimsonSaveException ex)
         {
             DetailsError = ErrorText.Of(ex);
+            return;
+        }
+        if (IsFromAnotherDocument(builtFrom))
+        {
             return;
         }
 
@@ -322,8 +337,11 @@ public sealed partial class MainWindowViewModel
         finally { _suppressBlockSelectionLoad = false; }
 
         ClearNavigation();
-        PushFrame(new BlockFrame(topDetails.ClassName, topDetails, Array.Empty<PathStep>()));
+        PushRootFrame(topDetails, builtFrom);
     }
+
+    /// <summary>Whether another save was opened since a block was read at <paramref name="builtFrom"/>.</summary>
+    private bool IsFromAnotherDocument(ulong builtFrom) => builtFrom >> 48 != _documentNumber;
 
     private static DecodedFieldRow? FindFieldByName(BlockDetails block, string name)
     {

@@ -57,9 +57,11 @@ As of 2026-12-17. What shipped, release by release, is in
   `rollForward: disable`), ILCompiler pin 10.0.15. SkiaSharp 3.119.4, HarfBuzzSharp 8.3.1.5 and
   Tmds.DBus.Protocol 0.94.2 stay at the versions Avalonia 12.2 is built
   against; `Directory.Packages.props` says why.
-- **Health:** 626 C# tests green on 2026-12-21 and 53 Python on 2026-12-17 (`dev`), against the live
-  2.07.03 install and the pool's 2.07.03 saves, about 9 min for the C# suite; AOT
-  publish without warnings.
+- **Health:** on 2026-12-25 (`dev`, native core built from crimson-rs `9857780`), 1,133 C# tests: 1,119 pass and
+  14 are skipped as known defects; 131 Python: 119 pass and 12 are expected failures. Against the live
+  2.07.03 install and the pool's 2.07.03 saves. AOT publish checked the same day, without warnings.
+- **Known defects:** 35 rows in [known-defects.md](known-defects.md). KD-01 to KD-05 are fixed; next is KD-40 (a bulk
+  command confirmed while another save opens is written into that save).
 - **Code audit 2026-11-28:** fixed except what waits on data or an in-game check;
   the open rows are in [the control table](code-audit-2026-11-28-control.md).
 - **Not yet checked in-game:** everything from v2.06.03 on; dye slot add / remove, Add Item learning the

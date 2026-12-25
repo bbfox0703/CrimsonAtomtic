@@ -106,11 +106,7 @@ public sealed class ConcurrentEditTests(GameDataFixture game)
         var candidates = s.Vm.ScanSealedArtifactCandidates().Candidates;
         if (candidates.Count == 0) return;
         var c = candidates[0];
-        s.Vm.SelectedBlock = s.Vm.VisibleBlocks.Single(b => b.Index == c.MissionTopBlockIdx);
-        for (var i = 0; i < 200 && s.Vm.CurrentBlock is null; i++)
-        {
-            await Task.Delay(50, TestContext.Current.CancellationToken);
-        }
+        await LiveEdit.SelectBlockAsync(s.Vm, s.Vm.VisibleBlocks.Single(b => b.Index == c.MissionTopBlockIdx));
         s.Vm.DrillIntoFieldCommand.Execute(s.Vm.CurrentBlock!.Fields[c.MissionListFieldIdx]);
         s.Vm.DrillIntoElementCommand.Execute(Missions()[c.CatalogElementIdx]);
         var answer = new TaskCompletionSource<bool>();
@@ -134,6 +130,37 @@ public sealed class ConcurrentEditTests(GameDataFixture game)
 
         IReadOnlyList<BlockDetails> Missions() =>
             s.Loader.LoadBlockDetails(s.Save.Path, c.MissionTopBlockIdx).Fields[c.MissionListFieldIdx].Elements!;
+    }
+
+    /// <summary>Mark reads its challenge through the index of the row on screen.</summary>
+    [Fact]
+    public async Task Mark_OnAChallengeThatMoved_WritesNothing()
+    {
+        using var s = await OpenAsync();
+        if (s is null) return;
+        var candidates = s.Vm.ScanSealedArtifactCandidates().Candidates;
+        if (candidates.Count == 0) return;
+        var c = candidates[0];
+        await LiveEdit.SelectBlockAsync(s.Vm, s.Vm.VisibleBlocks.Single(b => b.Index == c.MissionTopBlockIdx));
+        var list = s.Vm.CurrentBlock!.Fields[c.MissionListFieldIdx];
+        s.Vm.DrillIntoFieldCommand.Execute(list);
+        s.Vm.DrillIntoElementCommand.Execute(list.Elements![c.CatalogElementIdx]);
+        Assert.True(s.Vm.IsCurrentChallengeMarkable);
+        var asked = 0;
+        s.Vm.ConfirmRequested = (_, _) =>
+        {
+            asked++;
+            return Task.FromResult(true);
+        };
+        s.Loader.ListCloneElement(c.MissionTopBlockIdx, [], c.MissionListFieldIdx, 0, 0);
+        var version = s.Loader.GetMutationVersion();
+
+        await s.Vm.MarkCurrentChallengeCompleteCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, asked);
+        Assert.Equal(version, s.Loader.GetMutationVersion());
+        Assert.False(string.IsNullOrEmpty(s.Vm.BulkOpStatus));
+        Assert.Equal(0, s.Vm.Journal.Count);
     }
 
     [Fact]

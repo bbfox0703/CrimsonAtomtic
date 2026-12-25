@@ -61,12 +61,17 @@ public sealed partial class MainWindowViewModel
                 break;
             }
         }
+        if (idx < 0)
+        {
+            // Not of this list, so there is no index to address it by.
+            return;
+        }
         // Stash the source index on the parent ElementsFrame so a pop-back
         // can re-highlight (and scroll to) the element row the user picked.
-        parent.LastDrilledIndex = idx >= 0 ? idx : null;
-        var label = idx >= 0 ? $"[{idx}]: {element.ClassName}" : element.ClassName;
+        parent.LastDrilledIndex = idx;
+        var label = $"[{idx}]: {element.ClassName}";
         // List descent: append (listFieldIdx, elementIdx).
-        var newPath = ExtendPath(parent.PathToList, new PathStep(parent.ListFieldIndex, (uint)Math.Max(idx, 0)));
+        var newPath = ExtendPath(parent.PathToList, new PathStep(parent.ListFieldIndex, (uint)idx));
         PushFrame(new BlockFrame(label, element, newPath));
     }
 
@@ -197,35 +202,40 @@ public sealed partial class MainWindowViewModel
     /// stamp the top frame's data into the existing FieldRowViewModels
     /// (preserves DataGrid selection / scroll).
     /// </summary>
-    private void RefreshNavStack(BlockDetails freshTop)
+    /// <remarks>
+    /// The stack is cut at the first frame that does not lead to what it
+    /// showed. With <paramref name="elementsMayHaveMoved"/> that includes a
+    /// page whose index now names another element: the user goes back to the
+    /// list instead of editing the neighbour under the old page's label.
+    /// </remarks>
+    private void RefreshNavStack(BlockDetails freshTop, ulong builtFrom, bool elementsMayHaveMoved)
     {
-        StampViewVersion();
+        StampViewVersion(builtFrom);
         var rebuilt = new List<NavFrame>(_navStack.Count);
+        NavFrame? below = null;
         foreach (var frame in _navStack.Reverse())
         {
+            NavFrame? fresh = null;
             switch (frame)
             {
-                case BlockFrame bf:
-                    var fresh = WalkPath(freshTop, bf.Path) ?? bf.Block;
-                    rebuilt.Add(bf with { Block = fresh });
+                case BlockFrame bf when WalkPath(freshTop, bf.Path) is { } block:
+                    var moved = elementsMayHaveMoved
+                        && below is ElementsFrame before && rebuilt[^1] is ElementsFrame now
+                        && !IsSameElement(bf.Block, block, before.Elements.Count == now.Elements.Count);
+                    fresh = moved ? null : bf with { Block = block };
                     break;
-                case ElementsFrame ef:
-                    var listOwner = WalkPath(freshTop, ef.PathToList);
-                    if (listOwner is not null
-                        && (int)ef.ListFieldIndex < listOwner.Fields.Count
-                        && listOwner.Fields[(int)ef.ListFieldIndex].Elements is { } els)
-                    {
-                        rebuilt.Add(ef with { Elements = els });
-                    }
-                    else
-                    {
-                        rebuilt.Add(ef);
-                    }
-                    break;
-                default:
-                    rebuilt.Add(frame);
+                case ElementsFrame ef when WalkPath(freshTop, ef.PathToList) is { } owner
+                                           && (int)ef.ListFieldIndex < owner.Fields.Count:
+                    // A list that is absent now has no elements to show, not the old ones.
+                    fresh = ef with { Elements = owner.Fields[(int)ef.ListFieldIndex].Elements ?? [] };
                     break;
             }
+            if (fresh is null)
+            {
+                break;
+            }
+            rebuilt.Add(fresh);
+            below = frame;
         }
         _navStack.Clear();
         foreach (var f in rebuilt)
@@ -245,6 +255,37 @@ public sealed partial class MainWindowViewModel
         // Block-action visibility may have changed (e.g. _state on the
         // current MissionStateData was just promoted to 5).
         NotifyMarkChallengeStateChanged();
+    }
+
+    /// <summary>
+    /// Whether the element now at an index is the one shown there before. In
+    /// a list of the same length an element with the same key was at most
+    /// edited; in another one it has to hold the same values.
+    /// </summary>
+    private static bool IsSameElement(BlockDetails before, BlockDetails now, bool sameLength)
+    {
+        if (!string.Equals(before.ClassName, now.ClassName, StringComparison.Ordinal))
+        {
+            return false;
+        }
+        return sameLength
+            ? new ElementRowViewModel(before, localization: null).KeyText
+                == new ElementRowViewModel(now, localization: null).KeyText
+            : before.Fields.Select(f => (f.Name, f.Present, f.Value))
+                .SequenceEqual(now.Fields.Select(f => (f.Name, f.Present, f.Value)));
+    }
+
+    /// <summary>
+    /// Start the stack at a top-level block, read at version
+    /// <paramref name="builtFrom"/>. Every deeper frame is a part of it.
+    /// </summary>
+    private void PushRootFrame(BlockDetails top, ulong builtFrom)
+    {
+        StampViewVersion(builtFrom);
+        // Two reads of one block can both arrive; the first one's rows are
+        // not as new as this stamp says.
+        _navStack.Clear();
+        PushFrame(new BlockFrame(top.ClassName, top, Array.Empty<PathStep>()));
     }
 
     private void PushFrame(NavFrame frame)

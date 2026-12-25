@@ -137,7 +137,7 @@ public sealed partial class MainWindowViewModel
         {
             IsBusy = false;
         }
-        DocumentReplaced?.Invoke();
+        AnnounceNewDocument();
         _loadedPath = path;
         _loadedFileLastWriteTime = TryReadLastWriteTime(path);
         _loadedFileStamp = TryReadFileStamp(path);
@@ -293,9 +293,8 @@ public sealed partial class MainWindowViewModel
     }
 
     // One-shot (per loaded document) acknowledgement of the structural-
-    // edit warning. Reset whenever the loader reports no structural edit
-    // pending — i.e. after a fresh Load (HasStructuralEdit goes back to
-    // false), so each document re-warns once.
+    // edit warning. Reset when the document is replaced, so each one warns
+    // once.
     private bool _structuralWarningAcknowledged;
 
     /// <summary>
@@ -314,12 +313,7 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     private async Task<bool> ConfirmStructuralEditOrAbortAsync()
     {
-        if (!loader.HasStructuralEdit)
-        {
-            _structuralWarningAcknowledged = false;
-            return true;
-        }
-        if (_structuralWarningAcknowledged)
+        if (!loader.HasStructuralEdit || _structuralWarningAcknowledged)
         {
             return true;
         }
@@ -421,7 +415,7 @@ public sealed partial class MainWindowViewModel
             }
             return;
         }
-        DocumentReplaced?.Invoke();
+        AnnounceNewDocument();
         _loadedPath = destinationPath;
         _loadedFileLastWriteTime = TryReadLastWriteTime(destinationPath);
         _loadedFileStamp = TryReadFileStamp(destinationPath);

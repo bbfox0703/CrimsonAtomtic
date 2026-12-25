@@ -38,6 +38,12 @@ public sealed partial class MainWindowViewModel
         {
             return;
         }
+        if (IsViewStale())
+        {
+            RefuseStaleView();
+            return;
+        }
+        var readAt = _viewVersion;
 
         var elementIdx = -1;
         for (var i = 0; i < parent.Elements.Count; i++)
@@ -70,6 +76,11 @@ public sealed partial class MainWindowViewModel
             BulkOpStatus = UiText.Get("RemoveCancelled", "Remove cancelled.");
             return;
         }
+        if (CurrentMutationVersion() != readAt)
+        {
+            RefuseStaleView();
+            return;
+        }
 
         BulkOpStatus = UiText.Get("RemoveProgress", "Removing element…");
         var blockIdx = topBlock.Index;
@@ -88,16 +99,7 @@ public sealed partial class MainWindowViewModel
             }
         });
 
-        try
-        {
-            var freshTop = loader.LoadBlockDetails(_loadedPath, blockIdx);
-            RefreshNavStack(freshTop);
-            RebuildFromTop();
-        }
-        catch (CrimsonSaveException)
-        {
-            // Stale view is better than a crash — next nav re-fetches.
-        }
+        RefreshSelectedBlockSilently();
 
         if (error is null)
         {
@@ -138,6 +140,11 @@ public sealed partial class MainWindowViewModel
         {
             BulkOpStatus = UiText.Find("AddItemStatusOpenBag")
                 ?? "Open a bag first (drill into _inventorylist[N]._itemList).";
+            return;
+        }
+        if (IsViewStale())
+        {
+            RefuseStaleView();
             return;
         }
         // Only handle ItemSaveData lists — refusing other element classes
@@ -198,16 +205,7 @@ public sealed partial class MainWindowViewModel
             loader.LoadBlockDetails(_loadedPath, blockIdx), blockIdx, listPath, listFieldIdx,
             parent.Elements, sourceIndex, itemKey, newStackCount));
 
-        try
-        {
-            var freshTop = loader.LoadBlockDetails(_loadedPath, blockIdx);
-            RefreshNavStack(freshTop);
-            RebuildFromTop();
-        }
-        catch (CrimsonSaveException)
-        {
-            // Stale view is better than a crash.
-        }
+        RefreshSelectedBlockSilently();
 
         if (clone is not null)
         {
@@ -329,17 +327,7 @@ public sealed partial class MainWindowViewModel
         var (clone, error, markWarning) = await WriteItemCloneAsync(() => new ItemClone(
             invDetails, blockIdx, listPath, itemListField.FieldIndex, items, source: 0, itemKey, count: 1));
 
-        // Refresh the navigation view if it's currently showing this block.
-        try
-        {
-            var freshTop = loader.LoadBlockDetails(_loadedPath, blockIdx);
-            RefreshNavStack(freshTop);
-            RebuildFromTop();
-        }
-        catch (CrimsonSaveException)
-        {
-            // Stale view is better than a crash.
-        }
+        RefreshSelectedBlockSilently();
 
         if (clone is null)
         {

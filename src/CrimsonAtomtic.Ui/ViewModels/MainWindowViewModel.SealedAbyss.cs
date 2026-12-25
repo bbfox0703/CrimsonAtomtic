@@ -147,7 +147,12 @@ public sealed partial class MainWindowViewModel
     private async Task MarkCurrentChallengeCompleteAsync()
     {
         BulkOpStatus = null;
-        var readAt = CurrentMutationVersion();
+        var readAt = _viewVersion;
+        if (CurrentMutationVersion() != readAt)
+        {
+            RefuseStaleView();
+            return;
+        }
         if (!TryReadCurrentChallengeContext(out var ctx, out _)
             || ConfirmRequested is not { } ask
             || SealedAbyss() is not { } service)
@@ -230,8 +235,7 @@ public sealed partial class MainWindowViewModel
         using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
         if (CurrentMutationVersion() != readAt)
         {
-            BulkOpStatus = UiText.Get("SaveChangedMeanwhile",
-                "The save was changed in another window meanwhile. Nothing was written; try again.");
+            RefuseStaleView();
             NotifyMarkChallengeStateChanged();
             return;
         }

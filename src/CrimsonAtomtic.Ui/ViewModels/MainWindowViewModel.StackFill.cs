@@ -32,6 +32,12 @@ public sealed partial class MainWindowViewModel
         {
             return;
         }
+        if (IsViewStale())
+        {
+            RefuseStaleView();
+            return;
+        }
+        var readAt = _viewVersion;
 
         // Find this row's element index inside the parent ElementsFrame.
         // We need it to build the path step that descends into THIS
@@ -87,7 +93,6 @@ public sealed partial class MainWindowViewModel
         // as clicking Set-to-max in the edit panel.
         if (row.IsContainerFillCandidate)
         {
-            var scannedAt = loader.GetMutationVersion();
             if (ConfirmRequested is not { } ask)
             {
                 return;
@@ -107,7 +112,7 @@ public sealed partial class MainWindowViewModel
                 BulkOpStatus = UiText.Get("FillCancelled", "Fill cancelled.");
                 return;
             }
-            if (loader.GetMutationVersion() != scannedAt)
+            if (CurrentMutationVersion() != readAt)
             {
                 BulkOpStatus = UiText.Get("FillStale",
                     "The save changed while the confirmation was open, so nothing was filled. Run Fill again.");
@@ -151,17 +156,7 @@ public sealed partial class MainWindowViewModel
 
         // Refresh nav stack so the picker's KeyText / ResolvedName
         // and the field-detail view (if open) reflect the new state.
-        try
-        {
-            var freshTop = loader.LoadBlockDetails(_loadedPath, blockIdx);
-            RefreshNavStack(freshTop);
-            RebuildFromTop();
-        }
-        catch (CrimsonSaveException)
-        {
-            // Stale view is better than a crash — the next nav will
-            // re-fetch cleanly.
-        }
+        RefreshSelectedBlockSilently();
 
         if (applied > 0)
         {
@@ -460,7 +455,7 @@ public sealed partial class MainWindowViewModel
         // the UI responsive even on 1112-block saves.
         BulkOpStatus = UiText.Get("ScanningInventories", "Scanning inventories…");
         var savePath = _loadedPath;
-        var scannedAt = loader.GetMutationVersion();
+        var scannedAt = CurrentMutationVersion();
         var unreadable = 0;
         var (allOps, containerCount) = await Task.Run(() =>
         {
@@ -545,7 +540,7 @@ public sealed partial class MainWindowViewModel
             BulkOpStatus = UiText.Get("FillCancelled", "Fill cancelled.");
             return;
         }
-        if (loader.GetMutationVersion() != scannedAt)
+        if (CurrentMutationVersion() != scannedAt)
         {
             BulkOpStatus = UiText.Get("FillStale",
                 "The save changed while the confirmation was open, so nothing was filled. Run Fill again.");

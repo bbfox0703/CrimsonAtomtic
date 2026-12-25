@@ -181,15 +181,24 @@ public sealed partial class MainWindowViewModel(
     /// </summary>
     public event Action? DocumentReplaced;
 
+    // Counts the documents opened, for CurrentMutationVersion.
+    private ulong _documentNumber;
+
     /// <summary>
-    /// The loader's mutation version, or 0 with no save loaded. Tool
-    /// windows read it before a scan and compare before they write.
+    /// Changes whenever the save's content does, and with the document:
+    /// compare it for equality only. Tool windows read it before a scan and
+    /// compare before they write.
     /// </summary>
+    /// <remarks>
+    /// The loader's own version starts at 0 for each document. An edit that
+    /// waited while another save was opened would take that 0 for the one it
+    /// read from the previous save, so the document's number goes on top.
+    /// </remarks>
     internal ulong CurrentMutationVersion()
     {
         try
         {
-            return loader.GetMutationVersion();
+            return (_documentNumber << 48) + loader.GetMutationVersion();
         }
         catch (InvalidOperationException)
         {
@@ -197,20 +206,47 @@ public sealed partial class MainWindowViewModel(
         }
     }
 
-    // The mutation version the main view's rows were last built from.
+    private void AnnounceNewDocument()
+    {
+        _documentNumber++;
+        _structuralWarningAcknowledged = false;
+        DocumentReplaced?.Invoke();
+    }
+
+    // The mutation version the main view's rows were built from. Rows address
+    // their element by index, so they may be written through while it is current.
     private ulong _viewVersion;
 
-    private void StampViewVersion()
+    // The version a refresh of the view last failed at, so the poll does not
+    // repeat the same failing read every second.
+    private ulong? _refreshFailedAt;
+
+    /// <summary>
+    /// Record the version the view was built from. Read it before the block:
+    /// a write that lands between the two then leaves the view stale, not
+    /// wrongly current.
+    /// </summary>
+    private void StampViewVersion(ulong builtFrom)
     {
-        try
-        {
-            _viewVersion = loader.GetMutationVersion();
-        }
-        catch (InvalidOperationException)
-        {
-            _viewVersion = 0;
-        }
+        _viewVersion = builtFrom;
+        _refreshFailedAt = null;
     }
+
+    /// <summary>
+    /// Whether the save changed since the view was built, so that an index
+    /// taken from the navigation stack may name another element.
+    /// </summary>
+    private bool IsViewStale() => CurrentMutationVersion() != _viewVersion;
+
+    /// <summary>Say that nothing was written, and show the save as it now is.</summary>
+    private void RefuseStaleView()
+    {
+        BulkOpStatus = SaveChangedMeanwhileText();
+        RefreshSelectedBlockSilently();
+    }
+
+    private static string SaveChangedMeanwhileText() => UiText.Get("SaveChangedMeanwhile",
+        "The save was changed in another window meanwhile. Nothing was written; try again.");
 
     /// <summary>
     /// Rebuild the main view when the save changed since its rows were
@@ -228,7 +264,12 @@ public sealed partial class MainWindowViewModel(
         }
         try
         {
-            if (loader.IsDeferredRedecodeOpen() || loader.GetMutationVersion() == _viewVersion)
+            if (loader.IsDeferredRedecodeOpen())
+            {
+                return;
+            }
+            var now = CurrentMutationVersion();
+            if (now == _viewVersion || now == _refreshFailedAt)
             {
                 return;
             }
@@ -237,7 +278,6 @@ public sealed partial class MainWindowViewModel(
         {
             return;
         }
-        StampViewVersion();
         RefreshSelectedBlockSilently();
     }
 
@@ -253,7 +293,6 @@ public sealed partial class MainWindowViewModel(
 
     private void MarkClean()
     {
-        StampViewVersion();
         _cleanVersion = loader.GetEditVersion();
         IsDirty = false;
         Journal.Clear();
@@ -850,9 +889,10 @@ public sealed partial class MainWindowViewModel(
     private async Task LoadSelectedBlockAsync(BlockSummary requested, string loadedPath)
     {
         BlockDetails details;
+        ulong builtFrom;
         try
         {
-            details = await Task.Run(() => loader.LoadBlockDetails(loadedPath, requested.Index))
+            (details, builtFrom) = await Task.Run(() => ReadTopBlock(loadedPath, requested.Index))
                 .ConfigureAwait(true);
         }
         catch (CrimsonSaveException ex)
@@ -868,8 +908,18 @@ public sealed partial class MainWindowViewModel(
         {
             return;
         }
-        // Root frame: empty path — this block is at the TOC level.
-        PushFrame(new BlockFrame(details.ClassName, details, Array.Empty<PathStep>()));
+        PushRootFrame(details, builtFrom);
+    }
+
+    /// <summary>
+    /// A top-level block and the version it was read at, for
+    /// <see cref="PushRootFrame"/>. Call it off the UI thread: both reads wait
+    /// for a write under way.
+    /// </summary>
+    private (BlockDetails Top, ulong BuiltFrom) ReadTopBlock(string path, int blockIndex)
+    {
+        var builtFrom = CurrentMutationVersion();
+        return (loader.LoadBlockDetails(path, blockIndex), builtFrom);
     }
 
     partial void OnFieldsFilterChanged(string? value) => ApplyFieldsFilter();
@@ -923,7 +973,8 @@ public sealed partial class MainWindowViewModel(
             row.EditError = err;
             return;
         }
-        var readAt = CurrentMutationVersion();
+        BulkOpStatus = null;
+        var readAt = _viewVersion;
         // Absent and zero are different states: the game stores a default by
         // leaving the field absent (an unopened socket count, an undyed slot),
         // so writing a present zero makes a shape it never writes.
@@ -994,7 +1045,7 @@ public sealed partial class MainWindowViewModel(
             UiText.Format("JournalFieldEdit", "{0}.{1}: {2} → {3} <{4}>",
                 block.ClassName, row.Name, fieldEditFrom, row.RawText, row.TypeTag));
         OnPropertyChanged(nameof(WindowTitle));
-        RefreshAfterEdit(block.Index);
+        RefreshAfterEdit(block.Index, row);
         // The "(absent — Apply makes present)" suffix on SelectedFieldTypeHint
         // depends on SelectedField.Present, which may have just flipped from
         // false → true. The accessor doesn't observe nested property changes,
@@ -1028,7 +1079,8 @@ public sealed partial class MainWindowViewModel(
         {
             return;
         }
-        var readAt = CurrentMutationVersion();
+        BulkOpStatus = null;
+        var readAt = _viewVersion;
         if (confirm && ConfirmRequested is { } ask
             && !await ask(UiText.Get("MakeAbsentTitle", "Make this field absent?"),
                 UiText.Format("MakeAbsentBody",
@@ -1056,22 +1108,24 @@ public sealed partial class MainWindowViewModel(
         Journal.Log(UiText.Get("JournalCatFieldEdit", "Field edit"),
             UiText.Format("JournalFieldMadeAbsent", "{0}.{1}: made absent", block.ClassName, row.Name));
         OnPropertyChanged(nameof(WindowTitle));
-        RefreshAfterEdit(block.Index);
+        RefreshAfterEdit(block.Index, row);
         OnPropertyChanged(nameof(SelectedFieldTypeHint));
     }
 
     /// <summary>
     /// Run one field write off the UI thread. False, with nothing written,
-    /// when the save changed since <paramref name="readAt"/>: the field's
-    /// path holds element indices, which may have moved.
+    /// when the save changed since <paramref name="readAt"/>, the version the
+    /// row was built from: the field's path holds element indices, which may
+    /// have moved.
     /// </summary>
     private async Task<bool> WriteFieldAsync(FieldRowViewModel row, ulong readAt, Action write)
     {
         using var writeGate = await WriteGate.EnterAsync().ConfigureAwait(true);
         if (CurrentMutationVersion() != readAt)
         {
-            row.EditError = UiText.Get("SaveChangedMeanwhile",
-                "The save was changed in another window meanwhile. Nothing was written; try again.");
+            row.EditError = SaveChangedMeanwhileText();
+            // The row goes with the next refresh of the view; the status stays.
+            BulkOpStatus = row.EditError;
             return false;
         }
         await Task.Run(write).ConfigureAwait(true);
@@ -1083,16 +1137,25 @@ public sealed partial class MainWindowViewModel(
     /// the open frames in place. A failed read shows in the details pane
     /// instead of escaping the edit command.
     /// </summary>
-    private void RefreshAfterEdit(int blockIndex)
+    private void RefreshAfterEdit(int blockIndex, FieldRowViewModel edited)
     {
-        // Another block may have been selected while the write ran.
-        if (_loadedPath is null || SelectedBlock?.Index != blockIndex)
+        // Another block may have been selected while the write ran, or this
+        // one again: then its load is under way and brings the new values.
+        if (_loadedPath is null || SelectedBlock?.Index != blockIndex || _navStack.Count == 0)
         {
             return;
         }
+        var builtFrom = CurrentMutationVersion();
         try
         {
-            RefreshNavStack(loader.LoadBlockDetails(_loadedPath, blockIndex));
+            RefreshNavStack(loader.LoadBlockDetails(_loadedPath, blockIndex), builtFrom, elementsMayHaveMoved: false);
+            // The user may have gone to another page while the write ran; its
+            // rows lead to the elements from before the edit.
+            if (!_allFields.Contains(edited))
+            {
+                RebuildFromTop();
+                RestoreDrillSelection();
+            }
         }
         catch (CrimsonSaveException ex)
         {
@@ -1133,15 +1196,18 @@ public sealed partial class MainWindowViewModel(
         {
             return;
         }
+        var builtFrom = CurrentMutationVersion();
         try
         {
             var freshTop = loader.LoadBlockDetails(_loadedPath, sb.Index);
-            RefreshNavStack(freshTop);
+            RefreshNavStack(freshTop, builtFrom, elementsMayHaveMoved: true);
             RebuildFromTop();
         }
         catch (CrimsonSaveException)
         {
-            // Ignored — next nav re-fetches.
+            // The view stays stale, so edits from its rows are refused
+            // until a navigation re-fetches the block.
+            _refreshFailedAt = builtFrom;
         }
     }
 

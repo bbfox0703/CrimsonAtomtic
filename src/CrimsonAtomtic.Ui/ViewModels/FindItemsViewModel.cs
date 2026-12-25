@@ -67,15 +67,16 @@ public sealed partial class FindItemsViewModel : ObservableObject
     /// Invoked by the code-behind click handler when the user clicks
     /// the "Go" button. When the save changed since the list was built,
     /// the row's position may name a different item, so the list is
-    /// rebuilt first and the item found again by its inventory and item
-    /// number; an item that is gone is not navigated to.
+    /// rebuilt first and the item found again (see <see cref="FindAgain"/>);
+    /// an item that is gone is not navigated to.
     /// </summary>
     public void RequestGoto(FindItemsRow row)
     {
         if (IsStale)
         {
+            var before = _allRows;
             Refresh();
-            var again = _allRows.Find(r => r.InventoryKey == row.InventoryKey && r.ItemNo == row.ItemNo);
+            var again = FindAgain(row, before, _allRows);
             if (again is null)
             {
                 return;
@@ -84,6 +85,29 @@ public sealed partial class FindItemsViewModel : ObservableObject
             row = again;
         }
         GotoRequested?.Invoke(row);
+    }
+
+    /// <summary>
+    /// The row in <paramref name="now"/> that is the item of
+    /// <paramref name="row"/>, or null when it is gone or cannot be told
+    /// apart. The game can give two pieces of the same equipment one item
+    /// number, and then only the slot says which is which; an item with a
+    /// number of its own is also found in another slot.
+    /// </summary>
+    private static FindItemsRow? FindAgain(FindItemsRow row, List<FindItemsRow> before, List<FindItemsRow> now)
+    {
+        // The key as well: an added item can get the number and the slot of
+        // one that was removed.
+        bool SameNumber(FindItemsRow r) =>
+            r.InventoryKey == row.InventoryKey && r.ItemNo == row.ItemNo && r.ItemKey == row.ItemKey;
+
+        var numbered = now.FindAll(SameNumber);
+        var inSlot = numbered.FindAll(r => r.SlotNo == row.SlotNo);
+        if (inSlot.Count == 1)
+        {
+            return inSlot[0];
+        }
+        return numbered.Count == 1 && before.FindAll(SameNumber).Count == 1 ? numbered[0] : null;
     }
 
     public string? SecondaryLanguage { get; }

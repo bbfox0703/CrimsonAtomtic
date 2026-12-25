@@ -99,6 +99,65 @@ public sealed class FindItemsTests(GameDataFixture game)
     }
 
     [Fact]
+    public void Goto_AfterTheItemChangedSlot_StillFindsIt()
+    {
+        using var h = Open();
+        if (h is null) return;
+        var row = h.Pick();
+        // The slot it leaves goes to another item, which must not be taken for it.
+        var other = h.Vm.Results.First(r => r != row && r.InventoryKey == row.InventoryKey && r.ItemNo != row.ItemNo);
+        SetSlot(h, row, 60_000);
+        SetSlot(h, other, row.SlotNo);
+
+        h.Vm.RequestGoto(row);
+
+        var target = Assert.Single(h.Goto);
+        Assert.Equal(row.Record.ItemElementIndex, target.Record.ItemElementIndex);
+        Assert.Equal(60_000u, target.SlotNo);
+    }
+
+    /// <summary>With the number shared and the slot gone, either item could be the one clicked.</summary>
+    [Fact]
+    public void Goto_ToOneOfTwoItemsWithOneNumber_WhoseSlotIsGone_GoesNowhere()
+    {
+        using var h = Open();
+        if (h is null) return;
+        var pair = h.Vm.Results.GroupBy(r => (r.InventoryKey, r.ItemNo)).FirstOrDefault(g => g.Count() == 2)?.ToList();
+        if (pair is null) return;
+        var (bag, field) = h.Bag(pair[0].Record);
+        h.Loader.ListRemoveElement((int)pair[0].Record.BlockIndex, bag, field, (int)pair[0].Record.ItemElementIndex);
+
+        h.Vm.RequestGoto(pair[0]);
+
+        Assert.Empty(h.Goto);
+    }
+
+    /// <summary>A new item can take over the number and the slot of one that was removed.</summary>
+    [Fact]
+    public void Goto_ToAnItemWhoseNumberAndSlotAnotherItemTook_GoesNowhere()
+    {
+        using var h = Open();
+        if (h is null) return;
+        var row = h.Pick();
+        var (bag, field) = h.Bag(row.Record);
+        PathStep[] path = [.. bag, new PathStep((uint)field, row.Record.ItemElementIndex)];
+        var key = LiveEdit.Field(LiveEdit.Walk(h.Loader, h.Save.Path, (int)row.Record.BlockIndex, path), SaveSchemaNames.ItemKey);
+        h.Loader.SetScalarField((int)row.Record.BlockIndex, path, key.FieldIndex, LiveEdit.EncodeLike(key, row.ItemKey + 1));
+
+        h.Vm.RequestGoto(row);
+
+        Assert.Empty(h.Goto);
+    }
+
+    private static void SetSlot(Harness h, FindItemsRow row, long slot)
+    {
+        var (bag, field) = h.Bag(row.Record);
+        PathStep[] path = [.. bag, new PathStep((uint)field, row.Record.ItemElementIndex)];
+        var slotNo = LiveEdit.Field(LiveEdit.Walk(h.Loader, h.Save.Path, (int)row.Record.BlockIndex, path), SaveSchemaNames.SlotNo);
+        h.Loader.SetScalarField((int)row.Record.BlockIndex, path, slotNo.FieldIndex, LiveEdit.EncodeLike(slotNo, slot));
+    }
+
+    [Fact]
     public void Goto_ToAnItemThatIsGone_GoesNowhere()
     {
         using var h = Open();

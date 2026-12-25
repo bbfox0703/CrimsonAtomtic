@@ -72,6 +72,33 @@ internal static class LiveEdit
     }
 
     /// <summary>
+    /// Select a block and wait until its page is complete. The page is built
+    /// on another thread here, and its last step raises the count text; the
+    /// block alone is there before its rows are.
+    /// </summary>
+    public static async Task SelectBlockAsync(MainWindowViewModel vm, BlockSummary block)
+    {
+        var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(MainWindowViewModel.ElementsCountText) && vm.CurrentBlock is not null)
+            {
+                shown.TrySetResult();
+            }
+        }
+        vm.PropertyChanged += OnChanged;
+        try
+        {
+            vm.SelectedBlock = block;
+            await shown.Task.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            vm.PropertyChanged -= OnChanged;
+        }
+    }
+
+    /// <summary>
     /// A length-neutral write that changes no value, through the loader alone:
     /// what another window's edit looks like to an editor that is open.
     /// </summary>
@@ -336,6 +363,9 @@ internal sealed class FaultInjectingLoader(NativeSaveLoader inner) : ISaveLoader
     /// <summary>Returns true for a call that must fail. Null passes everything.</summary>
     public Func<LoaderCall, bool>? Fail { get; set; }
 
+    /// <summary>Runs once, right after the next block read returns; for a write that lands just behind it.</summary>
+    public Action? AfterNextBlockRead { get; set; }
+
     /// <summary>The native error code an injected failure carries.</summary>
     public int ErrorCode { get; set; } = CrimsonErrorCode.WriteFailed;
 
@@ -371,7 +401,13 @@ internal sealed class FaultInjectingLoader(NativeSaveLoader inner) : ISaveLoader
     public BlockDetails LoadBlockDetails(string savePath, int blockIndex, CancellationToken cancellationToken = default)
     {
         Check(nameof(LoadBlockDetails));
-        return inner.LoadBlockDetails(savePath, blockIndex, cancellationToken);
+        var block = inner.LoadBlockDetails(savePath, blockIndex, cancellationToken);
+        if (AfterNextBlockRead is { } after)
+        {
+            AfterNextBlockRead = null;
+            after();
+        }
+        return block;
     }
 
     public ulong GetMutationVersion() => inner.GetMutationVersion();

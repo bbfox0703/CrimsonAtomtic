@@ -28,6 +28,53 @@ read from the top.
 
 -----
 
+## 2026-12-25 (no release) — Edits reach the element on screen, and every save warns once
+
+- **What changes:** KD-01 to KD-05 of [known-defects.md](known-defects.md) are fixed.
+  - The "structural edit, may not load" warning is asked again after opening another save and after Save As.
+  - Apply, Make absent, Remove, Fill stack, Add Item and Mark Challenge Complete write nothing when another window
+    changed the save after the rows were built. The status line says so and the view is refreshed.
+  - When such a change moves the item whose page is open, the window goes back to the list; before, the page turned
+    into the neighbour's, and the next try edited that one.
+  - An Apply pressed while another save is opening is refused instead of written into the new save.
+  - Find Items → Go tells apart two items with one item number, by their slot. If the item changed slot and its number
+    was shared, or its item key was changed, Go does nothing instead of guessing.
+  - Granting an item while another block is shown no longer fills that block's page with the inventory.
+- **How:** the view remembers the version it was built from (`_viewVersion`), read before the block, and every command
+  that takes an index from the navigation stack compares it. `CurrentMutationVersion()` carries a document number,
+  because the native version starts at 0 for each save. Saving no longer marks the view as current.
+- **Found on the way:** a bulk command confirmed while a save opens still writes into the new save (KD-40, not fixed).
+  `ConcurrentEditTests.MarkAndSweepOfOneChallenge_CompleteItOnce` failed in 4 of 12 isolated runs, because the test
+  used the page before it was complete; `LiveEdit.SelectBlockAsync` waits for it.
+- **Not verified:** nothing was tried in the running app or in the game.
+- **Tests:** 1,133 C#: 1,119 pass, 14 skipped (21 before). 131 Python: 119 pass, 12 expected failures. Each fix was
+  broken again on purpose and a test failed. AOT publish without warnings.
+
+-----
+
+## 2026-12-25 (no release) — The missing tests, and the defects they found
+
+- **What changes:** nothing in the app; tests and docs only. The behaviour that could damage a save, show a wrong
+  value or hide an error and that no test reached now has tests: stale rows, save and restore failures, socket and dye
+  writes, the world editors, the native loader's batch, transplant and inline-bytes calls, the error codes, and the
+  Python tools' output.
+- **How:** the gaps were mapped by reading, then each test was proven by breaking the code it guards and seeing it
+  fail. A second reader checked every new file and re-confirmed every defect.
+- **Found on the way:** 39 rows in [known-defects.md](known-defects.md), none fixed here: confirmed defects, docs that
+  contradict the code, and three open design choices. The ones that matter most: the structural-edit warning is
+  skipped for the next document (KD-01), and Go, Apply, Make absent, Remove and Fill stack can reach the wrong element
+  after an edit in another window (KD-02 to KD-05). A defect's test asserts the documented behaviour and is skipped
+  (`Known defect: …`), or `xfail(strict)` in Python.
+- **crimson-rs `9857780`:** the suite ran against it, with no code change needed. The tests for lists emptied and
+  filled again, and for transplants between saves whose classes differ, need that build: at `a123e08` they are expected
+  to fail, so `vendor/crimson-rs.ref` has to move in the same PR.
+- **Not verified:** nothing was tried in the game or in the running app, and no AOT publish was made. Whether the
+  Abyss ruins' icon header matters in the game is open (KD-13).
+- **Tests:** 1,108 C# (626 before): 1,087 pass, 21 skipped. 131 Python (53 before): 119 pass, 12 expected failures.
+  Without a game install and saves, as on CI, the C# suite passes as well.
+
+-----
+
 ## 2026-12-21 (no release) — Raise animal and NPC friendliness to 95
 
 - **What changes:** Tools → **Raise Animal Friendliness to 95** and **Raise NPC Friendliness to 95**. Each
