@@ -348,6 +348,7 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
         }
         // The picture was picked over a game map that is still being built.
         _build?.Cancel();
+        CloseRenderer();
         BasemapPath = path;
         IsGameMap = false;
         BasemapNotice = null;
@@ -407,6 +408,7 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
                 {
                     PersistPathToSettings(null);
                 }
+                await OpenRendererAsync(build.Token);
             }
         }
         catch (OperationCanceledException)
@@ -465,6 +467,7 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
         }
         _disposed = true;
         _build?.Cancel();
+        CloseRenderer();
         Basemap?.Dispose();
         Basemap = null;
     }
@@ -504,7 +507,11 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedObjectChanged(EntityChoice? value) => RecomputeMarkerPosition();
 
-    partial void OnDisplaySideChanged(double value) => RecomputeMarkerPosition();
+    partial void OnDisplaySideChanged(double value)
+    {
+        RecomputeMarkerPosition();
+        PlaceDetail();
+    }
 
     private void RecomputeMarkerPosition()
     {

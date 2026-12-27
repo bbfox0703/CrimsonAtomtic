@@ -57,6 +57,53 @@ public sealed class GameMapBuilderTests : IDisposable
         Assert.Empty(shares);
     }
 
+    [Fact]
+    public void WithoutAnInstall_ThereIsNoRenderer()
+    {
+        using var noGame = new LocalizationProvider(new NativePazExtractor());
+
+        Assert.Null(GameMapRenderer.Open(noGame));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(12)]
+    public void LiveInstall_AnEnlargedViewShowsTheSameGround(int scale)
+    {
+        var pamt = LiveInstall.FindGroupPamt("0012");
+        Assert.SkipWhen(pamt is null, "No game install.");
+        using var localization = new LocalizationProvider(new NativePazExtractor());
+        localization.TryBootstrapFromGameRoot(Path.GetDirectoryName(Path.GetDirectoryName(pamt))!);
+        using var renderer = GameMapRenderer.Open(localization)!;
+
+        bool SeaAt(double worldX, double worldZ)
+        {
+            var (x, y) = WorldMapAffine.Game.WorldToPixel(worldX, worldZ);
+            var view = renderer.Render((long)(x * scale) - 8, (long)(y * scale) - 8, 16, 16, scale, TestContext.Current.CancellationToken);
+            var centre = ((8 * 16) + 8) * 4;
+            return view[centre + 2] > view[centre] + 30;
+        }
+
+        Assert.False(SeaAt(-7900, -2600), "Demeniss is on land.");
+        Assert.True(SeaAt(1000, -9000), "The open sea is south-east of the mainland.");
+        // Past the map's rim there is nothing to read, and nothing to fail on.
+        Assert.Equal(64 * 64 * 4, renderer.Render(-32, -32, 64, 64, scale, TestContext.Current.CancellationToken).Length);
+    }
+
+    [Fact]
+    public void LiveInstall_AViewGivenUpLeavesTheRendererUsable()
+    {
+        var pamt = LiveInstall.FindGroupPamt("0012");
+        Assert.SkipWhen(pamt is null, "No game install.");
+        using var localization = new LocalizationProvider(new NativePazExtractor());
+        localization.TryBootstrapFromGameRoot(Path.GetDirectoryName(Path.GetDirectoryName(pamt))!);
+        using var renderer = GameMapRenderer.Open(localization)!;
+
+        Assert.ThrowsAny<OperationCanceledException>(() => renderer.Render(4000, 4000, 64, 64, 1, new CancellationToken(true)));
+
+        Assert.Equal(64 * 64 * 4, renderer.Render(4000, 4000, 64, 64, 1, TestContext.Current.CancellationToken).Length);
+    }
+
     private static bool IsSea(SKBitmap map, double worldX, double worldZ)
     {
         var (x, y) = WorldMapAffine.Game.WorldToDisplayPixel(worldX, worldZ, map.Width, map.Height);

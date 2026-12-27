@@ -12,6 +12,31 @@ public readonly record struct MapLayerTile(byte[] Values, int Side)
 }
 
 /// <summary>
+/// A rectangle of one layer, cut out of its tiles. All layers of a view share
+/// the same rectangle.
+/// </summary>
+/// <param name="Left">Texel column of the rectangle's first value.</param>
+/// <param name="Top">Texel row of the rectangle's first value.</param>
+public readonly record struct MapField(byte[] Values, int Left, int Top, int Width, int Height)
+{
+    /// <summary>
+    /// The field between its texels, 0 to 1, at an offset from the
+    /// rectangle's corner. Past the rectangle its rim goes on.
+    /// </summary>
+    public float At(float x, float y)
+    {
+        x = Math.Clamp(x, 0, Width - 1);
+        y = Math.Clamp(y, 0, Height - 1);
+        var (x0, y0) = ((int)x, (int)y);
+        var (x1, y1) = (Math.Min(x0 + 1, Width - 1), Math.Min(y0 + 1, Height - 1));
+        var (fx, fy) = (x - x0, y - y0);
+        var upper = Values[(y0 * Width) + x0] * (1 - fx) + (Values[(y0 * Width) + x1] * fx);
+        var lower = Values[(y1 * Width) + x0] * (1 - fx) + (Values[(y1 * Width) + x1] * fx);
+        return ((upper * (1 - fy)) + (lower * fy)) / 255f;
+    }
+}
+
+/// <summary>
 /// Paints one tile of the world map from the layers the game's map screen
 /// stacks: low and high ground, mountain strokes, paths and wagon roads, with
 /// the sea around the land. Each layer is a distance field: 0.5 is the shape's edge and higher is inside.
@@ -42,12 +67,32 @@ public static class WorldMapCompositor
 
     // Strokes of the mountain layer barely reach the edge value, so their
     // edge lies a little lower and is sharper than the other layers'.
-    private static readonly float[] MountainCover = Cover(0.4965f, 130);
-    private static readonly float[] ShapeCover = Cover(0.5f, 60);
+    private const float StrokeEdge = 0.4965f;
+    private const float StrokeSharpness = 130;
+    private const float ShapeEdge = 0.5f;
 
-    /// <summary>How opaque a layer is at each field value: full inside, none outside.</summary>
-    private static float[] Cover(float edge, float sharpness) =>
-        Table(s => Math.Clamp(((s - edge) * sharpness) + 0.5f, 0, 1));
+    // About one texel from clear to opaque.
+    private const float ShapeSharpness = 60;
+
+    // Past this the 256 steps of a field show as stairs along its edge.
+    private const float LargestShapeSharpness = 300;
+
+    private static readonly float[] MountainCover = Table(s => Cover(s, StrokeEdge, StrokeSharpness));
+    private static readonly float[] ShapeCover = Table(s => Cover(s, ShapeEdge, ShapeSharpness));
+
+    /// <summary>How opaque a layer is at a field value: full inside, none outside.</summary>
+    private static float Cover(float value, float edge, float sharpness) =>
+        Math.Clamp(((value - edge) * sharpness) + 0.5f, 0, 1);
+
+    /// <summary>The colour of a spot, from how much of it each layer covers.</summary>
+    private static Ink Stack(float land, float highGround, float mountain, float path, float road)
+    {
+        var ink = Mix(LowGround, HighGround, highGround);
+        ink = Mix(ink, Mountain, mountain);
+        ink = Mix(ink, Path, path);
+        ink = Mix(ink, Road, road);
+        return Mix(Sea, ink, land);
+    }
 
     private static float[] Table(Func<float, float> cover)
     {
@@ -83,11 +128,12 @@ public static class WorldMapCompositor
                 {
                     for (var sx = x * Reduction; sx < (x + 1) * Reduction; sx++)
                     {
-                        var ink = Mix(LowGround, HighGround, ShapeCover[Sample(highGround, sx, sy)]);
-                        ink = Mix(ink, Mountain, MountainCover[Sample(mountain, sx, sy)]);
-                        ink = Mix(ink, Path, ShapeCover[Sample(path, sx, sy)]);
-                        ink = Mix(ink, Road, ShapeCover[Sample(road, sx, sy)]);
-                        ink = Mix(Sea, ink, ShapeCover[Sample(land, sx, sy)]);
+                        var ink = Stack(
+                            ShapeCover[Sample(land, sx, sy)],
+                            ShapeCover[Sample(highGround, sx, sy)],
+                            MountainCover[Sample(mountain, sx, sy)],
+                            ShapeCover[Sample(path, sx, sy)],
+                            ShapeCover[Sample(road, sx, sy)]);
                         var light = 1 + ((paper[(sy * TileSide) + sx] - 1) * PaperStrength);
                         r += ink.R * light;
                         g += ink.G * light;
@@ -100,6 +146,44 @@ public static class WorldMapCompositor
                 rgba[at + 3] = 255;
             }
         }
+    }
+
+    /// <summary>
+    /// Paint one view of the map at any scale. Edges are recomputed for the
+    /// scale, so they stay sharp however far the view is enlarged.
+    /// </summary>
+    /// <param name="left">The view's corner, in pixels of the whole map at <paramref name="scale"/>.</param>
+    /// <param name="scale">Pixels per texel.</param>
+    public static void PaintView(
+        MapField land, MapField highGround, MapField mountain, MapField path, MapField road,
+        float[] paper, byte[] rgba, int width, int height, long left, long top, double scale, CancellationToken cancel)
+    {
+        ArgumentNullException.ThrowIfNull(paper);
+        ArgumentNullException.ThrowIfNull(rgba);
+        var sharpness = (float)Math.Clamp(ShapeSharpness * scale, ShapeSharpness, LargestShapeSharpness);
+        float Shape(in MapField field, float x, float y) => Cover(field.At(x, y), ShapeEdge, sharpness);
+        Parallel.For(0, height, new ParallelOptions { CancellationToken = cancel }, y =>
+        {
+            var at = y * width * 4;
+            var texelY = ((top + y + 0.5) / scale) - 0.5;
+            // The paper keeps its grain on screen and moves with the map.
+            var paperRow = (int)((top + y) & (TileSide - 1)) * TileSide;
+            for (var x = 0; x < width; x++, at += 4)
+            {
+                var texelX = ((left + x + 0.5) / scale) - 0.5;
+                var fx = (float)(texelX - land.Left);
+                var fy = (float)(texelY - land.Top);
+                var ink = Stack(
+                    Shape(land, fx, fy), Shape(highGround, fx, fy),
+                    Cover(mountain.At(fx, fy), StrokeEdge, StrokeSharpness),
+                    Shape(path, fx, fy), Shape(road, fx, fy));
+                var light = 1 + ((paper[paperRow + (int)((left + x) & (TileSide - 1))] - 1) * PaperStrength);
+                rgba[at] = (byte)Math.Clamp(ink.R * light, 0, 255);
+                rgba[at + 1] = (byte)Math.Clamp(ink.G * light, 0, 255);
+                rgba[at + 2] = (byte)Math.Clamp(ink.B * light, 0, 255);
+                rgba[at + 3] = 255;
+            }
+        });
     }
 
     private static byte Sample(MapLayerTile tile, int x, int y) =>

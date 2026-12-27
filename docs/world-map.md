@@ -36,6 +36,18 @@ A picture the user picks is still projected with `WorldMapAffine.Canonical`, the
 - The region titles are pictures and exist in English only.
 - About 20 rows name an image the game does not ship; they are skipped.
 
+## Zooming in
+
+The cached picture is an overview at half the layers' size. From 0.75 screen pixels per texel up,
+`GameMapRenderer` draws what the window shows, plus a fifth on each side, straight from the layers and
+lays it over the overview (`WorldMapViewModel.Detail.cs`). Edges are recomputed from the distance
+fields, so they stay sharp up to the largest zoom of 12 pixels per texel. A change of zoom drops a
+drawing that is not finished; a drag lets it finish. About 80 MB of layer tiles stay in memory while
+the window is open.
+
+Town plans and stronghold icons are ordinary pictures and get softer close up. A picked picture has
+no such detail: it stops at two screen pixels per pixel.
+
 ## Not from the game's data
 
 The ground, stroke, path, road and sea colours were measured: a 2.07.03 screenshot around the Greymane

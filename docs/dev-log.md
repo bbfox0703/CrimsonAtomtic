@@ -28,6 +28,21 @@ read from the top.
 
 -----
 
+## 2026-12-27 (no release) — The game's World Map stays sharp when zoomed in
+
+- **What changes:** zooming into the game's map redraws the visible part from the game's layers, so shores, roads and
+  region names stay sharp, about 24 times closer than the overview's own pixels. Stronghold icons keep their size until
+  their ground is larger. The largest zoom now depends on the basemap: 12 screen pixels per layer texel for the game's
+  map, two per pixel for a picked picture. Changing the basemap keeps the chosen object centred.
+- **How:** `GameMapRenderer` cuts the view out of the distance fields and recomputes the edges for the zoom;
+  `GameMapPlaces` draws the places for it and for the overview. The overview shows until the sharp part is ready. No
+  crimson-rs change. Details: [world-map.md](world-map.md).
+- **Measured** in a small host with the real window at 175 % scaling (debug build): the first sharp view after opening took 1.7 s, later
+  zoom steps 0.2 to 0.8 s, and a second of steady dragging redrew three times. The marker stayed on its spot at
+  every zoom, and switching between the game's map and a picked picture left nothing of the other behind.
+- **Not verified:** the menu item in the running app, and the published AOT exe.
+- **Tests:** 1,217 C# pass, none skipped. AOT publish without warnings.
+
 ## 2026-12-27 (no release) — The World Map draws itself from the installed game
 
 - **What changes:** Tools → World Map no longer needs an image. It shows a map made from the game's own files: low and

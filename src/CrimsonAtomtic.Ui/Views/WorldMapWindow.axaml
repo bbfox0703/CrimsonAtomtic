@@ -107,6 +107,17 @@
                Stretch="Fill"
                RenderOptions.BitmapInterpolationMode="MediumQuality" />
 
+        <!-- The visible part of the game's map, drawn for the current zoom. -->
+        <Canvas IsHitTestVisible="False">
+          <Image Canvas.Left="{Binding DetailLeft}"
+                 Canvas.Top="{Binding DetailTop}"
+                 Width="{Binding DetailWidth}"
+                 Height="{Binding DetailHeight}"
+                 Source="{Binding Detail}"
+                 Stretch="Fill"
+                 RenderOptions.BitmapInterpolationMode="MediumQuality" />
+        </Canvas>
+
         <!-- Pinged marker overlay: the same size at every zoom. -->
         <Canvas IsVisible="{Binding HasPingedMarker}"
                 IsHitTestVisible="False">

@@ -24,9 +24,7 @@ public sealed partial class WorldMapWindow : Window
     /// </summary>
     private const double ScreenFitFactor = 0.85;
 
-    private const double ZoomStep = 1.25;
-    private const double LargestZoom = 12;
-
+    private const double ZoomStep = 1.3;
     // The game's map reaches far past the lands that can be visited, so it
     // opens closer in, on the mainland.
     private const double GameMapZoom = 2;
@@ -48,6 +46,9 @@ public sealed partial class WorldMapWindow : Window
         // open/close cycles don't stack native allocations.
         Closed += OnWindowClosed;
         MapScroller.SizeChanged += (_, _) => FitToWindow();
+        MapScroller.ScrollChanged += (_, _) =>
+            (DataContext as WorldMapViewModel)?.UpdateView(new Rect(MapScroller.Offset.X, MapScroller.Offset.Y,
+                MapScroller.Viewport.Width, MapScroller.Viewport.Height), RenderScaling);
         // Tunnelled, or the scroll viewer takes the wheel for scrolling.
         MapScroller.AddHandler(PointerWheelChangedEvent, OnMapWheel, RoutingStrategies.Tunnel);
     }
@@ -98,11 +99,24 @@ public sealed partial class WorldMapWindow : Window
         switch (e.PropertyName)
         {
             case nameof(WorldMapViewModel.IsGameMap):
-                if (vm.IsGameMap && vm.SelectedObject is null)
+                // The other basemap has another transform and another largest zoom.
+                if (vm.SelectedObject is not null)
+                {
+                    SetZoom(_zoom);
+                    CentreOn((vm.PingedMarkerX, vm.PingedMarkerY));
+                }
+                else if (vm.IsGameMap)
                 {
                     SetZoom(GameMapZoom);
                     CentreOn(vm.ToDisplay(GameMapCentre.X, GameMapCentre.Z));
                 }
+                else
+                {
+                    SetZoom(1);
+                }
+                break;
+            case nameof(WorldMapViewModel.Basemap):
+                SetZoom(_zoom);
                 break;
             case nameof(WorldMapViewModel.SelectedObject):
                 if (vm.HasPingedMarker)
@@ -131,10 +145,10 @@ public sealed partial class WorldMapWindow : Window
     private void SetZoom(double zoom)
     {
         if (DataContext is not WorldMapViewModel vm) return;
-        _zoom = Math.Clamp(zoom, 1, LargestZoom);
         var fit = Math.Min(MapScroller.Bounds.Width, MapScroller.Bounds.Height);
         if (fit > 0)
         {
+            _zoom = Math.Clamp(zoom, 1, Math.Max(1, vm.LargestDisplaySide(RenderScaling) / fit));
             vm.DisplaySide = fit * _zoom;
             // The offset is limited to the laid-out size, so that must be current.
             MapScroller.UpdateLayout();

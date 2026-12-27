@@ -162,6 +162,49 @@ public sealed class WorldMapDrawingTests
         Assert.False(IsLand(200, 200));
     }
 
+    // ── A view at any scale ──────────────────────────────────────────
+
+    /// <summary>Land from texel column 9 on, with the edge half way before it.</summary>
+    private static readonly MapField Shore = new(
+        [.. Enumerable.Range(0, 16 * 16).Select(i => (byte)((i % 16) < 9 ? 118 : 137))], 0, 0, 16, 16);
+
+    private static readonly MapField NoLayer = new(new byte[16 * 16], 0, 0, 16, 16);
+
+    private static byte[] View(int width, int height, long left, long top, double scale)
+    {
+        var rgba = new byte[width * height * 4];
+        WorldMapCompositor.PaintView(Shore, NoLayer, NoLayer, NoLayer, NoLayer,
+            PlainPaper, rgba, width, height, left, top, scale, TestContext.Current.CancellationToken);
+        return rgba;
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    [InlineData(12)]
+    public void AView_KeepsItsEdgeSharpAndInPlace(int scale)
+    {
+        var side = 16 * scale;
+        var row = View(side, 1, 0, side / 2, scale).Chunk(4).Select(p => p[0]).ToArray();
+
+        var edge = Array.FindIndex(row, red => red > 128);
+        Assert.InRange(edge, (9 * scale) - 1, (9 * scale) + 1);
+        // An enlarged picture would blur the edge over as many pixels as the scale.
+        Assert.InRange(row.Count(red => red > row[0] + 3 && red < row[^1] - 3), 0, Math.Max(2, scale / 2));
+    }
+
+    [Fact]
+    public void AView_ShowsTheSamePixelsAsALargerOne()
+    {
+        var whole = View(64, 64, 0, 0, 4);
+        var part = View(20, 10, 25, 30, 4);
+
+        for (var y = 0; y < 10; y++)
+        {
+            Assert.Equal(whole.AsSpan((((30 + y) * 64) + 25) * 4, 80), part.AsSpan(y * 80, 80));
+        }
+    }
+
     // ── Transform ────────────────────────────────────────────────────
 
     [Fact]
