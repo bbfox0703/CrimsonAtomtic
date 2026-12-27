@@ -55,25 +55,27 @@ public sealed record EntityChoice(
 }
 
 /// <summary>
-/// VM for the Tools → World Map dialog (post-refactor: user-picked
-/// basemap + single-object ping). Holds the loaded bitmap, the flat
-/// entity list pulled from <see cref="ISaveLoader.ListFieldPositions"/>,
+/// VM for the Tools → World Map dialog: a basemap and a single-object
+/// ping. The basemap is the map built from the installed game, or a picture
+/// the user picked. Holds the loaded bitmap, the flat entity list pulled from <see cref="ISaveLoader.ListFieldPositions"/>,
 /// and the currently-pinged marker's display-canvas coordinates.
 ///
 /// <para>
 /// Coordinate flow: world (X, Z) — pulled from the save —
-/// <see cref="WorldMapAffine.Canonical"/> → reference-pixel space
-/// (5178×5240) → stretched to the <see cref="DisplaySide"/>² canvas.
-/// The user's basemap image can be any size or aspect; we force-stretch
-/// it to fill the same square canvas, so markers land on the right
-/// in-world location regardless of the file's pixel dimensions.
+/// the basemap's own <see cref="WorldMapAffine"/> → reference-pixel space
+/// → stretched to the <see cref="DisplaySide"/>² canvas. A picked picture is
+/// taken for a copy of the canonical web map, at any size or aspect, so
+/// markers land on the right in-world location regardless of the file's
+/// pixel dimensions.
 /// </para>
 /// </summary>
 public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
 {
     private readonly IPlatformPaths _paths;
-    private readonly WorldMapAffine _affine = WorldMapAffine.Canonical;
+    private readonly LocalizationProvider _localization;
     private readonly List<EntityChoice> _allObjects;
+    private WorldMapAffine _affine = WorldMapAffine.Canonical;
+    private CancellationTokenSource? _build;
     private bool _disposed;
 
     /// <summary>Loaded basemap bitmap. <c>null</c> when no map has been picked yet.</summary>
@@ -81,8 +83,26 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(HasMap), nameof(BasemapPathLabel))]
     private Bitmap? _basemap;
 
+    /// <summary>Whether the basemap is the one built from the installed game.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BasemapPathLabel))]
+    private bool _isGameMap;
+
+    /// <summary>Whether the game's map is being built.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanLoadGameMap))]
+    private bool _isBuilding;
+
+    public bool CanLoadGameMap => !IsBuilding;
+
+    /// <summary>What the status bar says instead of the basemap's name: progress or a failure.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BasemapPathLabel))]
+    private string? _basemapNotice;
+
     /// <summary>
-    /// Absolute filesystem path of the loaded basemap. Mirrored into
+    /// Absolute filesystem path of the picked picture, null for the game's
+    /// own map. Mirrored into
     /// <see cref="AppSettings.WorldMapPath"/> so the same file is
     /// auto-loaded on the next launch.
     /// </summary>
@@ -105,9 +125,11 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
 
     public bool HasMap => Basemap is not null;
 
-    public string BasemapPathLabel => string.IsNullOrEmpty(BasemapPath)
-        ? UiText.Get("WorldMapNoMap", "(no map selected)")
-        : BasemapPath!;
+    public string BasemapPathLabel =>
+        BasemapNotice
+        ?? (IsGameMap ? UiText.Get("WorldMapGameMapLabel", "Map from the installed game")
+            : string.IsNullOrEmpty(BasemapPath) ? UiText.Get("WorldMapNoMap", "(no map selected)")
+            : BasemapPath);
 
     /// <summary>
     /// Filter text from the toolbar searchbox. Live-rebuilds
@@ -156,8 +178,9 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
     private string _cursorCoordsText = string.Empty;
 
     /// <summary>
-    /// Build the map with the basemap picked last time. A basemap file that
-    /// is gone opens the map without one.
+    /// Build the map with the picture picked last time. Without one, or when
+    /// its file is gone, the map opens empty and
+    /// <see cref="LoadGameMapAsync"/> fills it.
     /// </summary>
     public static async Task<WorldMapViewModel> CreateAsync(
         ISaveLoader loader, IPlatformPaths paths, LocalizationProvider localization)
@@ -180,6 +203,7 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(localization);
 
         _paths = paths;
+        _localization = localization;
         _basemap = initialBitmap;
         _basemapPath = initialPath;
         _allObjects = BuildEntityList(loader, localization);
@@ -318,22 +342,117 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
     {
         // Decoding a full-size map image takes a moment; off the UI thread.
         var bitmap = await Task.Run(() => WorldMapBasemapService.TryLoad(path));
-        if (bitmap is null)
+        if (bitmap is null || !Show(bitmap, WorldMapAffine.Canonical))
         {
             return;
         }
-        // Dispose the previous bitmap before swapping, otherwise the
-        // file lock + native handle linger until GC. The PropertyChanged
-        // for Basemap below pushes the new bitmap into the binding.
-        Basemap?.Dispose();
-        Basemap = bitmap;
+        // The picture was picked over a game map that is still being built.
+        _build?.Cancel();
         BasemapPath = path;
-        RecomputeMarkerPosition();
+        IsGameMap = false;
+        BasemapNotice = null;
         PersistPathToSettings(path);
     }
 
     /// <summary>
-    /// Dispose the loaded basemap. The canonical map decodes to ~108 MB
+    /// Show the map of the installed game, building it when the cached one is
+    /// missing or from another game version. Failing leaves the last map built,
+    /// or whatever is on show, and says why in the status bar.
+    /// </summary>
+    /// <param name="forgetPicture">
+    /// Whether the user asked for it, so that the picked picture is not
+    /// opened next time.
+    /// </param>
+    public async Task LoadGameMapAsync(bool forgetPicture)
+    {
+        if (IsBuilding || _disposed)
+        {
+            return;
+        }
+        using var build = new CancellationTokenSource();
+        _build = build;
+        IsBuilding = true;
+        var cacheDirectory = GameMapBuilder.ResolveRoot(_paths.LocalAppDataDirectory);
+        string? failure = null;
+        try
+        {
+            string? path;
+            try
+            {
+                path = await GameMapBuilder.EnsureAsync(
+                    _localization, cacheDirectory, new Progress<double>(ShowProgress), build.Token);
+            }
+            catch (Exception ex) when (ex is CrimsonSaveException or IOException or InvalidDataException
+                or UnauthorizedAccessException or InvalidOperationException)
+            {
+                AppLog.Write("worldmap", $"The game's map could not be built: {ex}");
+                failure = UiText.Format("WorldMapBuildFailed", "The map could not be built from the game files: {0}", ex.Message);
+                path = GameMapBuilder.Cached(cacheDirectory);
+            }
+            if (path is null)
+            {
+                failure ??= UiText.Get("WorldMapNoGame", "No game install found, so there is no map to show. Pick a map image instead.");
+            }
+            var bitmap = await Task.Run(() => WorldMapBasemapService.TryLoad(path));
+            if (build.IsCancellationRequested)
+            {
+                bitmap?.Dispose();
+                return;
+            }
+            if (bitmap is not null && Show(bitmap, WorldMapAffine.Game))
+            {
+                BasemapPath = null;
+                IsGameMap = true;
+                if (forgetPicture)
+                {
+                    PersistPathToSettings(null);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            _build = null;
+            IsBuilding = false;
+            BasemapNotice = failure;
+        }
+
+        void ShowProgress(double share)
+        {
+            // Reports are posted, so the last ones can arrive after the end.
+            if (IsBuilding)
+            {
+                BasemapNotice = UiText.Format("WorldMapBuilding", "Drawing the map from the game files… {0}%", (int)(share * 100));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Swap the basemap in with its transform. False when the window closed
+    /// meanwhile; the bitmap is released then.
+    /// </summary>
+    private bool Show(Bitmap bitmap, WorldMapAffine affine)
+    {
+        if (_disposed)
+        {
+            bitmap.Dispose();
+            return false;
+        }
+        // Dispose the previous bitmap before swapping, otherwise the
+        // native handle lingers until GC.
+        var previous = Basemap;
+        _affine = affine;
+        Basemap = bitmap;
+        previous?.Dispose();
+        RecomputeMarkerPosition();
+        return true;
+    }
+
+    /// <summary>
+    /// Dispose the loaded basemap. A full map decodes to over 100 MB
     /// of native Skia memory, so leaving it to the finalizer means several
     /// open/close cycles can stack that much unreclaimed native memory.
     /// Invoked from <c>WorldMapWindow.Closed</c>; idempotent.
@@ -345,11 +464,12 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
             return;
         }
         _disposed = true;
+        _build?.Cancel();
         Basemap?.Dispose();
         Basemap = null;
     }
 
-    private void PersistPathToSettings(string path)
+    private void PersistPathToSettings(string? path)
     {
         AppSettingsStore.UpdateAsync(_paths.LocalAppDataDirectory, s => s with { WorldMapPath = path }).SafeFireAndForget();
     }
@@ -392,12 +512,12 @@ public sealed partial class WorldMapViewModel : ObservableObject, IDisposable
         {
             return;
         }
-        var (px, py) = _affine.WorldToDisplayPixel(
-            SelectedObject.WorldX, SelectedObject.WorldZ,
-            DisplaySide, DisplaySide);
-        PingedMarkerX = px;
-        PingedMarkerY = py;
+        (PingedMarkerX, PingedMarkerY) = ToDisplay(SelectedObject.WorldX, SelectedObject.WorldZ);
     }
+
+    /// <summary>Where a world position is on the display canvas.</summary>
+    public (double X, double Y) ToDisplay(double worldX, double worldZ) =>
+        _affine.WorldToDisplayPixel(worldX, worldZ, DisplaySide, DisplaySide);
 
     // ── Cursor readout ───────────────────────────────────────────────
 

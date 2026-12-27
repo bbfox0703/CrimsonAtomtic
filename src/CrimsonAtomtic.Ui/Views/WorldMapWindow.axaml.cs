@@ -1,18 +1,19 @@
+using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using CrimsonAtomtic.Ui.Services;
 using CrimsonAtomtic.Ui.ViewModels;
 
 namespace CrimsonAtomtic.Ui.Views;
 
 /// <summary>
-/// Tools → World Map dialog. The user supplies their own basemap image
-/// (any size, any format Avalonia's <see cref="Avalonia.Media.Imaging.Bitmap"/>
-/// ctor accepts); the dialog force-stretches it to a square display
-/// canvas auto-fit to the host monitor and overlays a single marker for
-/// the user-picked entity. World-to-pixel projection uses the canonical
-/// <see cref="Services.WorldMapAffine.Canonical"/> constants.
+/// Tools → World Map dialog. Shows the map built from the installed game,
+/// or an image the user picked, stretched to a square display canvas, and
+/// overlays a single marker for the user-picked entity. The wheel zooms
+/// around the pointer and dragging moves the map.
 /// </summary>
 public sealed partial class WorldMapWindow : Window
 {
@@ -22,6 +23,18 @@ public sealed partial class WorldMapWindow : Window
     /// chrome (toolbar + status bar + window title bar + taskbar).
     /// </summary>
     private const double ScreenFitFactor = 0.85;
+
+    private const double ZoomStep = 1.25;
+    private const double LargestZoom = 12;
+
+    // The game's map reaches far past the lands that can be visited, so it
+    // opens closer in, on the mainland.
+    private const double GameMapZoom = 2;
+    private static readonly (double X, double Z) GameMapCentre = (-7000, -2500);
+
+    private double _zoom = 1;
+    private Point? _dragFrom;
+    private Vector _dragOffset;
 
     public WorldMapWindow()
     {
@@ -34,24 +47,34 @@ public sealed partial class WorldMapWindow : Window
         // closes instead of abandoning it to the finalizer, so repeated
         // open/close cycles don't stack native allocations.
         Closed += OnWindowClosed;
+        MapScroller.SizeChanged += (_, _) => FitToWindow();
+        // Tunnelled, or the scroll viewer takes the wheel for scrolling.
+        MapScroller.AddHandler(PointerWheelChangedEvent, OnMapWheel, RoutingStrategies.Tunnel);
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
 
     private void OnWindowClosed(object? sender, System.EventArgs e)
     {
+        if (DataContext is WorldMapViewModel vm)
+        {
+            vm.PropertyChanged -= OnMapPropertyChanged;
+        }
         (DataContext as System.IDisposable)?.Dispose();
     }
 
     /// <summary>
-    /// Auto-fit the square map canvas to the host monitor on first
-    /// open. <see cref="WorldMapViewModel.DisplaySide"/> drives every
-    /// world-to-pixel projection, so this also re-positions any pinged
-    /// marker via the VM's <c>OnDisplaySideChanged</c> partial method.
+    /// Size the window to the host monitor on first open, and build the
+    /// game's map when no picture was picked.
     /// </summary>
     private void OnWindowOpened(object? sender, System.EventArgs e)
     {
         if (DataContext is not WorldMapViewModel vm) return;
+        vm.PropertyChanged += OnMapPropertyChanged;
+        if (!vm.HasMap)
+        {
+            vm.LoadGameMapAsync(forgetPicture: false).SafeFireAndForget();
+        }
         var screen = Screens.ScreenFromVisual(this) ?? Screens.Primary;
         if (screen is null) return;
 
@@ -62,13 +85,90 @@ public sealed partial class WorldMapWindow : Window
         var workArea = screen.WorkingArea;
         var scaling = screen.Scaling;
         var shortSideDip = Math.Min(workArea.Width, workArea.Height) / scaling;
-        vm.DisplaySide = shortSideDip * ScreenFitFactor;
+        var side = shortSideDip * ScreenFitFactor;
 
-        // Size the window to fit the canvas plus toolbar/statusbar
-        // padding. Approximate budget: 80 dip vertical chrome + 20 dip
-        // horizontal margins.
-        Width = vm.DisplaySide + 32;
-        Height = vm.DisplaySide + 96;
+        // Room for the toolbar and the status bar around the square map.
+        Width = side + 32;
+        Height = side + 96;
+    }
+
+    private void OnMapPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (DataContext is not WorldMapViewModel vm) return;
+        switch (e.PropertyName)
+        {
+            case nameof(WorldMapViewModel.IsGameMap):
+                if (vm.IsGameMap && vm.SelectedObject is null)
+                {
+                    SetZoom(GameMapZoom);
+                    CentreOn(vm.ToDisplay(GameMapCentre.X, GameMapCentre.Z));
+                }
+                break;
+            case nameof(WorldMapViewModel.SelectedObject):
+                if (vm.HasPingedMarker)
+                {
+                    CentreOn((vm.PingedMarkerX, vm.PingedMarkerY));
+                }
+                break;
+        }
+    }
+
+    // ── Zoom and pan ─────────────────────────────────────────────────
+
+    /// <summary>
+    /// Keep the map's size in step with the window, around the same centre:
+    /// at zoom 1 the whole map shows.
+    /// </summary>
+    private void FitToWindow()
+    {
+        if (DataContext is not WorldMapViewModel vm) return;
+        var before = vm.DisplaySide;
+        var centre = MapScroller.Offset + new Vector(MapScroller.Viewport.Width / 2, MapScroller.Viewport.Height / 2);
+        SetZoom(_zoom);
+        CentreOn((centre.X * vm.DisplaySide / before, centre.Y * vm.DisplaySide / before));
+    }
+
+    private void SetZoom(double zoom)
+    {
+        if (DataContext is not WorldMapViewModel vm) return;
+        _zoom = Math.Clamp(zoom, 1, LargestZoom);
+        var fit = Math.Min(MapScroller.Bounds.Width, MapScroller.Bounds.Height);
+        if (fit > 0)
+        {
+            vm.DisplaySide = fit * _zoom;
+            // The offset is limited to the laid-out size, so that must be current.
+            MapScroller.UpdateLayout();
+        }
+    }
+
+    private void CentreOn((double X, double Y) at) =>
+        MapScroller.Offset = new Vector(
+            at.X - (MapScroller.Viewport.Width / 2), at.Y - (MapScroller.Viewport.Height / 2));
+
+    private void OnMapWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if (DataContext is not WorldMapViewModel vm || e.Delta.Y == 0) return;
+        e.Handled = true;
+        var onMap = e.GetPosition(MapStage);
+        var onScreen = e.GetPosition(MapScroller);
+        var before = vm.DisplaySide;
+        SetZoom(_zoom * Math.Pow(ZoomStep, e.Delta.Y));
+        var ratio = vm.DisplaySide / before;
+        MapScroller.Offset = new Vector((onMap.X * ratio) - onScreen.X, (onMap.Y * ratio) - onScreen.Y);
+    }
+
+    private void OnMapPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(MapStage).Properties.IsLeftButtonPressed) return;
+        _dragFrom = e.GetPosition(MapScroller);
+        _dragOffset = MapScroller.Offset;
+        e.Pointer.Capture(MapStage);
+    }
+
+    private void OnMapPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _dragFrom = null;
+        e.Pointer.Capture(null);
     }
 
     /// <summary>
@@ -79,8 +179,22 @@ public sealed partial class WorldMapWindow : Window
     private void OnMapPointerMoved(object? sender, PointerEventArgs e)
     {
         if (DataContext is not WorldMapViewModel vm) return;
+        // A capture lost to another window ends the drag without a release.
+        if (_dragFrom is { } from && e.GetCurrentPoint(MapStage).Properties.IsLeftButtonPressed)
+        {
+            MapScroller.Offset = _dragOffset - (e.GetPosition(MapScroller) - from);
+        }
         var pos = e.GetPosition(MapStage);
         vm.UpdateCursorCoords(pos.X, pos.Y);
+    }
+
+    /// <summary>"Game Map" toolbar handler: back to the installed game's own map.</summary>
+    private async void OnGameMapClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is WorldMapViewModel vm)
+        {
+            await vm.LoadGameMapAsync(forgetPicture: true);
+        }
     }
 
     /// <summary>

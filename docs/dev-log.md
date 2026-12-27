@@ -28,6 +28,26 @@ read from the top.
 
 -----
 
+## 2026-12-27 (no release) — The World Map draws itself from the installed game
+
+- **What changes:** Tools → World Map no longer needs an image. It shows a map made from the game's own files: low and
+  high ground, sea, mountains, paths, wagon roads, town plans, strongholds and region names. The wheel zooms, dragging moves the map,
+  and choosing an object centres it. A picture picked earlier still opens first; the new **Game Map** button goes back
+  to the game's map and forgets the picture.
+- **How:** `GameMapBuilder` paints the 625 tiles of five layers in parallel and draws the places over them, 6400² in all.
+  The picture is kept in `WorldMapCache` and made again when the game version or the installed DLC changes. Each basemap
+  has its own transform, so markers on the game's map use its exact one. No crimson-rs change. Formats and measurements:
+  [world-map.md](world-map.md).
+- **Found on the way:** the composite dropped in May could not line up because its two layers cover different extents.
+  The region names are pictures, in English only, so the map is the same in every language.
+- **Not verified:** the menu item in the running app, and the published AOT exe. The window itself was opened in a small host with a
+  2.07.03 save: first build 5 s, later openings 0.2 s, and zoom, drag, resize and the marker behaved. Ground, road,
+  mountain and sea colours are measured from in-game screenshots; the title colours are matched by eye. The Greymane
+  Camp always shows its first level, whatever the save has.
+- **Tests:** 1,209 C# pass, none skipped. AOT publish without warnings.
+
+-----
+
 ## 2026-12-25 (no release) — Unlock All Abyss Gates needs no icon entry for the ruins
 
 - **What changes:** nothing in what the command adds. KD-13 is settled: the prefix `Knowledge_LevelGimmickIcon_HyperSpace`,

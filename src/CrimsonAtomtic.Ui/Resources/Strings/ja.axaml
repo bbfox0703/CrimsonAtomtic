@@ -735,6 +735,12 @@
   <!-- ワールドマップダイアログ（ツールメニュー） -->
   <sys:String x:Key="MenuWorldMap">ワールドマップ(_W)…</sys:String>
   <sys:String x:Key="WorldMapWindowTitle">ワールドマップ</sys:String>
+  <sys:String x:Key="WorldMapGameMap">ゲームの地図</sys:String>
+  <sys:String x:Key="WorldMapGameMapTip">インストール済みのゲームのファイルから作った地図を表示します（陸・海・道・町・拠点・地域名）。ゲームのバージョンごとに一度だけ作成し、保存しておきます。</sys:String>
+  <sys:String x:Key="WorldMapBuilding">ゲームファイルから地図を描画中… {0}%</sys:String>
+  <sys:String x:Key="WorldMapBuildFailed">ゲームファイルから地図を作成できませんでした：{0}</sys:String>
+  <sys:String x:Key="WorldMapGameMapLabel">インストール済みゲームの地図（ホイール：拡大縮小、ドラッグ：移動）</sys:String>
+  <sys:String x:Key="WorldMapNoGame">ゲームのインストールが見つからないため、表示できる地図がありません。地図画像を選択してください。</sys:String>
   <sys:String x:Key="WorldMapPickMap">マップを選択…</sys:String>
   <sys:String x:Key="WorldMapPickMapTip">ワールドマップの背景に使う画像ファイルを選びます。画像は正方形キャンバスに強制ストレッチされ、マーカー位置は Crimson Desert の標準ワールドマップ基準で計算されるため、画像の解像度・縦横比は影響しません。</sys:String>
   <sys:String x:Key="WorldMapPickMapTitle">ワールドマップ画像を選択</sys:String>

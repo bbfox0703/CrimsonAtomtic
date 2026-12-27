@@ -283,18 +283,10 @@ are in [status-archive.md](status-archive.md).
   flag. Upstream detail: `vendor/crimson-rs/docs/dye-editor-scope.md`,
   "Cross-version drift (2.01)".
 
-- **✅ World Map parchment composite layer-alignment bug — OBSOLETE, not
-  fixed.** This sat here as "still open" long after the code it describes was
-  deleted. The `blur_height` / `road_sdf` composite pipeline
-  (`WorldMapCompositor`, added dd1e650) was removed on 2026-05-18 by a44c12c
-  "refactor(ui-worldmap): pivot to user-picked basemap + canonical-affine
-  projection" — one day after the part-14 report that logged the bug. The
-  dialog now loads a **user-supplied basemap image**
-  (`WorldMapBasemapService`) and projects markers purely against
-  `WorldMapAffine.Canonical`, so there are no layers left to misalign. The L8
-  (`DDPF_LUMINANCE`) decode path for those two layers still exists in
-  `IconImageEncoder`, but nothing composites them any more. Nothing to do —
-  delete this line once someone confirms they don't want the composite back.
+- **World Map basemap:** the dialog builds its map from the installed game (`GameMapBuilder`,
+  `WorldMapAffine.Game`); a picture the user picked still wins until **Game Map** is pressed. The layers
+  that fit together are the tiled `cd_worldmap_*_sdf_51200x51200_{x}_{y}.dds`; the single-file
+  `blur_height` / `road_sdf_32768x32768` pair covers other extents, so compositing those never lined up.
 - **Feature-parity backlog vs the reference editor**
   (NattKh's `CRIMSON-DESERT-SAVE-EDITOR-AND-GAME-MODS`) — features we only do
   via the generic field tree (🔸) or not at all (❌): ItemBuffs (iteminfo

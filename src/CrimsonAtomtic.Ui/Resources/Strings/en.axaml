@@ -730,6 +730,12 @@
   <!-- World Map dialog (Tools menu) -->
   <sys:String x:Key="MenuWorldMap">_World Map…</sys:String>
   <sys:String x:Key="WorldMapWindowTitle">World Map</sys:String>
+  <sys:String x:Key="WorldMapGameMap">Game Map</sys:String>
+  <sys:String x:Key="WorldMapGameMapTip">Show the map built from the installed game's own files: land, sea, roads, towns, strongholds and region names. It is built once per game version and kept.</sys:String>
+  <sys:String x:Key="WorldMapBuilding">Drawing the map from the game files… {0}%</sys:String>
+  <sys:String x:Key="WorldMapBuildFailed">The map could not be built from the game files: {0}</sys:String>
+  <sys:String x:Key="WorldMapGameMapLabel">Map from the installed game (wheel: zoom, drag: move)</sys:String>
+  <sys:String x:Key="WorldMapNoGame">No game install found, so there is no map to show. Pick a map image instead.</sys:String>
   <sys:String x:Key="WorldMapPickMap">Pick Map…</sys:String>
   <sys:String x:Key="WorldMapPickMapTip">Choose an image file to use as the world-map backdrop. The image is force-stretched to a square canvas; marker positions are computed against the canonical Crimson Desert world map regardless of the file's pixel dimensions.</sys:String>
   <sys:String x:Key="WorldMapPickMapTitle">Pick world map image</sys:String>

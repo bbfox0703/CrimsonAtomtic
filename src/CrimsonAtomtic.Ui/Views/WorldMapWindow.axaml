@@ -19,24 +19,29 @@
 
     <!-- ── Toolbar ─────────────────────────────────────────────────── -->
     <Grid DockPanel.Dock="Top"
-          ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto"
+          ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*,Auto"
           ColumnSpacing="8"
           Margin="0,0,0,8"
           VerticalAlignment="Center">
       <Button Grid.Column="0"
+              Content="{DynamicResource WorldMapGameMap}"
+              Click="OnGameMapClick"
+              IsEnabled="{Binding CanLoadGameMap}"
+              ToolTip.Tip="{DynamicResource WorldMapGameMapTip}" />
+      <Button Grid.Column="1"
               Content="{DynamicResource WorldMapPickMap}"
               Click="OnPickMapClick"
               ToolTip.Tip="{DynamicResource WorldMapPickMapTip}" />
-      <Border Grid.Column="1" Width="1" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" Opacity="0.5"/>
-      <TextBlock Grid.Column="2"
+      <Border Grid.Column="2" Width="1" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" Opacity="0.5"/>
+      <TextBlock Grid.Column="3"
                  Text="{DynamicResource WorldMapFilterLabel}"
                  VerticalAlignment="Center"
                  Opacity="0.8" />
-      <TextBox Grid.Column="3"
+      <TextBox Grid.Column="4"
                MinWidth="120"
                Text="{Binding ObjectFilter, Mode=TwoWay}"
                ToolTip.Tip="{DynamicResource WorldMapFilterTip}" />
-      <ComboBox Grid.Column="4"
+      <ComboBox Grid.Column="5"
                 MinWidth="280"
                 ItemsSource="{Binding FilteredObjects}"
                 SelectedItem="{Binding SelectedObject, Mode=TwoWay}"
@@ -48,7 +53,7 @@
         </ComboBox.ItemTemplate>
       </ComboBox>
       <!-- Spacer -->
-      <Button Grid.Column="6"
+      <Button Grid.Column="7"
               Content="{DynamicResource WorldMapClose}"
               Click="OnCloseClick"
               MinWidth="80" />
@@ -80,25 +85,29 @@
     <!-- ── Map surface ─────────────────────────────────────────────── -->
     <Border BorderThickness="1"
             BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
-            Background="#101010"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center">
+            Background="#101010">
+      <!-- The wheel zooms and dragging moves the map, so there are no scroll bars. -->
+      <ScrollViewer x:Name="MapScroller"
+                    HorizontalScrollBarVisibility="Hidden"
+                    VerticalScrollBarVisibility="Hidden">
       <Grid x:Name="MapStage"
             Width="{Binding DisplayWidth}"
             Height="{Binding DisplayHeight}"
-            PointerMoved="OnMapPointerMoved">
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Background="Transparent"
+            PointerMoved="OnMapPointerMoved"
+            PointerPressed="OnMapPointerPressed"
+            PointerReleased="OnMapPointerReleased">
         <!-- Basemap stretched to fill the square canvas regardless of
-             source aspect ratio. Source image is whatever the user
-             picked; the marker projection is computed against the
-             canonical 5178×5240 reference, so a non-canonical image
-             gives wrong-looking but consistent placement. -->
+             source aspect ratio. A picked picture is projected as a copy
+             of the canonical web map, so any other picture gives
+             wrong-looking but consistent placement. -->
         <Image Source="{Binding Basemap}"
                Stretch="Fill"
                RenderOptions.BitmapInterpolationMode="MediumQuality" />
 
-        <!-- Pinged marker overlay. Single Ellipse for now — multi-
-             marker support is a one-liner future change (swap to an
-             ItemsControl bound to a collection). -->
+        <!-- Pinged marker overlay: the same size at every zoom. -->
         <Canvas IsVisible="{Binding HasPingedMarker}"
                 IsHitTestVisible="False">
           <Ellipse Canvas.Left="{Binding PingedMarkerX}"
@@ -113,6 +122,7 @@
           </Ellipse>
         </Canvas>
       </Grid>
+      </ScrollViewer>
     </Border>
   </DockPanel>
 </Window>

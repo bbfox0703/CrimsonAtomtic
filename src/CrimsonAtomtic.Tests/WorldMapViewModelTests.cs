@@ -69,6 +69,21 @@ public sealed partial class WorldMapViewModelTests : IDisposable
     private WorldMapViewModel Open(string? path = null) =>
         new(_loader, new ScratchPlatformPaths(_appData), _noGameData, initialBitmap: null, initialPath: path);
 
+    /// <summary>Asking for the game's map without a game says so, and keeps what is on show.</summary>
+    [Fact]
+    public async Task GameMap_WithoutAnInstall_SaysSo()
+    {
+        using var map = Open("picture.png");
+
+        await map.LoadGameMapAsync(forgetPicture: true);
+
+        Assert.False(map.IsGameMap);
+        Assert.True(map.CanLoadGameMap);
+        Assert.Equal("picture.png", map.BasemapPath);
+        Assert.NotNull(map.BasemapNotice);
+        Assert.Equal(map.BasemapNotice, map.BasemapPathLabel);
+    }
+
     [GeneratedRegex(@"^X=(-?[\d.]+)  Z=(-?[\d.]+)$")]
     private static partial Regex CursorText();
 

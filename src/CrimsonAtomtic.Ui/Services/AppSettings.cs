@@ -91,8 +91,8 @@ public sealed record AppSettings
     /// <summary>
     /// Last user-picked basemap image path for the Tools → World Map
     /// dialog. The dialog re-uses this on next launch if the file still
-    /// exists; missing / unreadable file falls back to "no map — click
-    /// Pick Map…". Any image type Avalonia's <c>Bitmap</c> ctor accepts
+    /// exists; without a path, or when the file cannot be read, it shows the
+    /// map built from the installed game. Any image type Avalonia's <c>Bitmap</c> ctor accepts
     /// works (PNG / JPEG / WEBP / …); the dialog force-stretches it to
     /// a square display canvas, so source aspect ratio doesn't matter.
     /// </summary>

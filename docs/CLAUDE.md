@@ -15,6 +15,7 @@
 - **save-body-format.md** — decompressed body: schema, TOC, per-block decoder, meta_kind dispatch
 - **pabgb-formats.md** — `.pabgb` family (iteminfo, skill, store, field, etc.)
 - **paz-containers.md** — asset archives: `.paz`, `.pamt`, `.papgt`, `.paloc`, trie buffers
+- **world-map.md** — the game's world-map layers, their exact world transform and the places table, as the World Map dialog draws them
 - **ui-design.md** — UI/UX principles for the editor, with the design constraints they derive from
 - **crimsonforge-coverage-gaps.md** — what NattKh's CrimsonForge modding tool can decode that we can't (yet); the canonical "look here when you don't know how to parse format X" pointer
 - **code-comments.md** — the comment rules (why, not what; no history, line numbers, ids, enumerations, "only" claims, plan wording) and the `CommentRulesTests` gate

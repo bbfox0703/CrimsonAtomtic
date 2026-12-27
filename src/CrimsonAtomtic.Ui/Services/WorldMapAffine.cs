@@ -5,7 +5,7 @@ namespace CrimsonAtomtic.Ui.Services;
 /// world map.
 ///
 /// <para>
-/// The reference pixel space is the canonical
+/// For <see cref="Canonical"/>, the reference pixel space is
 /// <c>crimson-desert-full-world-map.jpg</c> (5178×5240). The transform
 /// is diagonal with a Z-axis flip (no rotation, no shear): world X
 /// maps to image +X (east), world Z maps to image −Y (Z+ = north =
@@ -18,8 +18,9 @@ namespace CrimsonAtomtic.Ui.Services;
 /// </para>
 ///
 /// <para>
-/// The editor doesn't ship a basemap image — the user picks their own
-/// file and the dialog force-stretches it to a square display canvas.
+/// The editor ships no basemap image. A picture the user picks is stretched
+/// to a square display canvas; the map built from the game's files has its
+/// own transform, <see cref="Game"/>.
 /// <see cref="WorldToDisplayPixel"/> handles the per-axis scale from
 /// reference space to that display canvas.
 /// </para>
@@ -84,4 +85,19 @@ public readonly record struct WorldMapAffine(
         OffsetY: 1864.08,
         ReferenceWidth: 5178,
         ReferenceHeight: 5240);
+
+    /// <summary>World units one texel of the game's own map layers covers.</summary>
+    public const double GameUnitsPerTexel = 2.4;
+
+    /// <summary>
+    /// Affine for the map layers the game ships: 12800 texels square, with
+    /// the west edge at X = -19 × 1024 and the north edge at Z = 8 × 1024.
+    /// </summary>
+    public static readonly WorldMapAffine Game = new(
+        ScaleX: 1 / GameUnitsPerTexel,
+        OffsetX: 19456 / GameUnitsPerTexel,
+        ScaleZ: -1 / GameUnitsPerTexel,
+        OffsetY: 8192 / GameUnitsPerTexel,
+        ReferenceWidth: 12800,
+        ReferenceHeight: 12800);
 }
